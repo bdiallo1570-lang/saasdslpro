@@ -7,8 +7,9 @@ import { env } from '@/config/env';
 // révoque pas un par un — d'où une durée de validité limitée. Changer le secret invalide tous
 // les liens déjà envoyés.
 
-export type DocumentType = 'facture' | 'recu' | 'devis' | 'proforma';
-const TYPES: DocumentType[] = ['facture', 'recu', 'devis', 'proforma'];
+// c… : documents des corridors Europe, États-Unis et Canada (tables corridor_*)
+export type DocumentType = 'facture' | 'recu' | 'devis' | 'proforma' | 'cfacture' | 'crecu' | 'cdevis' | 'cproforma';
+const TYPES: DocumentType[] = ['facture', 'recu', 'devis', 'proforma', 'cfacture', 'crecu', 'cdevis', 'cproforma'];
 
 const VALIDITE_JOURS = 180;
 

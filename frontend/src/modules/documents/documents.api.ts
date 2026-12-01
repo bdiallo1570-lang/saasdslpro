@@ -4,6 +4,9 @@ import { formatNumber } from '@/lib/format';
 // Factures et reçus partagés avec le client par un lien signé (voir backend lib/documentLinks.ts)
 
 export type DocumentType = 'facture' | 'recu' | 'devis' | 'proforma';
+// Documents des corridors Europe, États-Unis et Canada (lien demandé au module corridors)
+export type CorridorDocumentType = 'cfacture' | 'crecu' | 'cdevis' | 'cproforma';
+export type CorridorCodeDoc = 'EU' | 'US' | 'CA';
 
 export interface DocumentSummary {
   type: DocumentType;
@@ -18,6 +21,8 @@ export interface DocumentSummary {
   // Devis / proforma uniquement
   validUntil?: string;
   expire?: boolean;
+  // Corridors Europe, États-Unis et Canada : numéro WhatsApp du corridor
+  whatsapp?: string | null;
 }
 
 interface ClientLink {
@@ -27,7 +32,21 @@ interface ClientLink {
 }
 
 // Espace agent : obtenir le lien à envoyer au client
-export async function getClientLink(type: DocumentType, id: string): Promise<ClientLink> {
+export async function getClientLink(
+  type: DocumentType | CorridorDocumentType,
+  id: string,
+  corridor?: CorridorCodeDoc,
+): Promise<ClientLink> {
+  if (type === 'cfacture' || type === 'crecu' || type === 'cdevis' || type === 'cproforma') {
+    const chemin =
+      type === 'cfacture'
+        ? `factures/${id}/lien-client`
+        : type === 'crecu'
+          ? `paiements/${id}/lien-client`
+          : `devis/${id}/lien-client?variante=${type === 'cproforma' ? 'proforma' : 'devis'}`;
+    const res = await apiClient.get<ApiResponse<ClientLink>>(`/corridors/${corridor}/${chemin}`);
+    return res.data.data!;
+  }
   const path =
     type === 'facture'
       ? `/factures/${id}/lien-client`
@@ -53,22 +72,31 @@ export function publicPageUrl(token: string): string {
   return `${window.location.origin}/document/${token}`;
 }
 
+// Devises affichées au centime (corridors) ; le franc guinéen reste entier
+export const avecCentimes = (devise: string) => devise === 'EUR' || devise === 'USD' || devise === 'CAD';
+
+export function montantDocument(v: number, devise: string): string {
+  const options = avecCentimes(devise) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined;
+  return `${formatNumber(v, options)} ${devise}`;
+}
+
 // Message WhatsApp pré-rempli, au prénom du client
 export function whatsappMessage(summary: DocumentSummary, url: string): string {
   const prenom = summary.clientNom.split(' ')[0];
+  const m = (v: number) => montantDocument(v, summary.devise);
   if (summary.type === 'devis' || summary.type === 'proforma') {
     const nom = summary.type === 'devis' ? 'votre devis' : 'votre facture proforma';
     const validite = summary.validUntil
       ? ` Valable jusqu'au ${new Date(summary.validUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.`
       : '';
-    return `Bonjour ${prenom}, voici ${nom} ${summary.numero} de DSL Air Cargo, d'un montant de ${formatNumber(summary.montant)} ${summary.devise}.${validite}\n\nConsultez et téléchargez-le : ${url}\n\nRépondez-nous ici pour l'accepter ou poser une question.\nDSL Air Cargo`;
+    return `Bonjour ${prenom}, voici ${nom} ${summary.numero} de DSL Air Cargo, d'un montant de ${m(summary.montant)}.${validite}\n\nConsultez et téléchargez-le : ${url}\n\nRépondez-nous ici pour l'accepter ou poser une question.\nDSL Air Cargo`;
   }
   const reste =
-    summary.reste > 0 ? `Reste à payer : ${formatNumber(summary.reste)} GNF.` : 'Votre facture est entièrement réglée.';
+    summary.reste > 0 ? `Reste à payer : ${m(summary.reste)}.` : 'Votre facture est entièrement réglée.';
   const corps =
     summary.type === 'facture'
-      ? `voici votre facture ${summary.numero} de DSL Air Cargo, d'un montant de ${formatNumber(summary.montant)} ${summary.devise}. ${reste}`
-      : `nous avons bien reçu votre paiement de ${formatNumber(summary.montant)} ${summary.devise} (facture ${summary.factureNumero}). ${reste}`;
+      ? `voici votre facture ${summary.numero} de DSL Air Cargo, d'un montant de ${m(summary.montant)}. ${reste}`
+      : `nous avons bien reçu votre paiement de ${m(summary.montant)} (facture ${summary.factureNumero}). ${reste}`;
   const lien = summary.type === 'facture' ? 'Téléchargez votre facture' : 'Votre reçu';
   return `Bonjour ${prenom}, ${corps}\n\n${lien} : ${url}\n\nMerci de votre confiance !\nDSL Air Cargo`;
 }

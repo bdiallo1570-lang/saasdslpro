@@ -7,7 +7,9 @@ import { ChangePasswordModal } from './ChangePasswordModal';
 import { GlobalFab } from '@/components/GlobalFab';
 import { useLocation } from 'react-router-dom';
 import { usePageMeta } from '@/lib/pageMeta';
-import { NAV_ITEMS } from './navConfig';
+import { itemsDeLEspace } from './navConfig';
+import { espaceInfo, useEspace } from './espaces';
+import { useAuth } from '@/context/AuthContext';
 
 interface AppShellProps {
   children: ReactNode;
@@ -20,10 +22,14 @@ export function AppShell({ children }: AppShellProps) {
   // Titre de l'onglet = entrée du menu correspondant à l'adresse (la plus précise : « Colis
   // enregistrés » pour /reception/consultation, « Lots / Manifeste » pour /lots/:id)
   const { pathname } = useLocation();
-  const entree = NAV_ITEMS.filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`)).sort(
-    (a, b) => b.to.length - a.to.length,
-  )[0];
-  usePageMeta({ titre: entree?.label ?? 'Espace de gestion', indexable: false });
+  const { user } = useAuth();
+  const { espace } = useEspace();
+  const entree = itemsDeLEspace(user?.role, espace)
+    .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+    .sort((a, b) => b.to.length - a.to.length)[0];
+  // Corridors autres que la Guinée : le nom du corridor suit le titre (« Factures · Chine → Europe »)
+  const titre = entree ? (espace === 'GN' ? entree.label : `${entree.label} · ${espaceInfo(espace).label}`) : undefined;
+  usePageMeta({ titre: titre ?? 'Espace de gestion', indexable: false });
 
   return (
     <div className="relative min-h-screen bg-slate-50 dark:bg-night-900 flex">

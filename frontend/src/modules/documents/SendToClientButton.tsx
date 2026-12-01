@@ -3,11 +3,21 @@ import { MessageCircle } from 'lucide-react';
 import { Button, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { copyToClipboard } from '@/lib/clipboard';
-import { DocumentType, getClientLink, publicPageUrl, whatsappMessage, whatsappUrl } from './documents.api';
+import {
+  CorridorCodeDoc,
+  CorridorDocumentType,
+  DocumentType,
+  getClientLink,
+  publicPageUrl,
+  whatsappMessage,
+  whatsappUrl,
+} from './documents.api';
 
 interface SendToClientButtonProps {
-  type: DocumentType;
+  type: DocumentType | CorridorDocumentType;
   id: string;
+  // Documents des corridors Europe, États-Unis et Canada uniquement
+  corridor?: CorridorCodeDoc;
   // « link » : petit lien texte (listes compactes) ; par défaut un bouton
   appearance?: 'button' | 'link';
   // Libellé du bouton (« Envoyer au client » par défaut)
@@ -16,7 +26,7 @@ interface SendToClientButtonProps {
 
 // Envoie au client, sur WhatsApp, un lien personnel pour télécharger sa facture ou son reçu.
 // Sans numéro enregistré, le lien est copié pour être transmis autrement.
-export function SendToClientButton({ type, id, appearance = 'button', label }: SendToClientButtonProps) {
+export function SendToClientButton({ type, id, corridor, appearance = 'button', label }: SendToClientButtonProps) {
   const [loading, setLoading] = useState(false);
 
   async function handleClick() {
@@ -25,7 +35,7 @@ export function SendToClientButton({ type, id, appearance = 'button', label }: S
     const tab = window.open('', '_blank');
     setLoading(true);
     try {
-      const { token, summary } = await getClientLink(type, id);
+      const { token, summary } = await getClientLink(type, id, corridor);
       const url = publicPageUrl(token);
       if (summary.clientTelephone && tab) {
         tab.location.href = whatsappUrl(summary.clientTelephone, whatsappMessage(summary, url));

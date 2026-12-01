@@ -6,6 +6,7 @@ import { ROLE_NAMES } from '@/lib/roles';
 import { NouveauColisForm } from '@/modules/colis/components/NouveauColisForm';
 import { Modal } from '@/ui';
 import { onNewColisOpen } from '@/layout/commandEvents';
+import { useEspace } from '@/layout/espaces';
 
 // Visible sur toutes les pages de l'espace agent (monté dans AppShell). N'ouvre le formulaire
 // de création que pour les rôles ayant colis:write (Admin, Agent Chine) — pour les autres
@@ -14,11 +15,13 @@ import { onNewColisOpen } from '@/layout/commandEvents';
 export function GlobalFab() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  // Bouton de la Guinée (réception des colis) : absent des espaces Europe, États-Unis et Canada
+  const { espace } = useEspace();
 
   // Ouvrable aussi depuis la palette de commandes (⌘K → « Enregistrer un nouveau colis »)
   useEffect(() => onNewColisOpen(() => setOpen(true)), []);
 
-  if (!user || user.role === ROLE_NAMES.CLIENT) return null;
+  if (!user || user.role === ROLE_NAMES.CLIENT || espace !== 'GN') return null;
 
   const canCreateColis = user.role === ROLE_NAMES.ADMIN || user.role === ROLE_NAMES.AGENT_CHINE;
 

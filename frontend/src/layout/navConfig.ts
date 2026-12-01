@@ -1,4 +1,5 @@
 import { ROLE_NAMES } from '@/lib/roles';
+import { ESPACES, Espace } from './espaces';
 
 export type NavGroup = 'Pilotage' | 'Opérations' | 'Finance' | 'Paramètres';
 
@@ -22,11 +23,14 @@ export interface NavItem {
   group: NavGroup;
   // Mots-clés supplémentaires pour la palette de commandes (⌘K)
   keywords?: string[];
+  // Espace (corridor) auquel appartient l'entrée ; absent = Chine → Guinée. Le menu n'affiche
+  // que les entrées de l'espace ouvert (voir espaces.ts).
+  espace?: Espace;
 }
 
 export const NAV_GROUPS: NavGroup[] = ['Pilotage', 'Opérations', 'Finance', 'Paramètres'];
 
-export const NAV_ITEMS: NavItem[] = [
+const NAV_GUINEE: NavItem[] = [
   {
     label: 'Dashboard financier',
     to: '/dashboard/financier',
@@ -147,3 +151,82 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'Pilotage',
   },
 ];
+
+// Menu des corridors Europe, États-Unis et Canada : documents financiers seulement (Admin et Agent
+// Chine ; réglages réservés à l'Admin). Le fichier client est commun à tous les corridors.
+const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(({ code, label }) => {
+  const base = `/corridors/${code.toLowerCase()}`;
+  const tous = [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE];
+  const mots = [label.toLowerCase(), code.toLowerCase(), 'corridor'];
+  return [
+    {
+      label: 'Bilan financier',
+      to: `${base}/bilan`,
+      icon: 'dashboard',
+      roles: tous,
+      group: 'Pilotage',
+      espace: code,
+      keywords: [...mots, 'bilan', 'chiffre', 'tableau de bord'],
+    },
+    {
+      label: 'Encours clients',
+      to: `${base}/encours`,
+      icon: 'creances',
+      roles: tous,
+      group: 'Pilotage',
+      espace: code,
+      keywords: [...mots, 'impayé', 'solde'],
+    },
+    {
+      label: 'Clients',
+      to: `${base}/clients`,
+      icon: 'client',
+      roles: tous,
+      group: 'Opérations',
+      espace: code,
+      keywords: [...mots, 'fiche'],
+    },
+    {
+      label: 'Devis et proformas',
+      to: `${base}/devis`,
+      icon: 'devis',
+      roles: tous,
+      group: 'Finance',
+      espace: code,
+      keywords: [...mots, 'devis', 'proforma'],
+    },
+    {
+      label: 'Factures',
+      to: `${base}/factures`,
+      icon: 'factures',
+      roles: tous,
+      group: 'Finance',
+      espace: code,
+      keywords: [...mots, 'facture'],
+    },
+    {
+      label: 'Reçus et encaissements',
+      to: `${base}/recus`,
+      icon: 'caisse',
+      roles: tous,
+      group: 'Finance',
+      espace: code,
+      keywords: [...mots, 'reçu', 'paiement', 'caisse'],
+    },
+    {
+      label: 'Réglages',
+      to: `${base}/reglages`,
+      icon: 'settings',
+      roles: [ROLE_NAMES.ADMIN],
+      group: 'Paramètres',
+      espace: code,
+      keywords: [...mots, 'tarif', 'taxe', 'tva'],
+    },
+  ] satisfies NavItem[];
+});
+
+export const NAV_ITEMS: NavItem[] = [...NAV_GUINEE, ...NAV_CORRIDORS];
+
+// Entrées visibles pour un rôle dans un espace donné
+export const itemsDeLEspace = (role: string | undefined, espace: Espace) =>
+  NAV_ITEMS.filter((i) => role && i.roles.includes(role) && (i.espace ?? 'GN') === espace);

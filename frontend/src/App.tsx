@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { MesureAudience } from '@/lib/MesureAudience';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
@@ -33,6 +33,7 @@ const ClientsListPage = lazy(() => import('@/modules/clients/pages/ClientsListPa
 const FacturesPage = lazy(() => import('@/modules/factures/pages/FacturesPage'));
 const DocumentPage = lazy(() => import('@/modules/documents/pages/DocumentPage'));
 const DevisPage = lazy(() => import('@/modules/devis/pages/DevisPage'));
+const CorridorsPage = lazy(() => import('@/modules/corridors/pages/CorridorsPage'));
 const PolitiqueConfidentialitePage = lazy(() => import('@/modules/landing/pages/PolitiqueConfidentialitePage'));
 const ConditionsGeneralesPage = lazy(() => import('@/modules/landing/pages/ConditionsGeneralesPage'));
 const NotFoundPage = lazy(() => import('@/modules/landing/pages/NotFoundPage'));
@@ -73,6 +74,11 @@ export default function App() {
               }
             >
               <Route path="/reception/consultation" element={<ReceptionConsultationPage />} />
+              {/* Documents financiers des corridors Europe, États-Unis et Canada */}
+              {/* Un espace par corridor : /corridors/eu/factures, /corridors/ca/recus… */}
+              <Route path="/corridors" element={<Navigate to="/corridors/eu/bilan" replace />} />
+              <Route path="/corridors/:code" element={<CorridorsPage />} />
+              <Route path="/corridors/:code/:page" element={<CorridorsPage />} />
             </Route>
 
             <Route

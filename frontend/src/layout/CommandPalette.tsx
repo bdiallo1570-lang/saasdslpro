@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { ROLE_NAMES } from '@/lib/roles';
 import { NAV_ITEMS, NavItem } from './navConfig';
+import { espaceInfo } from './espaces';
 import { NavIcon } from './NavIcon';
 import { onCommandPaletteOpen, openNewColis } from './commandEvents';
 
@@ -66,9 +67,13 @@ export function CommandPalette() {
       setOpen(false);
       fn();
     };
-    const pages = NAV_ITEMS.filter((item: NavItem) => item.roles.includes(user.role)).map<Command>((item) => ({
-      id: item.to,
-      label: item.label,
+    // Toutes les pages de tous les corridors accessibles ; celles d'un autre corridor que la Guinée
+    // portent le nom du corridor (« Factures · Chine → Europe »)
+    const pages = NAV_ITEMS.filter(
+      (item: NavItem) => item.roles.includes(user.role) && !(item.espace && item.espace !== 'GN' && item.to === '/clients'),
+    ).map<Command>((item) => ({
+      id: `${item.espace ?? 'GN'}-${item.to}`,
+      label: item.espace && item.espace !== 'GN' ? `${item.label} · ${espaceInfo(item.espace).label}` : item.label,
       section: 'Aller à',
       hint: item.group,
       keywords: item.keywords,

@@ -11,6 +11,7 @@ export const ZONES_PRIVEES = [
   '/caisse',
   '/factures',
   '/devis',
+  '/corridors',
   '/ecarts-poids',
   '/parametres/',
   '/portail-client',

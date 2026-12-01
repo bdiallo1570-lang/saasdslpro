@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Download, ExternalLink, FileText, MessageCircle, Receipt, ShieldCheck } from 'lucide-react';
 import { formatNumber } from '@/lib/format';
-import { DocumentSummary, getPublicDocument, publicPdfUrl } from '../documents.api';
+import { avecCentimes, DocumentSummary, getPublicDocument, montantDocument, publicPdfUrl } from '../documents.api';
 import { usePageMeta } from '@/lib/pageMeta';
 
 // Numéro WhatsApp de l'entreprise (le même que sur les factures et la landing)
@@ -80,6 +80,9 @@ export default function DocumentPage() {
 }
 
 function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
+  // Corridors Europe, États-Unis et Canada : WhatsApp du corridor ; sinon celui de la Guinée
+  const whatsapp = doc.whatsapp?.replace(/\D/g, '') || WHATSAPP_DSL;
+  const centimes = avecCentimes(doc.devise) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined;
   const isFacture = doc.type === 'facture';
   const isDevis = doc.type === 'devis' || doc.type === 'proforma';
   const Icon = doc.type === 'recu' ? Receipt : FileText;
@@ -116,7 +119,7 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
         <div className="mt-6 rounded-2xl bg-white/[0.04] p-5">
           <p className="text-xs text-slate-400">{isFacture ? 'Montant de la facture' : isDevis ? 'Montant total' : 'Montant reçu'}</p>
           <p className="mt-1 text-3xl font-bold tabular-nums">
-            {formatNumber(doc.montant)} <span className="text-lg font-semibold text-slate-300">{doc.devise}</span>
+            {formatNumber(doc.montant, centimes)} <span className="text-lg font-semibold text-slate-300">{doc.devise}</span>
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
             <span className="text-slate-400">
@@ -136,7 +139,7 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
                   solde ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'
                 }`}
               >
-                {solde ? 'Facture soldée' : `Reste ${formatNumber(doc.reste)} GNF`}
+                {solde ? 'Facture soldée' : `Reste ${montantDocument(doc.reste, doc.devise)}`}
               </span>
             )}
           </div>
@@ -161,7 +164,7 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
         </a>
       </div>
       <a
-        href={`https://wa.me/${WHATSAPP_DSL}?text=${encodeURIComponent(`Bonjour DSL, j'ai une question sur le document ${doc.numero}.`)}`}
+        href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour DSL, j'ai une question sur le document ${doc.numero}.`)}`}
         target="_blank"
         rel="noopener noreferrer"
         className="flex items-center justify-center gap-2 border-t border-white/10 bg-white/[0.02] px-5 py-4 text-sm text-slate-300 transition-colors hover:text-white"

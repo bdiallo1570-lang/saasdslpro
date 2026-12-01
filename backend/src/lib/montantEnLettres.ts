@@ -57,6 +57,7 @@ const DEVISES: Record<string, [string, string]> = {
   USD: ['dollar américain', 'dollars américains'],
   CNY: ['yuan', 'yuans'],
   EUR: ['euro', 'euros'],
+  CAD: ['dollar canadien', 'dollars canadiens'],
 };
 
 // « Quatre cent quatre-vingt mille francs guinéens » — majuscule initiale, devise accordée
@@ -67,4 +68,21 @@ export function montantEnLettres(value: number, currency = 'GNF'): string {
   const rond = n >= 1_000_000 && n % 1_000_000 === 0;
   const texte = `${nombreEnLettres(n)} ${rond ? 'de ' : ''}${n > 1 ? pluriel : singulier}`;
   return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
+
+const CENTIMES: Record<string, [string, string]> = {
+  EUR: ['centime', 'centimes'],
+  USD: ['cent', 'cents'],
+  CAD: ['cent', 'cents'],
+};
+
+// Montant au centime (corridors Europe, États-Unis, Canada) : « Cent vingt euros et quarante centimes »
+export function montantEnLettresCentimes(value: number, currency: string): string {
+  const totalCentimes = Math.round(Math.abs(value) * 100);
+  const entier = Math.floor(totalCentimes / 100);
+  const centimes = totalCentimes % 100;
+  const base = montantEnLettres(entier, currency);
+  if (centimes === 0) return base;
+  const [s, p] = CENTIMES[currency] ?? ['centime', 'centimes'];
+  return `${base} et ${nombreEnLettres(centimes)} ${centimes > 1 ? p : s}`;
 }

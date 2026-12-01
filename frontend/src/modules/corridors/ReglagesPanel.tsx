@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react';
+import { Save } from 'lucide-react';
+import { Button, Card, Input, Textarea, notify } from '@/ui';
+import { extractErrorMessage } from '@/lib/apiClient';
+import {
+  CorridorCode,
+  montant,
+  Profil,
+  ProfilSaisie,
+  saveProfil,
+  setTarif,
+  TARIF_LABELS,
+  TarifType,
+  Tarifs,
+} from './corridors.api';
+
+const nombre = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
+
+const CHAMPS_TARIFS: { type: TarifType; cle: keyof Tarifs }[] = [
+  { type: 'AERIEN_STANDARD', cle: 'standardKg' },
+  { type: 'AERIEN_SENSIBLE', cle: 'sensibleKg' },
+  { type: 'MARITIME', cle: 'maritimeM3' },
+];
+
+// Rappel affiché selon le pays (aide à la saisie, aucune valeur imposée)
+const AIDE_LEGALE: Record<CorridorCode, string> = {
+  EU: 'En France et en Belgique, une facture doit porter le nom et l’adresse de l’entreprise, son numéro (SIRET ou BCE) et son numéro de TVA.',
+  US: 'Aux États-Unis, la sales tax dépend de l’État : indiquez le taux qui s’applique à vos ventes, ou 0.',
+  CA: 'Au Canada, indiquez votre numéro d’entreprise et le taux de TPS/TVH (ou TPS + TVQ au Québec) qui s’applique, ou 0.',
+};
+
+interface ReglagesPanelProps {
+  corridor: CorridorCode;
+  profil: Profil;
+  tarifs: Tarifs | null;
+  onChange: () => void;
+}
+
+// Réglages du corridor (Admin) : tarifs historisés et identité imprimée sur les documents
+// (raison sociale, numéros légaux, taxe, coordonnées bancaires, conditions). Rien dans le code.
+export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPanelProps) {
+  const [prix, setPrix] = useState<Record<TarifType, string>>({
+    AERIEN_STANDARD: '',
+    AERIEN_SENSIBLE: '',
+    MARITIME: '',
+  });
+  const [enCours, setEnCours] = useState<string | null>(null);
+  const [form, setForm] = useState<Record<keyof ProfilSaisie, string>>(() => versForm(profil));
+
+  useEffect(() => setForm(versForm(profil)), [profil]);
+
+  async function enregistrerTarif(type: TarifType) {
+    const p = nombre(prix[type]);
+    if (!(p > 0)) return notify.error('Indiquez un prix supérieur à 0.');
+    setEnCours(type);
+    try {
+      await setTarif(corridor, type, p);
+      notify.success('Tarif enregistré. Les documents déjà émis gardent leur prix.');
+      setPrix((x) => ({ ...x, [type]: '' }));
+      onChange();
+    } catch (err) {
+      notify.error(extractErrorMessage(err));
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  async function enregistrerProfil() {
+    setEnCours('profil');
+    try {
+      await saveProfil(corridor, { ...form, tauxTva: nombre(form.tauxTva || '0') });
+      notify.success('Informations enregistrées. Elles s’appliquent aux prochains documents.');
+      onChange();
+    } catch (err) {
+      notify.error(extractErrorMessage(err));
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  const champ = (cle: keyof ProfilSaisie) => ({
+    value: form[cle],
+    onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [cle]: e.target.value })),
+  });
+
+  return (
+    <div className="space-y-6">
+      <Card className="p-5">
+        <h2 className="font-semibold text-night-900 dark:text-white">Tarifs {profil.nom}</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          En {profil.devise}, hors taxes. Un nouveau prix remplace l’ancien pour les prochains devis et factures ;
+          l’ancien reste dans l’historique.
+        </p>
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+          {CHAMPS_TARIFS.map(({ type, cle }) => (
+            <div key={type} className="rounded-xl border border-slate-200 p-3 dark:border-night-700">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{TARIF_LABELS[type]}</p>
+              <p className="mt-1 text-lg font-bold tabular-nums text-night-900 dark:text-white">
+                {tarifs?.[cle] ? (
+                  montant(tarifs[cle]!, profil.devise)
+                ) : (
+                  <span className="text-amber-700 dark:text-amber-400">Non saisi</span>
+                )}
+              </p>
+              <div className="mt-2 flex gap-2">
+                <Input
+                  aria-label={`Nouveau prix ${TARIF_LABELS[type]}`}
+                  inputMode="decimal"
+                  placeholder="Nouveau prix"
+                  value={prix[type]}
+                  onChange={(e) => setPrix((x) => ({ ...x, [type]: e.target.value }))}
+                />
+                <Button size="sm" loading={enCours === type} onClick={() => enregistrerTarif(type)}>
+                  OK
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <h2 className="font-semibold text-night-900 dark:text-white">Informations imprimées sur les documents</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          {AIDE_LEGALE[corridor]} Faites vérifier ces mentions par votre comptable.
+        </p>
+        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Input label="Raison sociale" {...champ('raisonSociale')} />
+          <Input label="Adresse" {...champ('adresse')} />
+          <Input label="N° d’entreprise (SIRET, BCE, EIN, NE…)" {...champ('numeroEntreprise')} />
+          <Input label="N° de taxe (TVA, TPS…)" {...champ('numeroTva')} />
+          <Input label="Nom de la taxe" placeholder="TVA, TPS/TVH, Sales tax…" {...champ('libelleTaxe')} />
+          <Input
+            label="Taux de la taxe (%)"
+            inputMode="decimal"
+            hint="0 si aucune taxe ne s’applique"
+            {...champ('tauxTva')}
+          />
+          <Input label="Mention si pas de taxe" placeholder="Ex. TVA non applicable" {...champ('mentionSansTva')} />
+          <Input label="WhatsApp du corridor" placeholder="+33 6 …" {...champ('whatsapp')} />
+          <Input label="Email" type="email" {...champ('email')} />
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3">
+          <Textarea
+            label="Coordonnées bancaires (IBAN, BIC, n° de compte…)"
+            rows={2}
+            {...champ('coordonneesBancaires')}
+          />
+          <Textarea
+            label="Conditions de paiement (imprimées sur les factures)"
+            rows={3}
+            placeholder="Ex. Paiement à 15 jours. Pénalités de retard : 3 fois le taux d’intérêt légal. Indemnité forfaitaire pour frais de recouvrement : 40 €."
+            {...champ('conditionsPaiement')}
+          />
+          <Input label="Mentions légales de bas de page (facultatif)" {...champ('mentionsLegales')} />
+        </div>
+        <div className="mt-4 flex justify-end">
+          <Button loading={enCours === 'profil'} onClick={enregistrerProfil}>
+            <Save size={15} className="mr-1.5" /> Enregistrer
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function versForm(p: Profil): Record<keyof ProfilSaisie, string> {
+  return {
+    raisonSociale: p.raisonSociale,
+    adresse: p.adresse ?? '',
+    numeroEntreprise: p.numeroEntreprise ?? '',
+    numeroTva: p.numeroTva ?? '',
+    tauxTva: String(p.tauxTva).replace('.', ','),
+    libelleTaxe: p.libelleTaxe,
+    mentionSansTva: p.mentionSansTva ?? '',
+    coordonneesBancaires: p.coordonneesBancaires ?? '',
+    conditionsPaiement: p.conditionsPaiement ?? '',
+    mentionsLegales: p.mentionsLegales ?? '',
+    whatsapp: p.whatsapp ?? '',
+    email: p.email ?? '',
+  };
+}

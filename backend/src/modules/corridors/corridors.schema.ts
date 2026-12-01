@@ -1,0 +1,108 @@
+import { z } from 'zod';
+
+// Validation des entrées des corridors Europe, États-Unis et Canada (montants au centime)
+
+export const corridorCodeSchema = z
+  .string()
+  .transform((v) => v.toUpperCase())
+  .pipe(z.enum(['EU', 'US', 'CA'], { errorMap: () => ({ message: 'Corridor inconnu.' }) }));
+
+const ligneSchema = z.object({
+  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'AERIEN_GROS_VOLUME', 'MARITIME', 'LIBRE']),
+  quantite: z.coerce.number().positive('La quantité doit être supérieure à 0.'),
+  libelle: z.string().trim().max(200).optional(),
+  unite: z.string().trim().max(20).optional(),
+  prixUnitaire: z.coerce.number().min(0).optional(),
+});
+
+const base = {
+  clientId: z.string().uuid('Client invalide.'),
+  remise: z.coerce.number().min(0, 'La remise ne peut pas être négative.').default(0),
+  note: z.string().trim().max(1000).optional(),
+  lignes: z.array(ligneSchema).min(1, 'Ajoutez au moins une ligne.').max(50),
+};
+
+export const devisCorridorSchema = z.object({
+  ...base,
+  // Fin de validité ; 15 jours par défaut
+  validUntil: z.coerce.date().optional(),
+});
+
+export const factureCorridorSchema = z.object({
+  ...base,
+  // Facture issue d'un devis accepté : reprend ses prix catalogue
+  devisId: z.string().uuid().optional(),
+  dateEcheance: z.coerce.date().optional(),
+});
+
+// Modification tracée d'une facture émise : tous les champs, plus un motif obligatoire
+export const modificationFactureSchema = z.object({
+  ...base,
+  dateEcheance: z.coerce.date().optional(),
+  motif: z
+    .string({ required_error: 'Indiquez le motif de la modification.' })
+    .trim()
+    .min(5, 'Indiquez le motif de la modification (5 caractères au moins).')
+    .max(500),
+});
+
+export const statutDevisSchema = z.object({
+  status: z.enum(['BROUILLON', 'ENVOYE', 'ACCEPTE', 'REFUSE']),
+});
+
+export const annulationSchema = z.object({
+  motif: z.string().trim().min(5, 'Indiquez le motif de l’annulation (5 caractères au moins).').max(500),
+});
+
+export const paiementCorridorSchema = z.object({
+  montant: z.coerce.number().positive('Le montant doit être supérieur à 0.'),
+  methode: z.enum(['ESPECES', 'VIREMENT', 'CARTE', 'CHEQUE', 'AUTRE']),
+  reference: z.string().trim().max(100).optional(),
+  // Pas de date future (contrôle à chaque requête, pas figé au démarrage du serveur ; un jour de
+  // marge pour les fuseaux horaires de l'Europe et de l'Amérique du Nord)
+  datePaiement: z.coerce
+    .date()
+    .refine((d) => d.getTime() <= Date.now() + 24 * 3600 * 1000, 'La date du paiement ne peut pas être dans le futur.')
+    .optional(),
+  commentaire: z.string().trim().max(500).optional(),
+});
+
+const texte = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((v) => v || null);
+
+export const profilSchema = z.object({
+  raisonSociale: z.string().trim().min(2, 'Indiquez la raison sociale.').max(150),
+  adresse: texte(300),
+  numeroEntreprise: texte(60),
+  numeroTva: texte(60),
+  tauxTva: z.coerce.number().min(0, 'Taux de taxe invalide.').max(100, 'Taux de taxe invalide.'),
+  libelleTaxe: z.string().trim().min(2, 'Indiquez le nom de la taxe (ex. TVA).').max(30),
+  mentionSansTva: texte(200),
+  coordonneesBancaires: texte(300),
+  conditionsPaiement: texte(600),
+  mentionsLegales: texte(300),
+  whatsapp: texte(30),
+  email: z
+    .string()
+    .trim()
+    .max(150)
+    .optional()
+    .transform((v) => v || null)
+    .pipe(z.string().email('Adresse email invalide.').nullable()),
+});
+
+export const tarifSchema = z.object({
+  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'MARITIME']),
+  prix: z.coerce.number().positive('Le prix doit être supérieur à 0.').max(1_000_000),
+});
+
+export type DevisCorridorInput = z.infer<typeof devisCorridorSchema>;
+export type FactureCorridorInput = z.infer<typeof factureCorridorSchema>;
+export type ModificationFactureInput = z.infer<typeof modificationFactureSchema>;
+export type PaiementCorridorInput = z.infer<typeof paiementCorridorSchema>;
+export type ProfilInput = z.infer<typeof profilSchema>;

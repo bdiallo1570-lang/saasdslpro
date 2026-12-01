@@ -14,6 +14,7 @@ import { pricingRouter } from '@/modules/pricing/pricing.routes';
 import { documentsRouter } from '@/modules/documents/documents.routes';
 import { portailRouter } from '@/modules/portail/portail.routes';
 import { devisRouter } from '@/modules/devis/devis.routes';
+import { corridorsRouter } from '@/modules/corridors/corridors.routes';
 import { facturesRouter } from '@/modules/factures/factures.routes';
 import { paiementsRouter } from '@/modules/paiements/paiements.routes';
 import { caisseRouter } from '@/modules/caisse/caisse.routes';
@@ -94,6 +95,8 @@ app.use('/api/v1/pricing', pricingRouter);
 app.use('/api/v1/documents', documentsRouter);
 app.use('/api/v1/me', portailRouter);
 app.use('/api/v1/devis', devisRouter);
+// Documents financiers des corridors Europe et États-Unis (tables séparées de la Guinée)
+app.use('/api/v1/corridors', corridorsRouter);
 app.use('/api/v1/factures', facturesRouter);
 app.use('/api/v1/paiements', paiementsRouter);
 app.use('/api/v1/caisse', caisseRouter);

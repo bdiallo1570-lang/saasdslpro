@@ -24,6 +24,8 @@ enum Currency {
   USD
   EUR
   CNY
+  // Corridor Chine → Canada
+  CAD
 }
 
 enum PricingCategory {
@@ -64,6 +66,16 @@ enum SequenceType {
   FACTURE
   DEVIS
   COLIS
+  // Corridors Europe et États-Unis : numérotation propre à chaque corridor (voir CorridorProfil)
+  DEVIS_EU
+  DEVIS_US
+  FACTURE_EU
+  FACTURE_US
+  RECU_EU
+  RECU_US
+  DEVIS_CA
+  FACTURE_CA
+  RECU_CA
 }
 
 enum FactureStatus {
@@ -197,6 +209,9 @@ model Client {
   colis            Colis[]
   factures         Facture[]
   devis            Devis[]
+  // Documents financiers des corridors Europe et États-Unis (fichier client commun)
+  corridorDevis    CorridorDevis[]
+  corridorFactures CorridorFacture[]
   whatsAppMessages WhatsAppMessageLog[]
   // Compte de l'espace client, s'il a été activé
   user             User?
@@ -679,4 +694,230 @@ model DevisLigne {
   montant         Decimal        @db.Decimal(18, 2)
 
   @@map("devis_lignes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Corridors Chine → Europe (EUR) et Chine → États-Unis (USD) : documents financiers seulement
+// (devis/proforma, factures, reçus). Tables à part, volontairement séparées de la Guinée : la
+// caisse de Madina, les soldes GNF, les créances et les tableaux de bord Guinée ne lisent jamais
+// ces tables, et inversement. Montants en centimes (2 décimales), dans la devise du corridor.
+// ─────────────────────────────────────────────────────────────────────────
+
+enum CorridorCode {
+  EU
+  US
+  CA
+}
+
+enum CorridorTarifType {
+  AERIEN_STANDARD
+  AERIEN_SENSIBLE
+  MARITIME
+}
+
+enum CorridorFactureStatut {
+  IMPAYEE
+  PARTIELLE
+  PAYEE
+  // Annulée avec motif (jamais supprimée : le numéro reste dans la suite)
+  ANNULEE
+}
+
+enum CorridorMethodePaiement {
+  ESPECES
+  VIREMENT
+  CARTE
+  CHEQUE
+  AUTRE
+}
+
+// Identité imprimée sur les documents du corridor (mentions légales, TVA, contact), saisie par
+// l'Admin — rien de tout cela n'est écrit dans le code.
+model CorridorProfil {
+  code   CorridorCode @id
+  nom    String
+  devise Currency
+  // Fuseau des dates imprimées (ex. Europe/Paris)
+  fuseau String
+
+  raisonSociale        String  @map("raison_sociale")
+  adresse              String?
+  // N° SIRET / BCE / EIN selon le pays
+  numeroEntreprise     String? @map("numero_entreprise")
+  numeroTva            String? @map("numero_tva")
+  // Taux de taxe en % (0 = pas de taxe ; la mention ci-dessous est alors imprimée)
+  tauxTva              Decimal @default(0) @map("taux_tva") @db.Decimal(5, 2)
+  // Nom imprimé de la taxe : « TVA » (Europe), « TPS/TVH » (Canada), « Sales tax » (États-Unis)
+  libelleTaxe          String  @default("TVA") @map("libelle_taxe")
+  mentionSansTva       String? @map("mention_sans_tva")
+  // Coordonnées bancaires, conditions de paiement, mentions légales de bas de page
+  coordonneesBancaires String? @map("coordonnees_bancaires")
+  conditionsPaiement   String? @map("conditions_paiement")
+  mentionsLegales      String? @map("mentions_legales")
+  whatsapp             String?
+  email                String?
+
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("corridor_profils")
+}
+
+// Tarifs des corridors, historisés comme pricing_rules : un changement crée une nouvelle ligne
+// active et désactive l'ancienne, jamais de modification d'un tarif passé.
+model CorridorTarif {
+  id            String            @id @default(uuid())
+  corridor      CorridorCode
+  type          CorridorTarifType
+  // Par kg (aérien) ou par m³ (maritime), dans la devise du corridor
+  prix          Decimal           @db.Decimal(18, 2)
+  effectiveFrom DateTime          @default(now()) @map("effective_from")
+  isActive      Boolean           @default(true) @map("is_active")
+  createdById   String?           @map("created_by_id")
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  @@index([corridor, type, isActive])
+  @@map("corridor_tarifs")
+}
+
+model CorridorDevis {
+  id         String       @id @default(uuid())
+  // DEV-EU-2026-00001 ; la proforma reprend le même numéro avec PF
+  numero     String       @unique
+  corridor   CorridorCode
+  devise     Currency
+  clientId   String       @map("client_id")
+  client     Client       @relation(fields: [clientId], references: [id])
+  status     DevisStatus  @default(BROUILLON)
+  validUntil DateTime     @map("valid_until")
+
+  tauxTva     Decimal @map("taux_tva") @db.Decimal(5, 2)
+  sousTotal   Decimal @map("sous_total") @db.Decimal(18, 2)
+  remise      Decimal @default(0) @db.Decimal(18, 2)
+  totalHt     Decimal @map("total_ht") @db.Decimal(18, 2)
+  montantTva  Decimal @map("montant_tva") @db.Decimal(18, 2)
+  totalTtc    Decimal @map("total_ttc") @db.Decimal(18, 2)
+  note        String?
+  createdById String? @map("created_by_id")
+
+  lignes  CorridorDevisLigne[]
+  // Facture issue de ce devis (une seule)
+  facture CorridorFacture?
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([corridor, createdAt])
+  @@index([clientId])
+  @@map("corridor_devis")
+}
+
+model CorridorDevisLigne {
+  id           String         @id @default(uuid())
+  devisId      String         @map("devis_id")
+  devis        CorridorDevis  @relation(fields: [devisId], references: [id], onDelete: Cascade)
+  ordre        Int
+  type         DevisLigneType
+  libelle      String
+  quantite     Decimal        @db.Decimal(18, 3)
+  unite        String
+  prixUnitaire Decimal        @map("prix_unitaire") @db.Decimal(18, 2)
+  montant      Decimal        @db.Decimal(18, 2)
+
+  @@map("corridor_devis_lignes")
+}
+
+model CorridorFacture {
+  id           String                @id @default(uuid())
+  // FAC-EU-2026-00001
+  numero       String                @unique
+  corridor     CorridorCode
+  devise       Currency
+  clientId     String                @map("client_id")
+  client       Client                @relation(fields: [clientId], references: [id])
+  devisId      String?               @unique @map("devis_id")
+  devis        CorridorDevis?        @relation(fields: [devisId], references: [id])
+  status       CorridorFactureStatut @default(IMPAYEE)
+  dateEcheance DateTime?             @map("date_echeance")
+
+  tauxTva    Decimal @map("taux_tva") @db.Decimal(5, 2)
+  sousTotal  Decimal @map("sous_total") @db.Decimal(18, 2)
+  remise     Decimal @default(0) @db.Decimal(18, 2)
+  totalHt    Decimal @map("total_ht") @db.Decimal(18, 2)
+  montantTva Decimal @map("montant_tva") @db.Decimal(18, 2)
+  totalTtc   Decimal @map("total_ttc") @db.Decimal(18, 2)
+  note       String?
+
+  motifAnnulation String?   @map("motif_annulation")
+  annuleeAt       DateTime? @map("annulee_at")
+  annuleeParId    String?   @map("annulee_par_id")
+  createdById     String?   @map("created_by_id")
+
+  lignes        CorridorFactureLigne[]
+  // Historique des modifications (motif, avant → après), du plus ancien au plus récent
+  modifications CorridorFactureModification[]
+  paiements     CorridorPaiement[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([corridor, createdAt])
+  @@index([clientId])
+  @@map("corridor_factures")
+}
+
+model CorridorFactureLigne {
+  id           String          @id @default(uuid())
+  factureId    String          @map("facture_id")
+  facture      CorridorFacture @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  ordre        Int
+  type         DevisLigneType
+  libelle      String
+  quantite     Decimal         @db.Decimal(18, 3)
+  unite        String
+  prixUnitaire Decimal         @map("prix_unitaire") @db.Decimal(18, 2)
+  montant      Decimal         @db.Decimal(18, 2)
+
+  @@map("corridor_facture_lignes")
+}
+
+// Encaissement d'une facture de corridor : forme la caisse du corridor (journal des
+// encaissements) et donne un reçu numéroté. Toujours dans la devise de la facture.
+model CorridorPaiement {
+  id           String                  @id @default(uuid())
+  // REC-EU-2026-00001
+  numero       String                  @unique
+  factureId    String                  @map("facture_id")
+  facture      CorridorFacture         @relation(fields: [factureId], references: [id])
+  corridor     CorridorCode
+  devise       Currency
+  montant      Decimal                 @db.Decimal(18, 2)
+  methode      CorridorMethodePaiement
+  reference    String?
+  datePaiement DateTime                @map("date_paiement")
+  commentaire  String?
+  receivedById String?                 @map("received_by_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([corridor, datePaiement])
+  @@map("corridor_paiements")
+}
+
+// Modification d'une facture de corridor déjà émise : même numéro, motif obligatoire, et l'état
+// complet avant et après (client, lignes, remise, totaux, échéance, note) pour garder la trace.
+model CorridorFactureModification {
+  id        String          @id @default(uuid())
+  factureId String          @map("facture_id")
+  facture   CorridorFacture @relation(fields: [factureId], references: [id], onDelete: Cascade)
+  motif     String
+  avant     Json
+  apres     Json
+  userId    String?         @map("user_id")
+  // Nom de l'auteur au moment de la modification (reste lisible même si le compte change)
+  auteur    String
+  createdAt DateTime        @default(now()) @map("created_at")
+
+  @@index([factureId, createdAt])
+  @@map("corridor_facture_modifications")
 }

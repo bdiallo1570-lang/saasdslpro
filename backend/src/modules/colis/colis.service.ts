@@ -1,3 +1,4 @@
+import { Currency } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { nextSequenceNumber } from '@/lib/sequence';
 import { getVolumetricDivisor, getBillingMode } from '@/lib/settings';
@@ -31,7 +32,8 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
 
     let pricePerKg: number;
     let pricingRuleId: string;
-    let currency: 'GNF' | 'USD' | 'EUR' | 'CNY';
+    // Devise du tarif appliqué (GNF pour la Guinée) : type de la base, pas une liste recopiée
+    let currency: Currency;
 
     if (input.categorieTarif === 'PERSONNALISE') {
       if (!input.tarifManuelParKg || !input.motifTarifManuel) {

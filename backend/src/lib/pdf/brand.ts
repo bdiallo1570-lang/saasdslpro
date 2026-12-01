@@ -43,14 +43,21 @@ export function formatMontant(value: number): string {
   return Math.round(value).toLocaleString('fr-FR').replace(/[  ]/g, ' ');
 }
 
+// Montant au centime avec sa devise (corridors Europe, États-Unis, Canada) : « 1 234,50 EUR »
+export function formatDevise(value: number, devise: string): string {
+  const v = value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u202F\u00A0]/g, ' ');
+  return `${v} ${devise}`;
+}
+
 export function formatKg(value: number): string {
   return `${value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[  ]/g, ' ')} kg`;
 }
 
-export function formatDate(date: Date, withTime = false): string {
-  const d = date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Africa/Conakry' });
+// `timeZone` : Conakry par défaut ; les corridors Europe, États-Unis et Canada passent leur fuseau
+export function formatDate(date: Date, withTime = false, timeZone = 'Africa/Conakry'): string {
+  const d = date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', timeZone });
   if (!withTime) return d;
-  const t = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Conakry' });
+  const t = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone });
   return `${d} à ${t}`;
 }
 
@@ -72,7 +79,8 @@ export function formatMethod(method: string): string {
 // Bandeau d'en-tête : logo rond, nom, accroche ; à droite le type et le numéro du document
 export function drawHeader(
   doc: Doc,
-  opts: { marginX: number; height: number; kind: string; number: string; date: string },
+  // `tagline` : accroche sous le nom (par défaut celle de la Guinée)
+  opts: { marginX: number; height: number; kind: string; number: string; date: string; tagline?: string },
 ) {
   const { marginX, height } = opts;
   const width = doc.page.width;
@@ -103,7 +111,7 @@ export function drawHeader(
     .fillColor(COLORS.ember)
     .font('Helvetica-Bold')
     .fontSize(large ? 7.5 : 6.3)
-    .text(COMPANY.tagline.toUpperCase(), textX, cy + 6, { characterSpacing: large ? 0.8 : 0.4, lineBreak: false });
+    .text((opts.tagline ?? COMPANY.tagline).toUpperCase(), textX, cy + 6, { characterSpacing: large ? 0.8 : 0.4, lineBreak: false });
 
   // Petit format : bloc de droite plus étroit pour ne pas toucher l'accroche
   const rightW = large ? 190 : 140;

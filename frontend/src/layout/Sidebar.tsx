@@ -4,7 +4,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Sun, Moon, PanelLeftClose, LogOut, KeyRound } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import { NAV_GROUPS, NAV_ITEMS } from './navConfig';
+import { NAV_GROUPS, itemsDeLEspace } from './navConfig';
+import { useEspace } from './espaces';
+import { SelecteurEspace } from './SelecteurEspace';
 import { NavIcon } from './NavIcon';
 import { getAlertesCritiquesCount } from './alertesCriticalCount';
 import { ROLE_NAMES } from '@/lib/roles';
@@ -54,7 +56,9 @@ export function Sidebar() {
     }
   }, [collapsed]);
 
-  const items = NAV_ITEMS.filter((item) => user && item.roles.includes(user.role));
+  // Menu de l'espace (corridor) ouvert uniquement : les autres corridors n'y apparaissent pas
+  const { espace } = useEspace();
+  const items = itemsDeLEspace(user?.role, espace);
   const groups = NAV_GROUPS.map((g) => ({ name: g, items: items.filter((i) => i.group === g) })).filter(
     (g) => g.items.length > 0,
   );
@@ -79,7 +83,7 @@ export function Sidebar() {
     Array.from(nav.children).forEach((child) => ro.observe(child));
     document.fonts?.ready.then(measure);
     return () => ro.disconnect();
-  }, [pathname, collapsed, items.length]);
+  }, [pathname, collapsed, items.length, espace]);
 
   return (
     <motion.aside
@@ -110,6 +114,11 @@ export function Sidebar() {
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+
+      {/* Choix du corridor (Admin et Agent Chine) */}
+      <div className="px-3 pb-2">
+        <SelecteurEspace compact={collapsed} />
       </div>
 
       {/* Recherche / palette de commandes */}
@@ -158,7 +167,7 @@ export function Sidebar() {
             <div className="space-y-0.5">
               {group.items.map((item) => (
                 <NavLink
-                  key={item.to}
+                  key={`${item.espace ?? 'GN'}-${item.to}`}
                   to={item.to}
                   // « /reception » et « /caisse » ont des sous-pages distinctes dans le menu ;
                   // « /lots » doit rester actif sur la fiche d'un lot (/lots/:id)

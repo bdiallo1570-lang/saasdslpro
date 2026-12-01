@@ -6,13 +6,15 @@ import { getFactureById } from '@/modules/factures/factures.service';
 import { getPaiementForReceipt } from '@/modules/paiements/paiements.service';
 import { getDevis, serializeDevis } from '@/modules/devis/devis.service';
 import { generateDevisPdf } from '@/lib/pdf/devisPdf';
+import { getCorridorDocument } from '@/modules/corridors/corridors.documents';
 
 export class DocumentError extends AppError {}
 
 // Résumé affiché sur la page publique de téléchargement (/document/:token) et utilisé pour
 // rédiger le message WhatsApp envoyé au client.
 export interface DocumentSummary {
-  type: DocumentType;
+  // Type affiché (facture, reçu, devis, proforma), aussi pour les documents des corridors
+  type: 'facture' | 'recu' | 'devis' | 'proforma';
   numero: string;
   clientNom: string;
   clientTelephone: string | null;
@@ -24,6 +26,8 @@ export interface DocumentSummary {
   // Devis / proforma uniquement : fin de validité et expiration
   validUntil?: string;
   expire?: boolean;
+  // Corridors Europe, États-Unis et Canada : numéro WhatsApp du corridor (sinon celui de la Guinée)
+  whatsapp?: string | null;
 }
 
 export interface DocumentFile {
@@ -107,6 +111,9 @@ async function devisDocument(variante: 'devis' | 'proforma', id: string, withPdf
 }
 
 export function getDocument(type: DocumentType, id: string, withPdf = true): Promise<DocumentFile> {
+  if (type === 'cdevis' || type === 'cproforma' || type === 'cfacture' || type === 'crecu') {
+    return getCorridorDocument(type, id, withPdf);
+  }
   if (type === 'devis' || type === 'proforma') return devisDocument(type, id, withPdf);
   return type === 'facture' ? factureDocument(id, withPdf) : recuDocument(id, withPdf);
 }
