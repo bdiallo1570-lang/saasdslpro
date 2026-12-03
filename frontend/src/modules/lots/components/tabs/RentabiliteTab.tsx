@@ -81,11 +81,22 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Revenus</p>
-            <div className="flex justify-between"><span>Chiffre d'affaires facturé</span><span className="tabular-nums font-medium">{formatGnf(revenus.caFactureGnf)}</span></div>
-            <div className="flex justify-between"><span>Encaissements réels</span><span className="tabular-nums font-medium">{formatGnf(revenus.encaissementsGnf)}</span></div>
-            <div className="flex justify-between"><span>Créances en cours</span><span className="tabular-nums font-medium">{formatGnf(revenus.creancesEnCoursGnf)}</span></div>
+            <div className="flex justify-between">
+              <span>Chiffre d'affaires facturé</span>
+              <span className="tabular-nums font-medium">{formatGnf(revenus.caFactureGnf)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Encaissements réels</span>
+              <span className="tabular-nums font-medium">{formatGnf(revenus.encaissementsGnf)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Créances en cours</span>
+              <span className="tabular-nums font-medium">{formatGnf(revenus.creancesEnCoursGnf)}</span>
+            </div>
 
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-4">Dépenses</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-4">
+              Dépenses
+            </p>
             {depenses.parCategorie.map((d) => (
               <div key={d.categorie} className="flex justify-between">
                 <span>{CATEGORIE_DEPENSE_LABELS[d.categorie]}</span>
@@ -93,15 +104,20 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
               </div>
             ))}
             <div className="flex justify-between font-semibold border-t border-slate-100 dark:border-night-700 pt-1.5">
-              <span>Total dépenses</span><span className="tabular-nums">{formatGnf(depenses.totalGnf)}</span>
+              <span>Total dépenses</span>
+              <span className="tabular-nums">{formatGnf(depenses.totalGnf)}</span>
             </div>
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Résultats</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              Résultats
+            </p>
             <div className="flex justify-between">
               <span>Marge brute théorique</span>
-              <span className={`tabular-nums font-semibold ${margeBrutePositive ? 'text-green-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+              <span
+                className={`tabular-nums font-semibold ${margeBrutePositive ? 'text-green-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}
+              >
                 {formatGnf(resultats.margeBruteGnf)}
               </span>
             </div>
@@ -109,9 +125,18 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
               <span>Marge encaissée (trésorerie)</span>
               <span className="tabular-nums font-medium">{formatGnf(resultats.margeEncaisseeGnf)}</span>
             </div>
-            <div className="flex justify-between"><span>Taux de marge</span><span className="tabular-nums">{resultats.tauxMargePourcent.toFixed(1)} %</span></div>
-            <div className="flex justify-between"><span>Coût de revient / kg</span><span className="tabular-nums">{formatGnf(resultats.coutRevientParKgGnf)}</span></div>
-            <div className="flex justify-between"><span>Marge / kg</span><span className="tabular-nums">{formatGnf(resultats.margeParKgGnf)}</span></div>
+            <div className="flex justify-between">
+              <span>Taux de marge</span>
+              <span className="tabular-nums">{resultats.tauxMargePourcent.toFixed(1)} %</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Coût de revient / kg</span>
+              <span className="tabular-nums">{formatGnf(resultats.coutRevientParKgGnf)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Marge / kg</span>
+              <span className="tabular-nums">{formatGnf(resultats.margeParKgGnf)}</span>
+            </div>
           </div>
         </div>
 
@@ -128,7 +153,14 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
           ) : (
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
-                <Pie data={dataAnneau} dataKey="value" nameKey="name" innerRadius={60} outerRadius={90} paddingAngle={2}>
+                <Pie
+                  data={dataAnneau}
+                  dataKey="value"
+                  nameKey="name"
+                  innerRadius={60}
+                  outerRadius={90}
+                  paddingAngle={2}
+                >
                   {dataAnneau.map((_, i) => (
                     <Cell key={i} fill={COULEURS_CATEGORIES[i % COULEURS_CATEGORIES.length]} />
                   ))}

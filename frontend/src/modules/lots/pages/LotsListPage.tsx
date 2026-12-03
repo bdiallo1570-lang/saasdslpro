@@ -139,7 +139,9 @@ export default function LotsListPage() {
                       Rapport
                     </Button>
                   )}
-                  <Badge tone={STATUS_TONE[lot.status]}>{LOT_STATUS_LABELS[lot.status]}</Badge>
+                  <Badge tone={STATUS_TONE[lot.status]}>
+                    {espace !== 'GN' && lot.status === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[lot.status]}
+                  </Badge>
                 </div>
               </Card>
             </motion.div>

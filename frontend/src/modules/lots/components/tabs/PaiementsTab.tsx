@@ -185,9 +185,8 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                           {g.client.fullName} — {g.colis.length} colis
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          Dû : {formatNumber(Math.round(g.dûGnf))} · Payé :{' '}
-                          {formatNumber(Math.round(g.payéGnf))} · Reste :{' '}
-                          {formatNumber(Math.round(g.resteGnf))}
+                          Dû : {formatNumber(Math.round(g.dûGnf))} · Payé : {formatNumber(Math.round(g.payéGnf))} ·
+                          Reste : {formatNumber(Math.round(g.resteGnf))}
                         </p>
                       </div>
                     </div>
@@ -222,19 +221,25 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                             >
                               <span className="text-night-700 dark:text-slate-200">{c.trackingId}</span>
                               <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                                {formatNumber(Math.round(c.dûGnf))} / {formatNumber(Math.round(c.payéGnf))} / {formatNumber(Math.round(c.resteGnf))}
+                                {formatNumber(Math.round(c.dûGnf))} / {formatNumber(Math.round(c.payéGnf))} /{' '}
+                                {formatNumber(Math.round(c.resteGnf))}
                               </span>
-                              <Badge tone={STATUT_TONE[c.statutPaiement]}>{STATUT_PAIEMENT_LABELS[c.statutPaiement]}</Badge>
+                              <Badge tone={STATUT_TONE[c.statutPaiement]}>
+                                {STATUT_PAIEMENT_LABELS[c.statutPaiement]}
+                              </Badge>
                             </button>
                             {expandedColisId === c.colisId && (
                               <div className="mt-2 pl-3 border-l-2 border-slate-200 dark:border-night-600 space-y-1">
                                 {(historiqueParColis[c.colisId] ?? []).length === 0 ? (
-                                  <p className="text-xs text-slate-500 dark:text-slate-400">Aucun paiement enregistré.</p>
+                                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                                    Aucun paiement enregistré.
+                                  </p>
                                 ) : (
                                   historiqueParColis[c.colisId].map((p) => (
                                     <div key={p.id} className="flex items-center justify-between text-xs gap-2">
                                       <span className="text-slate-500 dark:text-slate-400">
-                                        {new Date(p.createdAt).toLocaleDateString('fr-FR')} · {MODE_PAIEMENT_LABELS[p.method]}
+                                        {new Date(p.createdAt).toLocaleDateString('fr-FR')} ·{' '}
+                                        {MODE_PAIEMENT_LABELS[p.method]}
                                       </span>
                                       <span className="tabular-nums font-medium text-night-700 dark:text-slate-200">
                                         {formatNumber(Number(p.montant))} {p.currency}
@@ -265,7 +270,12 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
         )}
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Enregistrer un paiement" maxWidthClassName="max-w-md">
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Enregistrer un paiement"
+        maxWidthClassName="max-w-md"
+      >
         {!selectedColis ? (
           <div className="space-y-3">
             <Input
@@ -300,9 +310,16 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                 {selectedColis.trackingId} — {selectedColis.client.fullName}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                Dû : {selectedColis.montantDuGnf !== undefined ? formatNumber(Math.round(selectedColis.montantDuGnf)) : '—'} ·
-                {' '}Déjà payé : {selectedColis.montantPayeGnf !== undefined ? formatNumber(Math.round(selectedColis.montantPayeGnf)) : '—'} ·
-                {' '}Reste : {selectedColis.resteAPayerGnf !== undefined ? formatNumber(Math.round(selectedColis.resteAPayerGnf)) : '—'}
+                Dû :{' '}
+                {selectedColis.montantDuGnf !== undefined ? formatNumber(Math.round(selectedColis.montantDuGnf)) : '—'}{' '}
+                · Déjà payé :{' '}
+                {selectedColis.montantPayeGnf !== undefined
+                  ? formatNumber(Math.round(selectedColis.montantPayeGnf))
+                  : '—'}{' '}
+                · Reste :{' '}
+                {selectedColis.resteAPayerGnf !== undefined
+                  ? formatNumber(Math.round(selectedColis.resteAPayerGnf))
+                  : '—'}
               </p>
               <button
                 type="button"
@@ -323,10 +340,10 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                 required
                 value={montant}
                 error={v.erreurs.montant}
-              onChange={(e) => {
-                setMontant(e.target.value);
-                v.effacer('montant');
-              }}
+                onChange={(e) => {
+                  setMontant(e.target.value);
+                  v.effacer('montant');
+                }}
               />
               <Select label="Devise" value={currency} onChange={(e) => setCurrency(e.target.value)}>
                 <option value="GNF">GNF</option>

@@ -29,6 +29,7 @@ const CaisseHubPage = lazy(() => import('@/modules/caisse/pages/CaisseHubPage'))
 const CaisseConsultationPage = lazy(() => import('@/modules/caisse/pages/CaisseConsultationPage'));
 const LotsListPage = lazy(() => import('@/modules/lots/pages/LotsListPage'));
 const LotDetailPage = lazy(() => import('@/modules/lots/pages/LotDetailPage'));
+const LivraisonsPage = lazy(() => import('@/modules/livraisons/pages/LivraisonsPage'));
 const PortailClientPage = lazy(() => import('@/modules/simulator/pages/PortailClientPage'));
 const CreancesDashboardPage = lazy(() => import('@/modules/creances/pages/CreancesDashboardPage'));
 const AlertesPage = lazy(() => import('@/modules/alertes/pages/AlertesPage'));
@@ -100,6 +101,15 @@ export default function App() {
                   element={
                     <GardeCorridor>
                       <LotDetailPage />
+                    </GardeCorridor>
+                  }
+                />
+                {/* Livraison à domicile du corridor (Admin, Agent destination) */}
+                <Route
+                  path="/corridors/:code/livraisons"
+                  element={
+                    <GardeCorridor>
+                      <LivraisonsPage />
                     </GardeCorridor>
                   }
                 />

@@ -42,11 +42,12 @@ export function VueEnsembleTab({
   unassignedColis,
   onRefresh,
 }: VueEnsembleTabProps) {
-  // Hors Guinée : pas encore de finance de lot (tenue en GNF) et un voyage qui s'arrête au dédouanement
-  // (la livraison à domicile arrive ensuite)
+  // Hors Guinée : pas encore de finance de lot (tenue en GNF)
   const { espace } = useEspace();
   const enGuinee = espace === 'GN';
-  const etapes = enGuinee ? STATUS_ORDER : STATUS_ORDER.filter((s) => s !== 'EN_ENTREPOT' && s !== 'CLOTURE');
+  // Hors Guinée, « En entrepôt » devient « Prêt à livrer » (livraison à domicile)
+  const libelleLot = (s: LotStatus) => (!enGuinee && s === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[s]);
+  const etapes = STATUS_ORDER;
   const { user } = useAuth();
   const [selectedColisIds, setSelectedColisIds] = useState<string[]>([]);
   const [flightNumber, setFlightNumber] = useState(lot.flightNumber ?? '');
@@ -100,7 +101,7 @@ export function VueEnsembleTab({
     try {
       await updateLotStatus(lot.id, next);
       await onRefresh();
-      notify.success(`Statut du lot mis à jour : « ${LOT_STATUS_LABELS[next]} ».`);
+      notify.success(`Statut du lot mis à jour : « ${libelleLot(next)} ».`);
     } finally {
       setSaving(false);
     }
@@ -219,7 +220,7 @@ export function VueEnsembleTab({
         <div className="flex flex-wrap gap-2">
           {etapes.map((s, idx) => (
             <motion.div key={s} layout transition={{ duration: 0.25 }}>
-              <Badge tone={idx <= currentIndex ? 'sky' : 'slate'}>{LOT_STATUS_LABELS[s]}</Badge>
+              <Badge tone={idx <= currentIndex ? 'sky' : 'slate'}>{libelleLot(s)}</Badge>
             </motion.div>
           ))}
         </div>
@@ -231,7 +232,7 @@ export function VueEnsembleTab({
             onClick={() => handleAdvanceStatus(nextStatus)}
             className="mt-4"
           >
-            Passer à « {LOT_STATUS_LABELS[nextStatus]} »
+            Passer à « {libelleLot(nextStatus)} »
           </Button>
         )}
       </Card>

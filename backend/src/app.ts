@@ -27,6 +27,7 @@ import { parametresAlertesRouter } from '@/modules/parametres/parametresAlertes.
 import { apiGlobaleLimiter } from '@/middleware/antiSpam';
 import { corridorDeLaRequete } from '@/middleware/corridor';
 import { equipeRouter } from '@/modules/equipe/equipe.routes';
+import { livraisonsRouter } from '@/modules/livraisons/livraisons.routes';
 
 export const app = express();
 
@@ -103,6 +104,7 @@ app.use(
     '/api/v1/creances',
     '/api/v1/depenses',
     '/api/v1/alertes',
+    '/api/v1/livraisons',
   ],
   corridorDeLaRequete,
 );
@@ -129,6 +131,8 @@ app.use('/api/v1/exchange-rates', exchangeRatesRouter);
 app.use('/api/v1/audit', auditRouter);
 app.use('/api/v1/depenses', depenseLotRouter);
 app.use('/api/v1/alertes', alertesRouter);
+// Livraison à domicile (Europe, États-Unis, Canada)
+app.use('/api/v1/livraisons', livraisonsRouter);
 app.use('/api/v1/parametres/alertes', parametresAlertesRouter);
 
 // 404 par défaut

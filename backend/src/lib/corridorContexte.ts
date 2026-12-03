@@ -24,6 +24,7 @@ export const MODELES_PAR_CORRIDOR = new Set([
   'PricingRule',
   'WarehouseLocation',
   'Devis',
+  'LivraisonDomicile',
 ]);
 
 const AVEC_FILTRE = new Set([

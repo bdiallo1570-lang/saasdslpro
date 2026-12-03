@@ -7,7 +7,7 @@ const provider = getWhatsAppProvider();
 async function sendAndLog(
   clientId: string | null,
   phoneNumber: string,
-  messageType: 'CONFIRMATION_RECEPTION' | 'ARRIVEE_LOT' | 'RELANCE_IMPAYE',
+  messageType: 'CONFIRMATION_RECEPTION' | 'ARRIVEE_LOT' | 'RELANCE_IMPAYE' | 'DEPART_LIVRAISON',
   params: WhatsAppSendParams,
 ) {
   if (!phoneNumber) return;
@@ -83,4 +83,19 @@ export async function sendRelanceImpaye(
     toPhoneNumber: phoneNumber,
     message,
   });
+}
+
+// Livraison à domicile (Europe, États-Unis, Canada) : le colis part chez le transporteur
+export async function sendDepartLivraison(
+  clientId: string,
+  phoneNumber: string,
+  trackingId: string,
+  transporteur: string,
+  numeroSuivi?: string | null,
+) {
+  const message =
+    `Bonjour, votre colis ${trackingId} est en cours de livraison à votre adresse par ${transporteur}` +
+    (numeroSuivi ? ` (numéro de suivi : ${numeroSuivi})` : '') +
+    `. Merci de votre confiance — DSL Air Cargo.`;
+  return sendAndLog(clientId, phoneNumber, 'DEPART_LIVRAISON', { toPhoneNumber: phoneNumber, message });
 }

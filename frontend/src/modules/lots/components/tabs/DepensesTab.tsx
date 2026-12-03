@@ -144,7 +144,10 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
           + Nouvelle dépense
         </Button>
         <div className="flex gap-2">
-          <Select value={filtreCategorie} onChange={(e) => setFiltreCategorie(e.target.value as CategorieDepenseLot | '')}>
+          <Select
+            value={filtreCategorie}
+            onChange={(e) => setFiltreCategorie(e.target.value as CategorieDepenseLot | '')}
+          >
             <option value="">Toutes catégories</option>
             {CATEGORIES_ORDONNEES.map((c) => (
               <option key={c} value={c}>
@@ -220,7 +223,11 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Nouvelle dépense" maxWidthClassName="max-w-md">
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <Select label="Catégorie" value={categorie} onChange={(e) => setCategorie(e.target.value as CategorieDepenseLot)}>
+          <Select
+            label="Catégorie"
+            value={categorie}
+            onChange={(e) => setCategorie(e.target.value as CategorieDepenseLot)}
+          >
             {CATEGORIES_ORDONNEES.map((c) => (
               <option key={c} value={c}>
                 {CATEGORIE_DEPENSE_LABELS[c]}
@@ -233,10 +240,10 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
             required
             value={libelle}
             error={v.erreurs.libelle}
-              onChange={(e) => {
-                setLibelle(e.target.value);
-                v.effacer('libelle');
-              }}
+            onChange={(e) => {
+              setLibelle(e.target.value);
+              v.effacer('libelle');
+            }}
           />
           <div className="grid grid-cols-2 gap-3">
             <Input
@@ -282,10 +289,10 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
             required
             value={dateDepense}
             error={v.erreurs.dateDepense}
-              onChange={(e) => {
-                setDateDepense(e.target.value);
-                v.effacer('dateDepense');
-              }}
+            onChange={(e) => {
+              setDateDepense(e.target.value);
+              v.effacer('dateDepense');
+            }}
           />
           <Input
             label="Bénéficiaire (optionnel)"

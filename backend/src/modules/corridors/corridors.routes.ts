@@ -13,6 +13,7 @@ import {
   factureCorridorSchema,
   modificationFactureSchema,
   paiementCorridorSchema,
+  livraisonReglagesSchema,
   profilSchema,
   statutDevisSchema,
   tarifSchema,
@@ -99,6 +100,13 @@ corridorsRouter.put(
   '/:code/profil',
   adminSeulement,
   handle((req) => service.updateProfil(code(req), valider(profilSchema.safeParse(req.body)), req.user!.sub)),
+);
+corridorsRouter.put(
+  '/:code/livraison',
+  adminSeulement,
+  handle((req) =>
+    service.setReglagesLivraison(code(req), valider(livraisonReglagesSchema.safeParse(req.body)), req.user!.sub),
+  ),
 );
 corridorsRouter.get(
   '/:code/tarifs',

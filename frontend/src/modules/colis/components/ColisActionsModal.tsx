@@ -56,11 +56,11 @@ const SEQUENCE_STATUTS = [
   'LIVRE',
 ] as const;
 
-// Hors Guinée, le colis s'arrête au dédouanement pour l'instant (livraison à domicile à venir)
+// Hors Guinée, la suite du voyage (en livraison, livré) se fait depuis la page Livraisons
 function prochainStatut(status: string, corridor?: string | null): string | undefined {
   const index = SEQUENCE_STATUTS.indexOf(status as (typeof SEQUENCE_STATUTS)[number]);
   if (index === -1 || index === SEQUENCE_STATUTS.length - 1) return undefined;
-  if (corridor && corridor !== 'GN' && status === 'EN_DEDOUANEMENT') return undefined;
+  if (corridor && corridor !== 'GN' && status === 'DISPONIBLE_ENTREPOT') return undefined;
   return SEQUENCE_STATUTS[index + 1];
 }
 

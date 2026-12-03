@@ -103,7 +103,11 @@ export default function LotDetailPage() {
       </div>
       <PageHeader
         title={lot.lotNumber}
-        actions={<Badge tone={STATUS_TONE[lot.status]}>{LOT_STATUS_LABELS[lot.status]}</Badge>}
+        actions={
+          <Badge tone={STATUS_TONE[lot.status]}>
+            {espace !== 'GN' && lot.status === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[lot.status]}
+          </Badge>
+        }
       />
 
       {canSeeFinance && alertesCritiques.length > 0 && (

@@ -102,13 +102,6 @@ export async function setLotFlightInfo(
 export async function updateLotStatus(lotId: string, status: LotStatus) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new LotError('Lot introuvable.', 404);
-  // Hors Guinée, l'entrepôt de Madina n'existe pas : la suite du voyage (livraison à domicile) n'est
-  // pas encore disponible, le lot va jusqu'au dédouanement
-  if (lot.corridor !== 'GN' && (status === 'EN_ENTREPOT' || status === 'CLOTURE')) {
-    throw new LotError(
-      'La livraison à domicile n’est pas encore disponible pour ce corridor : le lot peut aller jusqu’au dédouanement.',
-    );
-  }
 
   const updatedLot = await prisma.lot.update({ where: { id: lotId }, data: { status } });
 
@@ -120,6 +113,10 @@ export async function updateLotStatus(lotId: string, status: LotStatus) {
       where: { lotId, deletedAt: null },
       data: { status: 'DISPONIBLE_ENTREPOT' },
     });
+
+    // Hors Guinée : les colis sont prêts pour la livraison à domicile (module livraisons), sans
+    // facture automatique ni message « arrivé à Madina » (circuit propre à l'entrepôt de Madina)
+    if (lot.corridor !== 'GN') return updatedLot;
 
     const colisDuLot = await prisma.colis.findMany({
       where: { lotId, deletedAt: null },

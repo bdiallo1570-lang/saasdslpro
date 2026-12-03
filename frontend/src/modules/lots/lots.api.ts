@@ -1,14 +1,7 @@
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { Colis } from '@/modules/colis/colis.api';
 
-export type LotStatus =
-  | 'EN_RECEPTION'
-  | 'FERME'
-  | 'ENVOLE'
-  | 'ARRIVE'
-  | 'EN_DEDOUANEMENT'
-  | 'EN_ENTREPOT'
-  | 'CLOTURE';
+export type LotStatus = 'EN_RECEPTION' | 'FERME' | 'ENVOLE' | 'ARRIVE' | 'EN_DEDOUANEMENT' | 'EN_ENTREPOT' | 'CLOTURE';
 
 export interface Lot {
   id: string;

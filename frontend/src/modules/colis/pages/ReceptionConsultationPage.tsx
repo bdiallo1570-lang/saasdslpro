@@ -23,6 +23,7 @@ const STATUS_TONE: Record<string, 'sky' | 'cargo' | 'green' | 'amber' | 'red' | 
   ARRIVE: 'cargo',
   EN_DEDOUANEMENT: 'amber',
   DISPONIBLE_ENTREPOT: 'cargo',
+  EN_LIVRAISON: 'sky',
   LIVRE: 'green',
 };
 

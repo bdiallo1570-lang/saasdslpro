@@ -201,10 +201,6 @@ export async function updateColisStatus(trackingId: string, status: string, user
   if (!colis) {
     throw new PricingError('Colis introuvable.', 404);
   }
-  // Hors Guinée, pas d'entrepôt de retrait : la livraison à domicile arrive à l'étape suivante
-  if (colis.corridor !== 'GN' && status === 'DISPONIBLE_ENTREPOT') {
-    throw new PricingError('La livraison à domicile n’est pas encore disponible pour ce corridor.', 400);
-  }
 
   // Interdit tout retour en arrière ou saut : seule la progression vers l'étape suivante (ou
   // le statut déjà atteint, no-op) est autorisée. Évite qu'un colis déjà facturé/en entrepôt

@@ -58,6 +58,8 @@ enum ColisStatus {
   ARRIVE
   EN_DEDOUANEMENT
   DISPONIBLE_ENTREPOT
+  // Hors Guinée : remis au transporteur pour la livraison à domicile (voir LivraisonDomicile)
+  EN_LIVRAISON
   LIVRE
 }
 
@@ -118,6 +120,7 @@ enum WhatsAppMessageType {
   CONFIRMATION_RECEPTION
   ARRIVEE_LOT
   RELANCE_IMPAYE
+  DEPART_LIVRAISON
 }
 
 enum WhatsAppMessageStatus {
@@ -381,6 +384,8 @@ model Colis {
   createdByUserId String? @map("created_by_user_id")
 
   weightDiscrepancies WeightDiscrepancy[]
+  // Livraison à domicile (corridors hors Guinée)
+  livraison           LivraisonDomicile?
   // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
   corridor            CorridorCode        @default(GN)
 
@@ -804,6 +809,11 @@ model CorridorProfil {
   whatsapp             String?
   email                String?
 
+  // Livraison à domicile : forfait par colis (devise du corridor, modifiable à chaque envoi) et
+  // transporteurs proposés aux agents (liste libre, complétée par eux à l'envoi)
+  fraisLivraison Decimal? @map("frais_livraison") @db.Decimal(18, 2)
+  transporteurs  String[] @default([])
+
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("corridor_profils")
@@ -967,4 +977,36 @@ model CorridorFactureModification {
 
   @@index([factureId, createdAt])
   @@map("corridor_facture_modifications")
+}
+
+// Livraison à domicile d'un colis (Europe, États-Unis, Canada) : déblocage manuel éventuel, départ
+// chez le transporteur, remise au client. Un colis ne part que payé ou débloqué par l'Admin.
+model LivraisonDomicile {
+  id       String       @id @default(uuid())
+  colisId  String       @unique @map("colis_id")
+  colis    Colis        @relation(fields: [colisId], references: [id])
+  corridor CorridorCode
+
+  transporteur String?
+  numeroSuivi  String?   @map("numero_suivi")
+  adresse      String?
+  frais        Decimal?  @db.Decimal(18, 2)
+  devise       Currency?
+
+  debloqueeManuel Boolean   @default(false) @map("debloquee_manuel")
+  deblocageMotif  String?   @map("deblocage_motif")
+  deblocageParId  String?   @map("deblocage_par_id")
+  deblocageAt     DateTime? @map("deblocage_at")
+
+  departAt    DateTime? @map("depart_at")
+  departParId String?   @map("depart_par_id")
+  livreAt     DateTime? @map("livre_at")
+  livreParId  String?   @map("livre_par_id")
+  note        String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([corridor])
+  @@map("livraisons_domicile")
 }

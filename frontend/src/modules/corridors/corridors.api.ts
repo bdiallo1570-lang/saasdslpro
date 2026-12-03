@@ -179,9 +179,12 @@ export interface Profil {
   mentionsLegales: string | null;
   whatsapp: string | null;
   email: string | null;
+  // Livraison à domicile : forfait par colis (devise du corridor) et transporteurs proposés
+  fraisLivraison: number | null;
+  transporteurs: string[];
 }
 
-export type ProfilSaisie = Omit<Profil, 'code' | 'nom' | 'devise' | 'fuseau'>;
+export type ProfilSaisie = Omit<Profil, 'code' | 'nom' | 'devise' | 'fuseau' | 'fraisLivraison' | 'transporteurs'>;
 
 export interface Tarifs {
   standardKg: number | null;
@@ -360,3 +363,9 @@ export const listClientsCorridor = (c: CorridorCode, q?: string) =>
   data<ClientCorridor[]>(apiClient.get(`${base(c)}/clients`, { params: { q: q || undefined } }));
 export const createClientCorridor = (c: CorridorCode, input: NouveauClient) =>
   data<{ id: string; code: string; nom: string }>(apiClient.post(`${base(c)}/clients`, input));
+
+// Réglages de la livraison à domicile du corridor (Admin)
+export const saveReglagesLivraison = (
+  c: CorridorCode,
+  input: { fraisLivraison: number | null; transporteurs: string[] },
+) => data<Profil>(apiClient.put(`${base(c)}/livraison`, input));

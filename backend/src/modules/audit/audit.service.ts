@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 // restent dans le journal d'audit mais n'apparaissent pas dans ce fil.
 export async function listRecentAuditLogs(limit = 5) {
   return prisma.auditLog.findMany({
-    where: { NOT: { action: { startsWith: 'corridor:' } } },
+    where: { NOT: [{ action: { startsWith: 'corridor:' } }, { action: { startsWith: 'livraison:' } }] },
     orderBy: { createdAt: 'desc' },
     take: limit,
     include: { user: { select: { fullName: true, role: { select: { roleName: true } } } } },

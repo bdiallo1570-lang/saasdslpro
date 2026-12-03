@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
+import { Plus, Save, Truck, X } from 'lucide-react';
 import { Button, Card, Input, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import {
@@ -8,6 +8,7 @@ import {
   Profil,
   ProfilSaisie,
   saveProfil,
+  saveReglagesLivraison,
   setTarif,
   TARIF_LABELS,
   TarifType,
@@ -119,6 +120,8 @@ export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPa
         </div>
       </Card>
 
+      <ReglagesLivraison corridor={corridor} profil={profil} onChange={onChange} />
+
       <Card className="p-5">
         <h2 className="font-semibold text-night-900 dark:text-white">Informations imprimées sur les documents</h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
@@ -179,4 +182,118 @@ function versForm(p: Profil): Record<keyof ProfilSaisie, string> {
     whatsapp: p.whatsapp ?? '',
     email: p.email ?? '',
   };
+}
+
+// Livraison à domicile : forfait par colis (modifiable par l'agent à chaque envoi) et transporteurs
+// proposés aux agents. Un transporteur saisi par un agent au départ s'ajoute ici tout seul.
+function ReglagesLivraison({
+  corridor,
+  profil,
+  onChange,
+}: {
+  corridor: CorridorCode;
+  profil: Profil;
+  onChange: () => void;
+}) {
+  const [frais, setFrais] = useState(
+    profil.fraisLivraison === null ? '' : String(profil.fraisLivraison).replace('.', ','),
+  );
+  const [transporteurs, setTransporteurs] = useState<string[]>(profil.transporteurs ?? []);
+  const [nouveau, setNouveau] = useState('');
+  const [enCours, setEnCours] = useState(false);
+
+  useEffect(() => {
+    setFrais(profil.fraisLivraison === null ? '' : String(profil.fraisLivraison).replace('.', ','));
+    setTransporteurs(profil.transporteurs ?? []);
+  }, [profil]);
+
+  function ajouter() {
+    const t = nouveau.trim();
+    if (t.length < 2) return;
+    if (!transporteurs.some((x) => x.toLowerCase() === t.toLowerCase())) setTransporteurs([...transporteurs, t]);
+    setNouveau('');
+  }
+
+  async function enregistrer() {
+    const valeur = frais.trim() === '' ? null : nombre(frais);
+    if (valeur !== null && !(valeur >= 0)) return notify.error('Indiquez un forfait valide, ou laissez vide.');
+    setEnCours(true);
+    try {
+      await saveReglagesLivraison(corridor, { fraisLivraison: valeur, transporteurs });
+      notify.success('Réglages de livraison enregistrés.');
+      onChange();
+    } catch (err) {
+      notify.error(extractErrorMessage(err));
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  return (
+    <Card className="p-5">
+      <h2 className="flex items-center gap-2 font-semibold text-night-900 dark:text-white">
+        <Truck size={17} /> Livraison à domicile
+      </h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        Le forfait est proposé pour chaque colis livré (l’agent peut l’ajuster). Les transporteurs sont proposés au
+        départ en livraison ; un nouveau transporteur saisi par un agent s’ajoute à la liste.
+      </p>
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[14rem_1fr]">
+        <Input
+          label={`Forfait par colis (${profil.devise})`}
+          inputMode="decimal"
+          placeholder="Ex. 15"
+          hint="Vide : aucun forfait proposé"
+          value={frais}
+          onChange={(e) => setFrais(e.target.value)}
+        />
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-night-700 dark:text-slate-300">Transporteurs</p>
+          <div className="flex flex-wrap gap-2">
+            {transporteurs.length === 0 && (
+              <span className="text-sm text-slate-500 dark:text-slate-400">Aucun pour l’instant.</span>
+            )}
+            {transporteurs.map((t) => (
+              <span
+                key={t}
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 py-1 pl-3 pr-1.5 text-sm text-night-800 dark:border-night-600 dark:text-slate-200"
+              >
+                {t}
+                <button
+                  type="button"
+                  aria-label={`Retirer ${t}`}
+                  onClick={() => setTransporteurs(transporteurs.filter((x) => x !== t))}
+                  className="rounded-full p-0.5 text-slate-500 hover:bg-slate-100 hover:text-red-600 dark:hover:bg-night-700"
+                >
+                  <X size={13} />
+                </button>
+              </span>
+            ))}
+          </div>
+          <div className="mt-2 flex gap-2">
+            <Input
+              aria-label="Nouveau transporteur"
+              placeholder="Colissimo, DHL, UPS, Purolator, coursier…"
+              value={nouveau}
+              onChange={(e) => setNouveau(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  ajouter();
+                }
+              }}
+            />
+            <Button variant="secondary" size="sm" onClick={ajouter}>
+              <Plus size={14} /> Ajouter
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="mt-4 flex justify-end">
+        <Button loading={enCours} onClick={enregistrer}>
+          <Save size={15} className="mr-1.5" /> Enregistrer
+        </Button>
+      </div>
+    </Card>
+  );
 }

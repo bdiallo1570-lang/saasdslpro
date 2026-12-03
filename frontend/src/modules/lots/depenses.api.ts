@@ -1,12 +1,7 @@
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 
 export type CategorieDepenseLot =
-  | 'DEDOUANEMENT'
-  | 'TRANSPORT_AEROPORT_MADINA'
-  | 'MANUTENTION'
-  | 'STOCKAGE'
-  | 'DOCUMENTATION'
-  | 'DIVERS';
+  'DEDOUANEMENT' | 'TRANSPORT_AEROPORT_MADINA' | 'MANUTENTION' | 'STOCKAGE' | 'DOCUMENTATION' | 'DIVERS';
 
 export const CATEGORIE_DEPENSE_LABELS: Record<CategorieDepenseLot, string> = {
   DEDOUANEMENT: 'Dédouanement',

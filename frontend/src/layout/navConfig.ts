@@ -205,6 +205,15 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
       keywords: [...mots, 'lot', 'manifeste', 'vol', 'lta'],
     },
     {
+      label: 'Livraisons',
+      to: `${base}/livraisons`,
+      icon: 'colis',
+      roles: [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_DESTINATION],
+      group: 'Opérations',
+      espace: code,
+      keywords: [...mots, 'livraison', 'domicile', 'transporteur', 'suivi'],
+    },
+    {
       label: 'Devis et proformas',
       to: `${base}/devis`,
       icon: 'devis',

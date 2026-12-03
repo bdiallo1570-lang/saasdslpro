@@ -5,6 +5,7 @@ export const COLIS_STATUS_LABELS: Record<string, string> = {
   ARRIVE: 'Arrivé en Guinée',
   EN_DEDOUANEMENT: 'En dédouanement',
   DISPONIBLE_ENTREPOT: "Disponible à l'entrepôt de Conakry",
+  EN_LIVRAISON: 'En cours de livraison',
   LIVRE: 'Livré',
 };
 
@@ -12,7 +13,7 @@ export const COLIS_STATUS_LABELS: Record<string, string> = {
 const LIBELLES_AUTRES_CORRIDORS: Record<string, string> = {
   ENVOLE: 'Envolé vers la destination',
   ARRIVE: 'Arrivé à destination',
-  DISPONIBLE_ENTREPOT: 'Disponible',
+  DISPONIBLE_ENTREPOT: 'Prêt à livrer',
 };
 
 // Libellé du statut d'un colis selon sa destination (Guinée par défaut)

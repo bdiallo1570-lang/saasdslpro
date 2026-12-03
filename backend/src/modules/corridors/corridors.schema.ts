@@ -106,3 +106,10 @@ export type FactureCorridorInput = z.infer<typeof factureCorridorSchema>;
 export type ModificationFactureInput = z.infer<typeof modificationFactureSchema>;
 export type PaiementCorridorInput = z.infer<typeof paiementCorridorSchema>;
 export type ProfilInput = z.infer<typeof profilSchema>;
+
+// Livraison à domicile : forfait par colis (vide = aucun forfait) et transporteurs proposés
+export const livraisonReglagesSchema = z.object({
+  fraisLivraison: z.coerce.number().min(0, 'Le forfait ne peut pas être négatif.').max(100_000).nullable(),
+  transporteurs: z.array(z.string().trim().min(2, 'Nom de transporteur trop court.').max(80)).max(30),
+});
+export type LivraisonReglagesInput = z.infer<typeof livraisonReglagesSchema>;

@@ -17,6 +17,7 @@ import {
   FactureCorridorInput,
   ModificationFactureInput,
   PaiementCorridorInput,
+  LivraisonReglagesInput,
   ProfilInput,
 } from './corridors.schema';
 
@@ -55,7 +56,30 @@ export async function getProfil(code: CorridorCode) {
 export type Profil = Awaited<ReturnType<typeof getProfil>>;
 
 export function serializeProfil(p: Profil) {
-  return { ...p, tauxTva: n(p.tauxTva) };
+  return { ...p, tauxTva: n(p.tauxTva), fraisLivraison: p.fraisLivraison === null ? null : n(p.fraisLivraison) };
+}
+
+// Livraison à domicile : forfait et transporteurs proposés aux agents (Admin)
+export async function setReglagesLivraison(code: CorridorCode, input: LivraisonReglagesInput, userId: string) {
+  await getProfil(code);
+  const transporteurs = [...new Map(input.transporteurs.map((t) => [t.toLowerCase(), t])).values()];
+  const profil = await prisma.$transaction(async (tx) => {
+    const p = await tx.corridorProfil.update({
+      where: { code },
+      data: { fraisLivraison: input.fraisLivraison === null ? null : auCentime(input.fraisLivraison), transporteurs },
+    });
+    await tx.auditLog.create({
+      data: {
+        userId,
+        action: 'corridor:livraison',
+        entityType: 'CorridorProfil',
+        entityId: code,
+        metadata: { fraisLivraison: input.fraisLivraison, transporteurs },
+      },
+    });
+    return p;
+  });
+  return serializeProfil(profil);
 }
 
 export async function updateProfil(code: CorridorCode, input: ProfilInput, userId: string) {
