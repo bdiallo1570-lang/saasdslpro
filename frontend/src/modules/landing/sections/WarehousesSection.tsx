@@ -108,7 +108,7 @@ export function WarehousesSection({ isDark }: WarehousesSectionProps) {
     <section
       id="entrepots"
       className={`relative overflow-hidden py-20 sm:py-28 transition-colors duration-300 ${
-        isDark ? 'bg-ink-900' : 'bg-slate-50'
+        isDark ? 'bg-ink-900' : 'bg-paper-deep'
       }`}
     >
       <AuroraBackground isDark={isDark} />

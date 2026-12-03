@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { Star, BadgeCheck } from 'lucide-react';
-import { StatCounter, Tilt } from '@/ui';
+import { Tilt } from '@/ui';
 import { AuroraBackground } from './AuroraBackground';
 import { SectionHeading } from './SectionHeading';
 
@@ -31,18 +31,12 @@ const TESTIMONIALS = [
   },
 ];
 
-const METRICS = [
-  { value: 50, suffix: '+', label: 'Tonnes expédiées' },
-  { value: 99, suffix: '%', label: 'Livraisons à temps' },
-  { value: 1500, suffix: '+', label: 'Clients satisfaits' },
-];
-
 export function Testimonials({ isDark }: TestimonialsProps) {
   return (
     <section
       id="avis"
       className={`relative overflow-hidden py-20 sm:py-28 transition-colors duration-300 ${
-        isDark ? 'bg-ink-950' : 'bg-white'
+        isDark ? 'bg-ink-950' : 'bg-paper'
       }`}
     >
       <AuroraBackground isDark={isDark} />
@@ -51,35 +45,9 @@ export function Testimonials({ isDark }: TestimonialsProps) {
         <SectionHeading
           isDark={isDark}
           eyebrow="Ils nous font confiance"
-          title="Des centaines de commerçants livrés chaque mois"
+          title="Ce que disent nos clients"
           className="mb-14"
         />
-
-        {/* Métriques : chaque chiffre se soulève et s'illumine au survol */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-80px' }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-          className="grid grid-cols-3 gap-4 mb-16 max-w-2xl mx-auto"
-        >
-          {METRICS.map((m) => (
-            <motion.div key={m.label} whileHover="hover" className="group cursor-default text-center">
-              <motion.p
-                variants={{ hover: { y: -6, scale: 1.06 } }}
-                transition={{ type: 'spring', stiffness: 400, damping: 18 }}
-                className={`text-3xl sm:text-4xl font-extrabold transition-[color,text-shadow] duration-300 group-hover:text-ember-400 group-hover:[text-shadow:0_0_30px_rgba(245,158,11,0.45)] ${
-                  isDark ? 'text-white' : 'text-night-900'
-                }`}
-              >
-                <StatCounter value={m.value} duration={1.2} />
-                {m.suffix}
-              </motion.p>
-              <p className={`text-xs sm:text-sm mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{m.label}</p>
-            </motion.div>
-          ))}
-        </motion.div>
-
         {/* Cartes d'avis : elles arrivent empilées puis s'étalent comme un jeu de cartes ; au survol
             elles s'inclinent vers le pointeur, les étoiles s'allument une à une. */}
         <motion.div
@@ -108,7 +76,7 @@ export function Testimonials({ isDark }: TestimonialsProps) {
                   className={`group relative h-full overflow-hidden rounded-2xl border p-6 flex flex-col transition-colors duration-300 ${
                     isDark
                       ? 'bg-ink-900 border-white/10 hover:border-ember-400/40'
-                      : 'bg-slate-50 border-slate-200 hover:border-ember-400/60'
+                      : 'bg-white border-slate-200 hover:border-ember-400/60'
                   }`}
                 >
                   {/* Guillemet géant, en profondeur : il glisse en sens inverse de l'inclinaison */}

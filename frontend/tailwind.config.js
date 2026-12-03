@@ -18,6 +18,8 @@ export default {
         // Palette « salle de cinéma » de la landing : noir chaud, crème, une seule lueur ambre
         ink: { 950: '#050608', 900: '#0a0b0e', 800: '#101216', 700: '#17191e' },
         cream: '#EDE7DB',
+        // Papier : fond crème des sections claires de la landing (style éditorial)
+        paper: { DEFAULT: '#F6F1E7', deep: '#EEE7D9' },
         ember: { 300: '#FFD9A8', 400: '#FFB35C', 500: '#F59E0B' },
         // Fond bleu nuit profond (mode sombre par défaut)
         night: {

@@ -80,6 +80,7 @@ export function generatePaymentReceiptPdf({
       kind: 'Reçu de paiement',
       number: numero,
       date: formatDate(datePaiement, true),
+      flag: 'GN',
     });
 
     let y = 82 + 20;

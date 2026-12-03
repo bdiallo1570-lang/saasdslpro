@@ -7,6 +7,7 @@ import { Magnetic, SplitLetters } from './motionKit';
 
 // Un lien = une section distincte (l'ancien menu pointait deux fois vers le calculateur).
 const NAV_LINKS = [
+  { label: 'Destinations', id: 'destinations' },
   { label: 'Tarifs', id: 'calculateur' },
   { label: 'Maritime', id: 'maritime' },
   { label: 'Entrepôts', id: 'entrepots' },
@@ -140,7 +141,7 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
                 : 'bg-cargo-50 text-cargo-700 border-cargo-200'
             }`}
           >
-            Chine ➔ Guinée
+            Chine ➔ 4 destinations
           </span>
         </button>
 

@@ -83,7 +83,7 @@ export function SeaRouteScene() {
   const [cx, cy] = project(current.lonLat);
 
   return (
-    <div ref={sceneRef} id="maritime" className="relative h-[330vh]">
+    <div ref={sceneRef} id="maritime" className="relative h-[240vh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#030b14] text-cream">
         {/* Abysses : dégradé profond, halo bleu et vagues qui dérivent lentement */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_60%_45%,rgba(14,116,144,0.28),transparent_70%)]" />

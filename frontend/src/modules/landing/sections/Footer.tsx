@@ -7,6 +7,8 @@ import { AuroraBackground } from './AuroraBackground';
 interface FooterProps {
   isDark: boolean;
   onToggleTheme: () => void;
+  // Thème réel de la page, pour le bouton clair/sombre (le pied de page peut rester en nuit)
+  pageSombre?: boolean;
 }
 
 const FOOTER_LINKS = [
@@ -25,7 +27,7 @@ const columnVariants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'easeOut' } },
 };
 
-export function Footer({ isDark, onToggleTheme }: FooterProps) {
+export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterProps) {
   function scrollTo(href: string) {
     document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
@@ -146,17 +148,17 @@ export function Footer({ isDark, onToggleTheme }: FooterProps) {
           >
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
-                key={isDark ? 'sun' : 'moon'}
+                key={pageSombre ? 'sun' : 'moon'}
                 initial={{ rotate: -90, opacity: 0 }}
                 animate={{ rotate: 0, opacity: 1 }}
                 exit={{ rotate: 90, opacity: 0 }}
                 transition={{ duration: 0.25 }}
                 className="inline-flex"
               >
-                {isDark ? <Sun size={13} /> : <Moon size={13} />}
+                {pageSombre ? <Sun size={13} /> : <Moon size={13} />}
               </motion.span>
             </AnimatePresence>
-            Mode {isDark ? 'clair' : 'sombre'}
+            Mode {pageSombre ? 'clair' : 'sombre'}
           </motion.button>
         </motion.div>
 

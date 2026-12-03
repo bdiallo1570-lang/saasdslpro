@@ -24,7 +24,7 @@ export function SectionHeading({ isDark, eyebrow, title, description, className 
         viewport={VIEWPORT}
         transition={{ duration: 0.5 }}
         className={`inline-flex items-center gap-3 font-label text-[11px] uppercase tracking-[0.3em] ${
-          isDark ? 'text-ember-400' : 'text-emerald-700'
+          isDark ? 'text-ember-400' : 'text-cargo-700'
         }`}
       >
         <span className="h-px w-8 bg-current opacity-40" />

@@ -36,7 +36,7 @@ export function FreightReveal() {
   const introY = useTransform(p, [0, 0.18], [0, -40]);
 
   return (
-    <section ref={ref} id="voies" aria-label="Deux voies : l'avion et le bateau" className="relative h-[340vh] bg-ink-950">
+    <section ref={ref} id="voies" aria-label="Deux voies : l'avion et le bateau" className="relative h-[260vh] bg-ink-950">
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <motion.div
           style={{ opacity: introOpacity, y: introY }}

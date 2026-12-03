@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '@/lib/prisma';
 import { asyncHandler } from '@/lib/asyncHandler';
 import { getPrixMaritimeUsdM3 } from '@/lib/settings';
+import { getTarifs } from '@/modules/corridors/corridors.service';
 
 import { consultationPubliqueLimiter } from '@/middleware/antiSpam';
 
@@ -34,5 +35,22 @@ pricingRouter.get(
     // (tarifs au kilo) déjà lue par le site.
     const maritime = await getPrixMaritimeUsdM3();
     return res.status(200).json({ success: true, data, error: null, maritimeUsdM3: maritime });
+  }),
+);
+
+// Public : destinations Europe, États-Unis et Canada présentées sur la landing, avec leurs prix
+// « à partir de » lus dans les tarifs actifs de chaque corridor (null tant que l'Admin ne les a pas
+// saisis : le site affiche alors « Sur devis »). Seuls le nom, la devise, le WhatsApp de contact
+// et les prix sont publiés ; l'identité légale et les coordonnées bancaires restent privées.
+pricingRouter.get(
+  '/corridors',
+  consultationPubliqueLimiter,
+  asyncHandler(async (_req, res) => {
+    const profils = await prisma.corridorProfil.findMany({
+      select: { code: true, nom: true, devise: true, whatsapp: true },
+      orderBy: { code: 'asc' },
+    });
+    const data = await Promise.all(profils.map(async (p) => ({ ...p, ...(await getTarifs(p.code)) })));
+    return res.status(200).json({ success: true, data, error: null });
   }),
 );

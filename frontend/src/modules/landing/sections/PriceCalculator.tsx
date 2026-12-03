@@ -71,7 +71,7 @@ export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(
       id="calculateur"
       ref={ref}
       className={`relative overflow-hidden pt-20 pb-36 sm:py-28 transition-colors duration-300 ${
-        isDark ? 'bg-ink-900' : 'bg-slate-50'
+        isDark ? 'bg-ink-900' : 'bg-paper-deep'
       }`}
     >
       <AuroraBackground isDark={isDark} />

@@ -67,8 +67,13 @@ const FAQ_ITEMS = [
   },
 ];
 
+// Six questions visibles, les autres sur demande (la page reste courte)
+const VISIBLES = 6;
+
 export function FAQ({ isDark }: FAQProps) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [toutes, setToutes] = useState(false);
+  const visibles = toutes ? FAQ_ITEMS : FAQ_ITEMS.slice(0, VISIBLES);
   const pricing = usePublicPricing();
 
   return (
@@ -87,7 +92,7 @@ export function FAQ({ isDark }: FAQProps) {
         />
 
         <div className="space-y-3">
-          {FAQ_ITEMS.map((item, i) => {
+          {visibles.map((item, i) => {
             const expanded = openIndex === i;
             return (
               <motion.div
@@ -179,6 +184,23 @@ export function FAQ({ isDark }: FAQProps) {
             );
           })}
         </div>
+
+        {FAQ_ITEMS.length > VISIBLES && (
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => setToutes((v) => !v)}
+              aria-expanded={toutes}
+              className={`rounded-full border px-5 py-2.5 text-sm font-medium transition-colors ${
+                isDark
+                  ? 'border-white/15 text-cream/80 hover:border-ember-400/50 hover:text-cream'
+                  : 'border-slate-300 text-night-900 hover:border-cargo-400'
+              }`}
+            >
+              {toutes ? 'Voir moins de questions' : `Voir les ${FAQ_ITEMS.length - VISIBLES} autres questions`}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   );

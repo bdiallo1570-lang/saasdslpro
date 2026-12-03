@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import QRCode from 'qrcode';
+import { drawFlag, type FlagCode } from './flags';
 
 // Identité commune des documents remis aux clients (facture, reçu) : mêmes couleurs que le site
 // (encre + ambre, voir tailwind.config.js), mêmes coordonnées, mêmes formats de nombres.
@@ -80,7 +81,16 @@ export function formatMethod(method: string): string {
 export function drawHeader(
   doc: Doc,
   // `tagline` : accroche sous le nom (par défaut celle de la Guinée)
-  opts: { marginX: number; height: number; kind: string; number: string; date: string; tagline?: string },
+  // `flag` : drapeau du pays de destination, à côté du nom, pour distinguer les corridors
+  opts: {
+    marginX: number;
+    height: number;
+    kind: string;
+    number: string;
+    date: string;
+    tagline?: string;
+    flag?: FlagCode;
+  },
 ) {
   const { marginX, height } = opts;
   const width = doc.page.width;
@@ -107,6 +117,11 @@ export function drawHeader(
     .font('Helvetica-Bold')
     .fontSize(large ? 19 : 16)
     .text(COMPANY.name, textX, cy - 17, { lineBreak: false });
+  if (opts.flag) {
+    // Centré sur la hauteur des majuscules du nom
+    const flagH = large ? 19 : 16;
+    drawFlag(doc, opts.flag, textX + doc.widthOfString(COMPANY.name) + 12, cy - 17.5, flagH);
+  }
   doc
     .fillColor(COLORS.ember)
     .font('Helvetica-Bold')

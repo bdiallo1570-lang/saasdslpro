@@ -148,6 +148,7 @@ export function generateCorridorDocumentPdf(
     number: numero,
     date: `${kind === 'devis' ? 'Émis' : 'Émise'} le ${dateEmission}`,
     tagline: `Fret aérien et maritime · ${profil.nom}`,
+    flag: profil.code,
   });
 
   const newPage = (): number => {
@@ -395,6 +396,7 @@ export function generateCorridorRecuPdf(
     number: paiement.numero,
     date: `Payé le ${datePaiement}`,
     tagline: `Fret aérien et maritime · ${profil.nom}`,
+    flag: profil.code,
   });
 
   const client = facture.client;

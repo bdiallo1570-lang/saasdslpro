@@ -4,6 +4,7 @@ import { scrollToId } from '@/lib/smoothScroll';
 
 const SECTIONS = [
   { id: 'suivi', label: 'Accueil' },
+  { id: 'destinations', label: 'Destinations' },
   { id: 'calculateur', label: 'Tarifs' },
   { id: 'maritime', label: 'Maritime' },
   { id: 'avis', label: 'Avis' },
