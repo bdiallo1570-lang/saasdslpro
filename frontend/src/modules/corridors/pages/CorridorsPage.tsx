@@ -20,6 +20,7 @@ import { Badge, Button, Card, Input, PageHeader, Select, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_NAMES } from '@/lib/roles';
+import { accueilCorridorsDuCompte, espacesDe } from '@/layout/espaces';
 import { SendToClientButton } from '@/modules/documents/SendToClientButton';
 import { DocumentEditor } from '../DocumentEditor';
 import { AnnulationModal, EncaissementModal } from '../CorridorModals';
@@ -122,9 +123,12 @@ export default function CorridorsPage() {
   const code = params.code?.toLowerCase();
   const corridor: CorridorCode = code === 'us' ? 'US' : code === 'ca' ? 'CA' : 'EU';
   const page = params.page as Onglet | undefined;
-  // Adresse inconnue, ou Réglages sans être Admin : retour à la première page de l'espace
+  // Corridor non permis au compte (ex. agent rattaché à l'Europe qui tape /corridors/us) : retour à son
+  // propre corridor. Adresse inconnue, ou Réglages sans être Admin : première page de l'espace.
+  const permis = espacesDe(user).includes(corridor);
   const adresseValide =
     (code === 'eu' || code === 'us' || code === 'ca') &&
+    permis &&
     !!page &&
     ONGLETS.includes(page) &&
     (page !== 'reglages' || estAdmin);
@@ -168,7 +172,14 @@ export default function CorridorsPage() {
   };
 
   if (!adresseValide) {
-    return <Navigate to={`/corridors/${code === 'us' || code === 'ca' ? code : 'eu'}/bilan`} replace />;
+    return (
+      <Navigate
+        to={
+          permis ? `/corridors/${code === 'us' || code === 'ca' ? code : 'eu'}/bilan` : accueilCorridorsDuCompte(user)
+        }
+        replace
+      />
+    );
   }
 
   return (

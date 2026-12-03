@@ -11,6 +11,7 @@ import {
   Settings2,
   FileText,
   FileSignature,
+  UserCog,
   LucideIcon,
 } from 'lucide-react';
 import { NavItem } from './navConfig';
@@ -28,6 +29,7 @@ const ICONS: Record<NavItem['icon'], LucideIcon> = {
   settings: Settings2,
   factures: FileText,
   devis: FileSignature,
+  equipe: UserCog,
 };
 
 export function NavIcon({ icon, className = 'w-5 h-5' }: { icon: NavItem['icon']; className?: string }) {

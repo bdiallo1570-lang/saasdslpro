@@ -18,7 +18,8 @@ export interface NavItem {
     | 'scale'
     | 'settings'
     | 'factures'
-    | 'devis';
+    | 'devis'
+    | 'equipe';
   roles: string[];
   group: NavGroup;
   // Mots-clés supplémentaires pour la palette de commandes (⌘K)
@@ -136,6 +137,14 @@ const NAV_GUINEE: NavItem[] = [
     keywords: ['pesée', 'différence', 'kg'],
   },
   {
+    label: 'Équipe',
+    to: '/equipe',
+    icon: 'equipe',
+    roles: [ROLE_NAMES.ADMIN],
+    group: 'Paramètres',
+    keywords: ['utilisateur', 'compte', 'agent', 'rôle', 'corridor', 'personnel'],
+  },
+  {
     label: 'Taux de change',
     to: '/parametres/taux-change',
     icon: 'settings',
@@ -152,11 +161,11 @@ const NAV_GUINEE: NavItem[] = [
   },
 ];
 
-// Menu des corridors Europe, États-Unis et Canada : documents financiers seulement (Admin et Agent
-// Chine ; réglages réservés à l'Admin). Le fichier client est commun à tous les corridors.
+// Menu des corridors Europe, États-Unis et Canada : documents financiers (Admin, Agent Chine et
+// Agent destination de ce corridor ; réglages réservés à l'Admin). Le fichier client est commun à tous les corridors.
 const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(({ code, label }) => {
   const base = `/corridors/${code.toLowerCase()}`;
-  const tous = [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE];
+  const tous = [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION];
   const mots = [label.toLowerCase(), code.toLowerCase(), 'corridor'];
   return [
     {

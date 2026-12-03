@@ -25,6 +25,8 @@ import { depenseLotRouter } from '@/modules/lots/depenses/depenseLot.routes';
 import { alertesRouter } from '@/modules/alertes/alertes.routes';
 import { parametresAlertesRouter } from '@/modules/parametres/parametresAlertes.routes';
 import { apiGlobaleLimiter } from '@/middleware/antiSpam';
+import { corridorDeLaRequete } from '@/middleware/corridor';
+import { equipeRouter } from '@/modules/equipe/equipe.routes';
 
 export const app = express();
 
@@ -85,7 +87,29 @@ app.get('/api/v1/health', (_req, res) => {
 // Plafond global par IP sur toute l'API (anti-spam ; voir middleware/antiSpam.ts)
 app.use('/api/v1', apiGlobaleLimiter);
 
+// Corridor de la requête (Guinée par défaut) sur les routes d'exploitation : les données lues et
+// créées sont limitées à ce corridor (voir middleware/corridor.ts). Les clients forment un fichier
+// commun ; les pages publiques (suivi, tarifs, documents, espace client) ne sont pas concernées.
+app.use(
+  [
+    '/api/v1/dashboard',
+    '/api/v1/colis',
+    '/api/v1/lots',
+    '/api/v1/warehouses',
+    '/api/v1/devis',
+    '/api/v1/factures',
+    '/api/v1/paiements',
+    '/api/v1/caisse',
+    '/api/v1/creances',
+    '/api/v1/depenses',
+    '/api/v1/alertes',
+  ],
+  corridorDeLaRequete,
+);
+
 app.use('/api/v1/auth', authRouter);
+// Comptes de l'équipe et rattachement aux corridors (Admin)
+app.use('/api/v1/equipe', equipeRouter);
 app.use('/api/v1/dashboard', dashboardRouter);
 app.use('/api/v1/clients', clientsRouter);
 app.use('/api/v1/colis', colisRouter);

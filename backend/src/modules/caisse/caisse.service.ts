@@ -1,5 +1,6 @@
 import { Currency, CashTransactionType, PaymentMethod, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { corridorCourant } from '@/lib/corridorContexte';
 import { AppError } from '@/lib/errors';
 
 export class CaisseError extends AppError {}
@@ -10,13 +11,13 @@ function startOfDay(date: Date) {
   return d;
 }
 
-// Ouvre la caisse du jour pour une devise donnée (une caisse par jour et par devise —
+// Ouvre la caisse du jour pour une devise donnée (une caisse par corridor, par jour et par devise —
 // journal de caisse par jour et par devise, règle GEMINI.md §4 module Caisse).
 export async function openClosure(currency: Currency, fondOuverture: number, userId: string, date?: Date) {
   const day = startOfDay(date ?? new Date());
 
   const existing = await prisma.cashRegisterClosure.findUnique({
-    where: { date_currency: { date: day, currency } },
+    where: { corridor_date_currency: { corridor: corridorCourant() ?? 'GN', date: day, currency } },
   });
   if (existing) {
     throw new CaisseError(`Une caisse ${currency} est déjà ouverte ou clôturée pour cette date.`);
@@ -30,7 +31,7 @@ export async function openClosure(currency: Currency, fondOuverture: number, use
 export async function getOpenClosure(currency: Currency, date?: Date) {
   const day = startOfDay(date ?? new Date());
   return prisma.cashRegisterClosure.findUnique({
-    where: { date_currency: { date: day, currency } },
+    where: { corridor_date_currency: { corridor: corridorCourant() ?? 'GN', date: day, currency } },
     include: { transactions: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' } } },
   });
 }
@@ -89,12 +90,8 @@ export function computeSoldeTheorique(
   fondOuverture: number,
   transactions: { type: CashTransactionType; montant: Prisma.Decimal | number | string }[],
 ) {
-  const entrees = transactions
-    .filter((t) => t.type === 'ENTREE')
-    .reduce((sum, t) => sum + Number(t.montant), 0);
-  const depenses = transactions
-    .filter((t) => t.type === 'DEPENSE')
-    .reduce((sum, t) => sum + Number(t.montant), 0);
+  const entrees = transactions.filter((t) => t.type === 'ENTREE').reduce((sum, t) => sum + Number(t.montant), 0);
+  const depenses = transactions.filter((t) => t.type === 'DEPENSE').reduce((sum, t) => sum + Number(t.montant), 0);
   return fondOuverture + entrees - depenses;
 }
 

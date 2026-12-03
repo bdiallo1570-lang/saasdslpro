@@ -6,6 +6,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { ROLE_NAMES } from '@/lib/roles';
+import { useAuth } from '@/context/AuthContext';
+import { accueilCorridorsDuCompte } from '@/layout/espaces';
 import { CursorAura } from '@/ui/CursorAura';
 import HomePage from '@/modules/auth/pages/HomePage';
 import { LIENS_RESEAUX } from '@/modules/landing/liensReseaux';
@@ -22,6 +24,7 @@ const ReceptionConsultationPage = lazy(() => import('@/modules/colis/pages/Recep
 const ColisGuineePage = lazy(() => import('@/modules/colis/pages/ColisGuineePage'));
 const EcartsPoidsPage = lazy(() => import('@/modules/colis/pages/EcartsPoidsPage'));
 const ExchangeRatesPage = lazy(() => import('@/modules/exchangeRates/pages/ExchangeRatesPage'));
+const EquipePage = lazy(() => import('@/modules/equipe/pages/EquipePage'));
 const CaisseHubPage = lazy(() => import('@/modules/caisse/pages/CaisseHubPage'));
 const CaisseConsultationPage = lazy(() => import('@/modules/caisse/pages/CaisseConsultationPage'));
 const LotsListPage = lazy(() => import('@/modules/lots/pages/LotsListPage'));
@@ -47,110 +50,98 @@ export default function App() {
           <CursorAura />
           <MesureAudience />
           <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            {/* Liens courts par réseau social (mesure d'audience) : même page d'accueil */}
-            {LIENS_RESEAUX.map((reseau) => (
-              <Route key={reseau} path={`/${reseau}`} element={<HomePage />} />
-            ))}
-            <Route path="/connexion" element={<LoginPage />} />
-            <Route path="/confidentialite" element={<PolitiqueConfidentialitePage />} />
-            <Route path="/conditions-generales" element={<ConditionsGeneralesPage />} />
-            <Route path="/mot-de-passe-oublie" element={<ResetPasswordPage />} />
-            <Route path="/acces-refuse" element={<AccessDeniedPage />} />
-            {/* Public : facture ou reçu partagé au client par un lien signé */}
-            <Route path="/document/:token" element={<DocumentPage />} />
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              {/* Liens courts par réseau social (mesure d'audience) : même page d'accueil */}
+              {LIENS_RESEAUX.map((reseau) => (
+                <Route key={reseau} path={`/${reseau}`} element={<HomePage />} />
+              ))}
+              <Route path="/connexion" element={<LoginPage />} />
+              <Route path="/confidentialite" element={<PolitiqueConfidentialitePage />} />
+              <Route path="/conditions-generales" element={<ConditionsGeneralesPage />} />
+              <Route path="/mot-de-passe-oublie" element={<ResetPasswordPage />} />
+              <Route path="/acces-refuse" element={<AccessDeniedPage />} />
+              {/* Public : facture ou reçu partagé au client par un lien signé */}
+              <Route path="/document/:token" element={<DocumentPage />} />
 
-            <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN]} />}>
-              <Route path="/dashboard/financier" element={<DashboardFinancierPage />} />
-              <Route path="/caisse/consultation" element={<CaisseConsultationPage />} />
-              <Route path="/ecarts-poids" element={<EcartsPoidsPage />} />
-              <Route path="/parametres/taux-change" element={<ExchangeRatesPage />} />
-            </Route>
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN]} />}>
+                <Route path="/dashboard/financier" element={<DashboardFinancierPage />} />
+                <Route path="/caisse/consultation" element={<CaisseConsultationPage />} />
+                <Route path="/ecarts-poids" element={<EcartsPoidsPage />} />
+                <Route path="/parametres/taux-change" element={<ExchangeRatesPage />} />
+                <Route path="/equipe" element={<EquipePage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE]} />
-              }
-            >
-              <Route path="/reception/consultation" element={<ReceptionConsultationPage />} />
-              {/* Documents financiers des corridors Europe, États-Unis et Canada */}
-              {/* Un espace par corridor : /corridors/eu/factures, /corridors/ca/recus… */}
-              <Route path="/corridors" element={<Navigate to="/corridors/eu/bilan" replace />} />
-              <Route path="/corridors/:code" element={<CorridorsPage />} />
-              <Route path="/corridors/:code/:page" element={<CorridorsPage />} />
-            </Route>
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE]} />}>
+                <Route path="/reception/consultation" element={<ReceptionConsultationPage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE]} />
-              }
-            >
-              <Route path="/creances" element={<CreancesDashboardPage />} />
-              <Route path="/alertes" element={<AlertesPage />} />
-            </Route>
+              {/* Corridors Europe, États-Unis et Canada : un espace par corridor (/corridors/eu/factures…).
+                L'Agent destination n'y voit que ses corridors (contrôlé aussi par le serveur). */}
+              <Route
+                element={
+                  <ProtectedRoute
+                    allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION]}
+                  />
+                }
+              >
+                <Route path="/corridors" element={<VersMonCorridor />} />
+                <Route path="/corridors/:code" element={<CorridorsPage />} />
+                <Route path="/corridors/:code/:page" element={<CorridorsPage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.AGENT_CHINE]} />
-              }
-            >
-              <Route path="/reception" element={<ReceptionPage />} />
-            </Route>
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE]} />}>
+                <Route path="/creances" element={<CreancesDashboardPage />} />
+                <Route path="/alertes" element={<AlertesPage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute
-                  allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_GUINEE]}
-                />
-              }
-            >
-              <Route path="/lots" element={<LotsListPage />} />
-              <Route path="/lots/:id" element={<LotDetailPage />} />
-              <Route path="/clients" element={<ClientsListPage />} />
-            </Route>
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.AGENT_CHINE]} />}>
+                <Route path="/reception" element={<ReceptionPage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER]} />
-              }
-            >
-              <Route path="/caisse" element={<CaisseHubPage />} />
-            </Route>
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_GUINEE]} />
+                }
+              >
+                <Route path="/lots" element={<LotsListPage />} />
+                <Route path="/lots/:id" element={<LotDetailPage />} />
+                <Route path="/clients" element={<ClientsListPage />} />
+              </Route>
 
-            {/* Une seule déclaration de /factures : React Router retient la première qui correspond,
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER]} />}>
+                <Route path="/caisse" element={<CaisseHubPage />} />
+              </Route>
+
+              {/* Une seule déclaration de /factures : React Router retient la première qui correspond,
                 un doublon réservé à l'admin renvoyait l'agent Guinée et le caissier vers « Accès refusé ». */}
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER]} />
-              }
-            >
-              <Route path="/factures" element={<FacturesPage />} />
-            </Route>
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER]} />
+                }
+              >
+                <Route path="/factures" element={<FacturesPage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE]} />
-              }
-            >
-              <Route path="/colis" element={<ColisGuineePage />} />
-            </Route>
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE]} />}>
+                <Route path="/colis" element={<ColisGuineePage />} />
+              </Route>
 
-            <Route
-              element={
-                <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.AGENT_CHINE]} />
-              }
-            >
-              <Route path="/devis" element={<DevisPage />} />
-            </Route>
+              <Route
+                element={
+                  <ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.AGENT_CHINE]} />
+                }
+              >
+                <Route path="/devis" element={<DevisPage />} />
+              </Route>
 
-            <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.CLIENT]} />}>
-              <Route path="/portail-client" element={<PortailClientPage />} />
-            </Route>
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.CLIENT]} />}>
+                <Route path="/portail-client" element={<PortailClientPage />} />
+              </Route>
 
-            {/* Adresse inconnue : page 404 (et non plus un renvoi silencieux vers l'accueil) */}
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
+              {/* Adresse inconnue : page 404 (et non plus un renvoi silencieux vers l'accueil) */}
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
           </Suspense>
         </AuthProvider>
       </BrowserRouter>
@@ -168,4 +159,10 @@ function RouteFallback() {
       </div>
     </div>
   );
+}
+
+// /corridors : ouvre le premier corridor du compte (l'Europe pour l'Admin et l'Agent Chine)
+function VersMonCorridor() {
+  const { user } = useAuth();
+  return <Navigate to={accueilCorridorsDuCompte(user)} replace />;
 }

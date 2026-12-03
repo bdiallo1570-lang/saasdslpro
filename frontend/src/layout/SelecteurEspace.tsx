@@ -5,10 +5,10 @@ import { ESPACES, espaceInfo, useEspace } from './espaces';
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
-// Fenêtre de choix du corridor, en haut du menu (Admin et Agent Chine). Changer d'espace remplace
+// Fenêtre de choix du corridor, en haut du menu (comptes qui ont plusieurs corridors). Changer d'espace remplace
 // tout le menu par celui du corridor choisi.
 export function SelecteurEspace({ compact = false, onChange }: { compact?: boolean; onChange?: () => void }) {
-  const { espace, multi, changer } = useEspace();
+  const { espace, espaces, multi, changer } = useEspace();
   const [ouvert, setOuvert] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -74,7 +74,7 @@ export function SelecteurEspace({ compact = false, onChange }: { compact?: boole
               compact ? 'left-0 w-56' : 'left-0 right-0'
             }`}
           >
-            {ESPACES.map((e) => {
+            {ESPACES.filter((e) => espaces.includes(e.code)).map((e) => {
               const choisi = e.code === espace;
               return (
                 <li key={e.code} role="option" aria-selected={choisi}>

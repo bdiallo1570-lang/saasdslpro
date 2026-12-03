@@ -20,13 +20,14 @@ import {
 import * as service from './corridors.service';
 import { createClientSchema } from '@/modules/clients/clients.schema';
 import { createClient } from '@/modules/clients/clients.service';
+import { corridorsAutorises } from '@/lib/corridorAcces';
 
 // /api/v1/corridors/:code/… — documents financiers des corridors Europe (EU), États-Unis (US) et
-// Canada (CA). Accès par rôle : Admin et Agent Chine (l'Agent Chine travaille pour tous les
+// Canada (CA). Accès par rôle : Admin et Agent Chine (tous les corridors), Agent destination (ses
 // corridors) ; la configuration (identité, taxe, tarifs) est réservée à l'Admin.
 export const corridorsRouter = Router({ mergeParams: true });
 
-corridorsRouter.use(requireAuth, requireRole(ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE));
+corridorsRouter.use(requireAuth, requireRole(ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION));
 const adminSeulement = requireRole(ROLE_NAMES.ADMIN);
 
 const code = (req: Request) => req.params.code as CorridorCode;
@@ -36,7 +37,14 @@ corridorsRouter.param('code', (req: Request, res: Response, next: NextFunction, 
   const parsed = corridorCodeSchema.safeParse(valeur);
   if (!parsed.success) return res.status(404).json({ success: false, data: null, error: 'Corridor inconnu.' });
   req.params.code = parsed.data;
-  return next();
+  // Agent destination : seulement les corridors auxquels il est rattaché
+  corridorsAutorises(req.user!.sub, req.user!.roleName)
+    .then((autorises) =>
+      autorises.includes(parsed.data)
+        ? next()
+        : res.status(403).json({ success: false, data: null, error: 'Vous n’avez pas accès à ce corridor.' }),
+    )
+    .catch(next);
 });
 
 const handle = (fn: (req: Request) => Promise<unknown>, status = 200) =>

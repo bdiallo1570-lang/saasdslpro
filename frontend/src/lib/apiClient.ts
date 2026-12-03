@@ -38,6 +38,10 @@ apiClient.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }
+  // Corridor de l'espace ouvert (/corridors/eu/… → EU, sinon Guinée) : le serveur limite les données
+  // d'exploitation (lots, colis, factures, caisse…) à ce corridor. Voir layout/espaces.ts.
+  const espace = window.location.pathname.match(/^\/corridors\/(eu|us|ca)(\/|$)/i);
+  config.headers['X-Corridor'] = espace ? espace[1].toUpperCase() : 'GN';
   return config;
 });
 

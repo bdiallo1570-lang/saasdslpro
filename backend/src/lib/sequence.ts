@@ -1,11 +1,11 @@
 import { Prisma, SequenceType } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { prisma, TxClient } from '@/lib/prisma';
 
 // Numérotation séquentielle sans trou, réinitialisée chaque année (règle 3.3 GEMINI.md).
 // Doit être appelée à l'intérieur d'une transaction Prisma pour garantir l'absence de
 // doublons en cas d'accès concurrent (verrouillage implicite via l'upsert atomique).
 export async function nextSequenceNumber(
-  tx: Prisma.TransactionClient,
+  tx: TxClient,
   sequenceType: SequenceType,
   prefix: string,
   year = new Date().getFullYear(),

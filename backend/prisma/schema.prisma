@@ -168,6 +168,8 @@ model User {
 
   refreshTokens RefreshToken[]
   auditLogs     AuditLog[]
+  // Corridors où travaille l'agent (Agent destination, Caissier) ; voir lib/corridorAcces.ts
+  corridors     UserCorridor[]
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -177,6 +179,18 @@ model User {
 }
 
 // Tokens de rafraîchissement JWT (rotation + révocation)
+// Rattachement d'un compte à un corridor (un agent en Belgique ne voit que l'Europe)
+model UserCorridor {
+  userId   String       @map("user_id")
+  user     User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  corridor CorridorCode
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([userId, corridor])
+  @@map("user_corridors")
+}
+
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String    @map("user_id")
@@ -270,11 +284,14 @@ model Lot {
 
   colis    Colis[]
   depenses DepenseLot[]
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor CorridorCode @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
+  @@index([corridor])
   @@map("lots")
 }
 
@@ -301,13 +318,16 @@ model DepenseLot {
   referenceRecu   String?  @map("reference_recu")
   justificatifUrl String?  @map("justificatif_url")
 
-  saisiParUserId String @map("saisi_par_user_id")
+  saisiParUserId String       @map("saisi_par_user_id")
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor       CorridorCode @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@index([lotId, categorie])
+  @@index([corridor])
   @@map("depenses_lot")
 }
 
@@ -361,11 +381,14 @@ model Colis {
   createdByUserId String? @map("created_by_user_id")
 
   weightDiscrepancies WeightDiscrepancy[]
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor            CorridorCode        @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
+  @@index([corridor])
   @@map("colis")
 }
 
@@ -414,11 +437,14 @@ model PricingRule {
   effectiveFrom DateTime        @default(now()) @map("effective_from")
   isActive      Boolean         @default(true) @map("is_active")
 
-  colis Colis[]
+  colis    Colis[]
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor CorridorCode @default(GN)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@index([corridor])
   @@map("pricing_rules")
 }
 
@@ -451,16 +477,19 @@ model ExchangeRate {
 // ─────────────────────────────────────────────────────────────────────────
 
 model WarehouseLocation {
-  id                 String   @id @default(uuid())
+  id                 String       @id @default(uuid())
   name               String
-  addressZh          String?  @map("address_zh")
-  addressFr          String?  @map("address_fr")
-  contactNumbersJson Json     @map("contact_numbers_json")
+  addressZh          String?      @map("address_zh")
+  addressFr          String?      @map("address_fr")
+  contactNumbersJson Json         @map("contact_numbers_json")
   location           Location
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor           CorridorCode @default(GN)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@index([corridor])
   @@map("warehouse_locations")
 }
 
@@ -520,11 +549,14 @@ model Facture {
 
   colis     Colis[]
   paiements Paiement[]
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor  CorridorCode @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
+  @@index([corridor])
   @@map("factures")
 }
 
@@ -548,11 +580,14 @@ model Paiement {
   cashTransactionId String?          @unique @map("cash_transaction_id")
   cashTransaction   CashTransaction? @relation(fields: [cashTransactionId], references: [id])
 
-  receivedByUserId String? @map("received_by_user_id")
+  receivedByUserId String?      @map("received_by_user_id")
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor         CorridorCode @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
+  @@index([corridor])
   @@map("paiements")
 }
 
@@ -578,11 +613,15 @@ model CashRegisterClosure {
   closedAt       DateTime? @map("closed_at")
 
   transactions CashTransaction[]
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor     CorridorCode      @default(GN)
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@unique([date, currency])
+  // Une caisse par corridor, par jour et par devise
+  @@unique([corridor, date, currency])
+  @@index([corridor])
   @@map("cash_register_closures")
 }
 
@@ -601,11 +640,14 @@ model CashTransaction {
 
   paiement Paiement?
 
-  createdByUserId String @map("created_by_user_id")
+  createdByUserId String       @map("created_by_user_id")
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor        CorridorCode @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   deletedAt DateTime? @map("deleted_at")
 
+  @@index([corridor])
   @@map("cash_transactions")
 }
 
@@ -668,13 +710,16 @@ model Devis {
   note        String?
   createdById String?     @map("created_by_id")
 
-  lignes DevisLigne[]
+  lignes   DevisLigne[]
+  // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
+  corridor CorridorCode @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
   @@index([clientId])
+  @@index([corridor])
   @@map("devis")
 }
 
@@ -704,6 +749,8 @@ model DevisLigne {
 // ─────────────────────────────────────────────────────────────────────────
 
 enum CorridorCode {
+  // Guinée : le corridor historique ; toutes ses données existantes portent GN
+  GN
   EU
   US
   CA

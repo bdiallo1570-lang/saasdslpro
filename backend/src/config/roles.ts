@@ -6,6 +6,9 @@ export const ROLE_NAMES = {
   ADMIN: 'Admin',
   AGENT_CHINE: 'Agent Chine',
   AGENT_GUINEE: 'Agent Guinée',
+  // Agent sur place pour un ou plusieurs corridors (Europe, États-Unis, Canada…), voir
+  // lib/corridorAcces.ts ; mêmes droits que l'Agent Guinée, limités à ses corridors
+  AGENT_DESTINATION: 'Agent destination',
   CAISSIER: 'Caissier',
   CLIENT: 'Client',
 } as const;
@@ -17,6 +20,7 @@ export const ROLE_DASHBOARD_ROUTE: Record<RoleName, string> = {
   [ROLE_NAMES.ADMIN]: '/dashboard/financier',
   [ROLE_NAMES.AGENT_CHINE]: '/reception',
   [ROLE_NAMES.AGENT_GUINEE]: '/caisse',
+  [ROLE_NAMES.AGENT_DESTINATION]: '/corridors',
   [ROLE_NAMES.CAISSIER]: '/caisse',
   [ROLE_NAMES.CLIENT]: '/portail-client',
 };
@@ -82,6 +86,27 @@ export const DEFAULT_PERMISSIONS: Record<RoleName, Record<string, boolean>> = {
   // colis:update_status (mais PAS colis:write) — peut faire avancer un colis individuel (ex: En
   // dédouanement, Disponible entrepôt) sans pouvoir créer/modifier le contenu du colis lui-même.
   [ROLE_NAMES.AGENT_GUINEE]: {
+    'clients:read': true,
+    'colis:read': true,
+    'colis:update_status': true,
+    'colis:read_pricing': true,
+    'colis:report_weight_discrepancy': true,
+    'entrepot:read': true,
+    'entrepot:write': true,
+    'lots:read': true,
+    'lots:update_status': true,
+    'lots:read_costs': true,
+    'lots:write_costs': true,
+    'finance:read_margins': true,
+    'factures:read': true,
+    'paiements:write': true,
+    'caisse:read': true,
+    'caisse:write': true,
+    'whatsapp:send': true,
+    'audit:read': true,
+  },
+  // Agent destination : mêmes droits que l'Agent Guinée (le corridor limite ce qu'il voit)
+  [ROLE_NAMES.AGENT_DESTINATION]: {
     'clients:read': true,
     'colis:read': true,
     'colis:update_status': true,

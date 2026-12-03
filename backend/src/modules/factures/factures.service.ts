@@ -1,5 +1,5 @@
 import { Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { prisma, TxClient } from '@/lib/prisma';
 import { nextSequenceNumber } from '@/lib/sequence';
 import { resolveRateForFacture } from '@/lib/exchangeRate';
 import { AppError } from '@/lib/errors';
@@ -72,7 +72,7 @@ export async function createFacture(clientId: string, colisIds: string[]) {
 // facturable (arrivée), on lui garantit une facture mono-colis pour que le solde/reste à payer
 // puisse être suivi précisément par colis, sans dupliquer la logique de createFacture ci-dessus.
 // Idempotent : no-op si le colis a déjà une facture. Doit être appelée dans une transaction.
-export async function ensureFactureForColis(colisId: string, tx: Prisma.TransactionClient) {
+export async function ensureFactureForColis(colisId: string, tx: TxClient) {
   // Verrou de ligne : deux appels simultanés (passage du lot en entrepôt + statut ARRIVE, ou
   // deux agents) liraient sinon tous les deux factureId = null et créeraient deux factures.
   await tx.$queryRaw`SELECT id FROM colis WHERE id = ${colisId} FOR UPDATE`;

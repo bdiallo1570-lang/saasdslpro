@@ -3,9 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_DASHBOARD_ROUTE, ROLE_NAMES } from '@/lib/roles';
 
-// Espaces de travail : un par corridor. Chine → Guinée est l'application d'origine (colis, lots,
-// caisse de Madina…) ; Europe, États-Unis et Canada n'ont que leurs documents financiers. Chaque
-// espace a son propre menu : rien d'un corridor n'apparaît dans le menu d'un autre.
+// Espaces de travail : un par corridor (Guinée, Europe, États-Unis, Canada). Chaque espace a son
+// propre menu : rien d'un corridor n'apparaît dans le menu d'un autre. Chaque compte ne voit que les
+// espaces de ses corridors (voir backend lib/corridorAcces.ts).
 
 export type Espace = 'GN' | 'EU' | 'US' | 'CA';
 
@@ -18,9 +18,13 @@ export const ESPACES: { code: Espace; label: string; devise: string }[] = [
 
 export const espaceInfo = (code: Espace) => ESPACES.find((e) => e.code === code)!;
 
-// Seuls l'Admin et l'Agent Chine travaillent pour plusieurs corridors ; les autres rôles restent
-// dans l'espace Guinée, sans sélecteur
-export const peutChangerEspace = (role?: string) => role === ROLE_NAMES.ADMIN || role === ROLE_NAMES.AGENT_CHINE;
+// Corridors accessibles au compte (renvoyés par le serveur à la connexion). Une session ouverte avant
+// le multi-corridors ne les a pas : Admin et Agent Chine voient alors tout, les autres la Guinée.
+export function espacesDe(user?: { role?: string; corridors?: Espace[] } | null): Espace[] {
+  if (user?.corridors?.length) return ESPACES.map((e) => e.code).filter((c) => user.corridors!.includes(c));
+  const tous = user?.role === ROLE_NAMES.ADMIN || user?.role === ROLE_NAMES.AGENT_CHINE;
+  return tous ? ESPACES.map((e) => e.code) : ['GN'];
+}
 
 // Espace déduit de l'adresse : /corridors/eu/… → Europe ; toute autre page appartient à la Guinée
 export function espaceDeChemin(pathname: string): Espace {
@@ -35,8 +39,11 @@ export function useEspace() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const multi = peutChangerEspace(user?.role);
-  const espace: Espace = multi ? espaceDeChemin(pathname) : 'GN';
+  const espaces = espacesDe(user);
+  const multi = espaces.length > 1;
+  // Espace de l'adresse s'il est permis au compte, sinon son premier espace (ex. Agent destination)
+  const duChemin = espaceDeChemin(pathname);
+  const espace: Espace = espaces.includes(duChemin) ? duChemin : espaces[0];
 
   const changer = useCallback(
     (code: Espace) => {
@@ -45,5 +52,12 @@ export function useEspace() {
     [navigate, user?.role],
   );
 
-  return { espace, multi, changer };
+  return { espace, espaces, multi, changer };
+}
+
+// Page d'arrivée des corridors pour ce compte : son premier corridor hors Guinée, sinon la page
+// « accès refusé » (jamais de redirection en boucle vers un corridor non permis)
+export function accueilCorridorsDuCompte(user?: { role?: string; corridors?: Espace[] } | null) {
+  const c = espacesDe(user).find((e) => e !== 'GN');
+  return c ? accueilCorridor(c) : '/acces-refuse';
 }

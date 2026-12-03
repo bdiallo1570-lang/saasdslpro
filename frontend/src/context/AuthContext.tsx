@@ -9,6 +9,8 @@ export interface AuthUser {
   phoneNumber: string;
   location: string | null;
   role: string;
+  // Corridors accessibles (GN, EU, US, CA) ; absent dans une session ouverte avant le multi-corridors
+  corridors?: ('GN' | 'EU' | 'US' | 'CA')[];
 }
 
 interface LoginResult {
@@ -92,9 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider
-      value={{ user, isAuthenticated: !!user, loginWithPassword, loginWithOtp, logout }}
-    >
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, loginWithPassword, loginWithOtp, logout }}>
       {children}
     </AuthContext.Provider>
   );
@@ -102,6 +102,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error('useAuth doit être utilisé à l\'intérieur de AuthProvider.');
+  if (!ctx) throw new Error("useAuth doit être utilisé à l'intérieur de AuthProvider.");
   return ctx;
 }

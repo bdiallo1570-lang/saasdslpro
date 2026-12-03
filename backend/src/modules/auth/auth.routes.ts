@@ -2,6 +2,7 @@ import { Router } from 'express';
 import * as authController from './auth.controller';
 import { requireAuth } from '@/middleware/auth';
 import { prisma } from '@/lib/prisma';
+import { corridorsAutorises } from '@/lib/corridorAcces';
 import { asyncHandler } from '@/lib/asyncHandler';
 import {
   loginRateLimiter,
@@ -43,12 +44,7 @@ authRouter.post(
 
 // Changement de mot de passe par l'utilisateur connecté (même limite d'essais que la connexion,
 // l'ancien mot de passe étant vérifié)
-authRouter.post(
-  '/password/change',
-  requireAuth,
-  loginRateLimiter,
-  asyncHandler(authController.changePasswordHandler),
-);
+authRouter.post('/password/change', requireAuth, loginRateLimiter, asyncHandler(authController.changePasswordHandler));
 
 // Retourne le profil de l'utilisateur connecté (utile pour la redirection côté frontend au reload).
 authRouter.get(
@@ -73,6 +69,8 @@ authRouter.get(
         phoneNumber: user.phoneNumber,
         location: user.location,
         role: user.role.roleName,
+        // Corridors accessibles (espaces affichés dans le menu)
+        corridors: await corridorsAutorises(user.id, user.role.roleName),
       },
       error: null,
     });

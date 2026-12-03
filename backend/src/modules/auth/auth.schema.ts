@@ -5,7 +5,7 @@ import { z } from 'zod';
 const MOTS_DE_PASSE_INTERDITS = ['changemoi123!'];
 
 // Règles communes au changement et à la réinitialisation du mot de passe
-const motDePasseSolide = z
+export const motDePasseSolide = z
   .string()
   .min(10, 'Le nouveau mot de passe doit contenir au moins 10 caractères.')
   .regex(/[A-Za-z]/, 'Le nouveau mot de passe doit contenir au moins une lettre.')

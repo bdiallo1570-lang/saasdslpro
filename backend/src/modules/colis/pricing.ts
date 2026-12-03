@@ -1,5 +1,5 @@
 import { Prisma, PricingCategory } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { prisma, TxClient } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 
 export class PricingError extends AppError {}
@@ -9,7 +9,7 @@ export class PricingError extends AppError {}
 // Les tarifs sont historisés (règle 3.5) : on prend le plus récent avec isActive=true.
 export async function getActivePricingRule(
   categoryName: Exclude<PricingCategory, 'PERSONNALISE' | 'GROS_VOLUME'>,
-  client: Prisma.TransactionClient | typeof prisma = prisma,
+  client: TxClient | typeof prisma = prisma,
 ) {
   const rule = await client.pricingRule.findFirst({
     where: { categoryName, isActive: true },

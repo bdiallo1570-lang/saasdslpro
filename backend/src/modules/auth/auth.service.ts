@@ -8,6 +8,7 @@ import {
 } from '@/lib/jwt';
 import { env } from '@/config/env';
 import { ROLE_DASHBOARD_ROUTE, RoleName } from '@/config/roles';
+import { corridorsAutorises } from '@/lib/corridorAcces';
 import { getWhatsAppProvider } from '@/lib/whatsapp/provider';
 import { codeEmail, isEmailConfigured, sendEmail } from '@/lib/email';
 import { AppError } from '@/lib/errors';
@@ -74,7 +75,7 @@ export async function login(identifier: string, password: string) {
 
   return {
     ...tokens,
-    user: toSafeUser(user),
+    user: await toSafeUser(user),
     redirectTo,
   };
 }
@@ -158,7 +159,7 @@ export async function verifyOtpAndLogin(identifier: string, otpCode: string) {
 
   return {
     ...tokens,
-    user: toSafeUser(user),
+    user: await toSafeUser(user),
     redirectTo,
   };
 }
@@ -182,7 +183,7 @@ export async function refreshAccessToken(refreshToken: string) {
 
   const tokens = await issueTokenPair(stored.user.id, stored.user.role.roleName, stored.user.location);
 
-  return { ...tokens, user: toSafeUser(stored.user) };
+  return { ...tokens, user: await toSafeUser(stored.user) };
 }
 
 export async function logout(refreshToken: string) {
@@ -232,7 +233,8 @@ export async function changePassword(userId: string, currentPassword: string, ne
   return issueTokenPair(user.id, user.role.roleName, user.location);
 }
 
-function toSafeUser(user: {
+// Profil renvoyé au navigateur, avec les corridors accessibles (espaces affichés dans le menu)
+async function toSafeUser(user: {
   id: string;
   fullName: string;
   email: string | null;
@@ -247,5 +249,6 @@ function toSafeUser(user: {
     phoneNumber: user.phoneNumber,
     location: user.location,
     role: user.role.roleName,
+    corridors: await corridorsAutorises(user.id, user.role.roleName),
   };
 }

@@ -1,7 +1,7 @@
 import { Currency, Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { prisma, TxClient } from '@/lib/prisma';
 
-type PrismaClientOrTx = typeof prisma | Prisma.TransactionClient;
+type PrismaClientOrTx = typeof prisma | TxClient;
 
 // Taux de change manuels et historisés (règle 3.2 GEMINI.md) — jamais d'API externe.
 // Retourne le taux en vigueur (le plus récent effectiveFrom <= maintenant) pour convertir
