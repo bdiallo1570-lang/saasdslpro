@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Wallet, PackageCheck, Receipt, TrendingUp, FileDown } from 'lucide-react';
 import { Lot, LotStatus, LOT_STATUS_LABELS, setLotFlightInfo, updateLotStatus, assignColisToLot } from '../../lots.api';
 import { RentabiliteLot, downloadBilanPdf } from '../../rentabilite.api';
+import { useEspace } from '@/layout/espaces';
 import { Colis, dateReceptionEffective } from '@/modules/colis/colis.api';
 import { useAuth } from '@/context/AuthContext';
 import { Card, Button, Badge, Input, StatCard, notify } from '@/ui';
@@ -34,7 +35,18 @@ interface VueEnsembleTabProps {
 
 // Onglet "Vue d'ensemble" — informations de vol, progression statut, manifeste, assignation
 // (sections déjà existantes) + barre de 4 KPI (CA facturé, Encaissé, Dépenses, Marge brute).
-export function VueEnsembleTab({ lot, rentabilite, rentabiliteLoading, unassignedColis, onRefresh }: VueEnsembleTabProps) {
+export function VueEnsembleTab({
+  lot,
+  rentabilite,
+  rentabiliteLoading,
+  unassignedColis,
+  onRefresh,
+}: VueEnsembleTabProps) {
+  // Hors Guinée : pas encore de finance de lot (tenue en GNF) et un voyage qui s'arrête au dédouanement
+  // (la livraison à domicile arrive ensuite)
+  const { espace } = useEspace();
+  const enGuinee = espace === 'GN';
+  const etapes = enGuinee ? STATUS_ORDER : STATUS_ORDER.filter((s) => s !== 'EN_ENTREPOT' && s !== 'CLOTURE');
   const { user } = useAuth();
   const [selectedColisIds, setSelectedColisIds] = useState<string[]>([]);
   const [flightNumber, setFlightNumber] = useState(lot.flightNumber ?? '');
@@ -43,8 +55,8 @@ export function VueEnsembleTab({ lot, rentabilite, rentabiliteLoading, unassigne
   const [error, setError] = useState<string | null>(null);
   const [exportingRapport, setExportingRapport] = useState(false);
 
-  const currentIndex = STATUS_ORDER.indexOf(lot.status);
-  const nextStatus = STATUS_ORDER[currentIndex + 1];
+  const currentIndex = etapes.indexOf(lot.status);
+  const nextStatus = etapes[currentIndex + 1];
   const margeBrute = rentabilite?.resultats.margeBruteGnf ?? 0;
 
   async function handleAssign() {
@@ -105,12 +117,8 @@ export function VueEnsembleTab({ lot, rentabilite, rentabiliteLoading, unassigne
 
   return (
     <div className="space-y-6">
-      {(user?.role === 'Admin' || user?.role === 'Agent Guinée') && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-        >
+      {enGuinee && (user?.role === 'Admin' || user?.role === 'Agent Guinée') && (
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
               label="CA facturé"
@@ -145,7 +153,13 @@ export function VueEnsembleTab({ lot, rentabilite, rentabiliteLoading, unassigne
               loading={rentabiliteLoading}
             />
           </div>
-          <Button variant="secondary" size="sm" className="mt-3" loading={exportingRapport} onClick={handleExportRapport}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-3"
+            loading={exportingRapport}
+            onClick={handleExportRapport}
+          >
             <FileDown size={14} className="mr-1.5" />
             Télécharger le rapport du lot (PDF)
           </Button>
@@ -176,13 +190,7 @@ export function VueEnsembleTab({ lot, rentabilite, rentabiliteLoading, unassigne
             }}
           />
           <div className="flex items-end">
-            <Button
-              variant="primary"
-              loading={saving}
-              disabled={saving}
-              onClick={handleSetFlightInfo}
-              fullWidth
-            >
+            <Button variant="primary" loading={saving} disabled={saving} onClick={handleSetFlightInfo} fullWidth>
               Enregistrer
             </Button>
           </div>
@@ -209,7 +217,7 @@ export function VueEnsembleTab({ lot, rentabilite, rentabiliteLoading, unassigne
       <Card className="p-5">
         <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Statut du lot</h2>
         <div className="flex flex-wrap gap-2">
-          {STATUS_ORDER.map((s, idx) => (
+          {etapes.map((s, idx) => (
             <motion.div key={s} layout transition={{ duration: 0.25 }}>
               <Badge tone={idx <= currentIndex ? 'sky' : 'slate'}>{LOT_STATUS_LABELS[s]}</Badge>
             </motion.div>

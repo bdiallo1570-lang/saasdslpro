@@ -1,4 +1,4 @@
-import { CorridorCode, CorridorTarifType, DevisStatus, Prisma, SequenceType } from '@prisma/client';
+import { CorridorCode, CorridorTarifType, DevisStatus, PricingCategory, Prisma, SequenceType } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { nextSequenceNumber } from '@/lib/sequence';
@@ -99,10 +99,34 @@ export async function getHistoriqueTarifs(code: CorridorCode) {
   }));
 }
 
+// Tarifs au kilo repris par la réception des colis (table des tarifs des colis, par corridor) : les
+// Réglages du corridor restent la seule source des prix.
+const CATEGORIE_COLIS: Partial<Record<CorridorTarifType, { categorie: PricingCategory; libelle: string }>> = {
+  AERIEN_STANDARD: { categorie: 'STANDARD', libelle: 'Colis standard' },
+  AERIEN_SENSIBLE: { categorie: 'RISQUE', libelle: 'Colis à risque' },
+};
+
 export async function setTarif(code: CorridorCode, type: CorridorTarifType, prix: number, userId: string) {
   await prisma.$transaction(async (tx) => {
     await tx.corridorTarif.updateMany({ where: { corridor: code, type, isActive: true }, data: { isActive: false } });
     await tx.corridorTarif.create({ data: { corridor: code, type, prix: auCentime(prix), createdById: userId } });
+    const colis = CATEGORIE_COLIS[type];
+    if (colis) {
+      const { devise } = await tx.corridorProfil.findUniqueOrThrow({ where: { code }, select: { devise: true } });
+      await tx.pricingRule.updateMany({
+        where: { corridor: code, categoryName: colis.categorie, isActive: true },
+        data: { isActive: false },
+      });
+      await tx.pricingRule.create({
+        data: {
+          corridor: code,
+          categoryName: colis.categorie,
+          label: colis.libelle,
+          pricePerKg: auCentime(prix),
+          currency: devise,
+        },
+      });
+    }
     await tx.auditLog.create({
       data: { userId, action: 'corridor:tarif', entityType: 'CorridorTarif', entityId: code, metadata: { type, prix } },
     });

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { asyncHandler } from '@/lib/asyncHandler';
 import { contexteCorridor } from '@/lib/corridorContexte';
-import { corridorsAutorises, estCorridor } from '@/lib/corridorAcces';
+import { CORRIDORS, corridorsAutorises, estCorridor } from '@/lib/corridorAcces';
 import { verifyAccessToken } from '@/lib/jwt';
 
 // Corridor de la requête, pour les routes d'exploitation (lots, colis, factures, caisse…) :
@@ -23,6 +23,15 @@ export const corridorDeLaRequete = asyncHandler(async (req: Request, res: Respon
   const demande = String(req.header('x-corridor') ?? 'GN')
     .trim()
     .toUpperCase();
+  // « TOUS » : vue de toutes les destinations (ex. colis enregistrés à Guangzhou), réservée aux
+  // comptes qui voient les quatre corridors (Admin, Agent Chine) ; aucun filtre n'est alors posé
+  if (demande === 'TOUS') {
+    const autorises = await corridorsAutorises(user.sub, user.roleName);
+    if (autorises.length !== CORRIDORS.length) {
+      return res.status(403).json({ success: false, data: null, error: 'Vous n’avez pas accès à tous les corridors.' });
+    }
+    return next();
+  }
   if (!estCorridor(demande)) {
     return res.status(400).json({ success: false, data: null, error: 'Corridor inconnu.' });
   }

@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { lazy, ReactNode, Suspense } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { MesureAudience } from '@/lib/MesureAudience';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
@@ -7,7 +7,7 @@ import { ThemeProvider } from '@/context/ThemeContext';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { ROLE_NAMES } from '@/lib/roles';
 import { useAuth } from '@/context/AuthContext';
-import { accueilCorridorsDuCompte } from '@/layout/espaces';
+import { accueilCorridorsDuCompte, espacesDe, Espace } from '@/layout/espaces';
 import { CursorAura } from '@/ui/CursorAura';
 import HomePage from '@/modules/auth/pages/HomePage';
 import { LIENS_RESEAUX } from '@/modules/landing/liensReseaux';
@@ -86,6 +86,23 @@ export default function App() {
                 }
               >
                 <Route path="/corridors" element={<VersMonCorridor />} />
+                {/* Lots du corridor : mêmes écrans que la Guinée, données du corridor de l'adresse */}
+                <Route
+                  path="/corridors/:code/lots"
+                  element={
+                    <GardeCorridor>
+                      <LotsListPage />
+                    </GardeCorridor>
+                  }
+                />
+                <Route
+                  path="/corridors/:code/lots/:id"
+                  element={
+                    <GardeCorridor>
+                      <LotDetailPage />
+                    </GardeCorridor>
+                  }
+                />
                 <Route path="/corridors/:code" element={<CorridorsPage />} />
                 <Route path="/corridors/:code/:page" element={<CorridorsPage />} />
               </Route>
@@ -165,4 +182,16 @@ function RouteFallback() {
 function VersMonCorridor() {
   const { user } = useAuth();
   return <Navigate to={accueilCorridorsDuCompte(user)} replace />;
+}
+
+// Page d'un corridor (/corridors/:code/…) : seulement si le compte a ce corridor, sinon retour à
+// son propre corridor (le serveur refuse de toute façon les données d'un autre corridor)
+function GardeCorridor({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const { code } = useParams();
+  const corridor = code?.toUpperCase() as Espace | undefined;
+  if (!corridor || corridor === 'GN' || !espacesDe(user).includes(corridor)) {
+    return <Navigate to={accueilCorridorsDuCompte(user)} replace />;
+  }
+  return <>{children}</>;
 }

@@ -8,6 +8,7 @@ import { Colis } from '@/modules/colis/colis.api';
 import { listAlertes, Alerte } from '@/modules/alertes/alertes.api';
 import { useAuth } from '@/context/AuthContext';
 import { AppShell } from '@/layout/AppShell';
+import { useCheminEspace, useEspace } from '@/layout/espaces';
 import { Badge, PageHeader, Tabs, TabItem } from '@/ui';
 import { VueEnsembleTab } from '../components/tabs/VueEnsembleTab';
 import { ColisTab } from '../components/tabs/ColisTab';
@@ -36,7 +37,10 @@ export default function LotDetailPage() {
   const [alertesCritiques, setAlertesCritiques] = useState<Alerte[]>([]);
   const [activeTab, setActiveTab] = useState('vue-ensemble');
 
-  const canSeeFinance = user?.role === 'Admin' || user?.role === 'Agent Guinée';
+  const chemin = useCheminEspace();
+  const { espace } = useEspace();
+  // Dépenses, paiements et rentabilité sont tenus en GNF : Guinée seulement pour l'instant
+  const canSeeFinance = espace === 'GN' && (user?.role === 'Admin' || user?.role === 'Agent Guinée');
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -72,9 +76,7 @@ export default function LotDetailPage() {
   if (!lot || !id) {
     return (
       <AppShell>
-        <div className="flex items-center justify-center py-24 text-slate-500 dark:text-slate-400">
-          Chargement…
-        </div>
+        <div className="flex items-center justify-center py-24 text-slate-500 dark:text-slate-400">Chargement…</div>
       </AppShell>
     );
   }
@@ -95,7 +97,7 @@ export default function LotDetailPage() {
   return (
     <AppShell>
       <div className="mb-2">
-        <Link to="/lots" className="text-xs text-sky-600 dark:text-sky-400 hover:underline">
+        <Link to={chemin('/lots')} className="text-xs text-sky-600 dark:text-sky-400 hover:underline">
           ← Retour aux lots
         </Link>
       </div>

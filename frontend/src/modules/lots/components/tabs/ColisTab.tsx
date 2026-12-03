@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Colis, StatutPaiementColis, dateReceptionEffective } from '@/modules/colis/colis.api';
 import { ColisActionsModal } from '@/modules/colis/components/ColisActionsModal';
-import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
+import { libelleStatutColis } from '@/modules/landing/trackingLabels';
 import { STATUT_PAIEMENT_LABELS } from '../../paiementsLot.api';
 import { useAuth } from '@/context/AuthContext';
 import { Card, Badge } from '@/ui';
@@ -70,7 +70,7 @@ export function ColisTab({ colis }: ColisTabProps) {
                   </td>
                   <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{c.client.fullName}</td>
                   <td className="px-3 py-3">
-                    <Badge tone="slate">{COLIS_STATUS_LABELS[c.status] ?? c.status}</Badge>
+                    <Badge tone="slate">{libelleStatutColis(c.status, c.corridor)}</Badge>
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
                     {c.montantDuGnf !== undefined ? formatNumber(Math.round(c.montantDuGnf)) : '—'}
@@ -95,9 +95,7 @@ export function ColisTab({ colis }: ColisTabProps) {
         </div>
       )}
 
-      {canAgir && (
-        <ColisActionsModal colis={selectedColis} onClose={() => setSelectedColis(null)} />
-      )}
+      {canAgir && <ColisActionsModal colis={selectedColis} onClose={() => setSelectedColis(null)} />}
     </Card>
   );
 }

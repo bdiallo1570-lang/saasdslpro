@@ -9,6 +9,9 @@ import { Card, Button, Input, Textarea, Select, StatCounter, notify } from '@/ui
 import { formatNumber } from '@/lib/format';
 import { z } from 'zod';
 import { nombrePositif, nombrePositifFacultatif, texteRequis, useValidation } from '@/lib/validation';
+import { useAuth } from '@/context/AuthContext';
+import { ESPACES, Espace, espaceInfo, espacesDe } from '@/layout/espaces';
+import { FlagIcon } from '@/modules/landing/network/FlagIcon';
 
 const DIVISEUR_VOLUMETRIQUE = 6000;
 
@@ -39,11 +42,19 @@ const schemaColis = z
       if (!(prix > 0)) {
         ctx.addIssue({ code: 'custom', path: ['prixNegocie'], message: 'Indiquez le prix négocié au kilo.' });
       } else if (d.prixStandard && prix > d.prixStandard) {
-        ctx.addIssue({ code: 'custom', path: ['prixNegocie'], message: 'Le prix négocié ne peut pas dépasser le tarif Standard.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['prixNegocie'],
+          message: 'Le prix négocié ne peut pas dépasser le tarif Standard.',
+        });
       }
     }
     if (d.dateReception && new Date(d.dateReception).getTime() > Date.now() + 60_000) {
-      ctx.addIssue({ code: 'custom', path: ['dateReception'], message: 'La date de réception ne peut pas être dans le futur.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dateReception'],
+        message: 'La date de réception ne peut pas être dans le futur.',
+      });
     }
   });
 
@@ -66,6 +77,12 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
   const [longueurCm, setLongueurCm] = useState('');
   const [largeurCm, setLargeurCm] = useState('');
   const [hauteurCm, setHauteurCm] = useState('');
+  // Destination du colis (Admin et Agent Chine travaillent pour tous les corridors) : elle fixe le
+  // tarif et la devise appliqués (Réglages de chaque corridor). Guinée par défaut.
+  const { user } = useAuth();
+  const destinations = espacesDe(user);
+  const [destination, setDestination] = useState<Espace>('GN');
+  const devise = espaceInfo(destination).devise;
   const [categorie, setCategorie] = useState<PricingCategory>('STANDARD');
   // Prix au kilo négocié (catégorie Gros volume uniquement)
   const [prixNegocie, setPrixNegocie] = useState('');
@@ -100,10 +117,10 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
       setPricePerKg(null);
       return;
     }
-    simulatePrice(categorie === 'GROS_VOLUME' ? 'STANDARD' : categorie, 1)
+    simulatePrice(categorie === 'GROS_VOLUME' ? 'STANDARD' : categorie, 1, destination)
       .then((result) => setPricePerKg(result.pricePerKg))
       .catch(() => setPricePerKg(null));
-  }, [categorie]);
+  }, [categorie, destination]);
 
   useEffect(() => {
     if (categorie === 'GROS_VOLUME') {
@@ -120,7 +137,7 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
     const timer = setTimeout(async () => {
       setLoadingEstimate(true);
       try {
-        const result = await simulatePrice(categorie, Number(poidsReelKg));
+        const result = await simulatePrice(categorie, Number(poidsReelKg), destination);
         setMontantEstime(result.totalEstime);
       } catch {
         setMontantEstime(null);
@@ -129,7 +146,7 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [poidsReelKg, categorie, prixNegocie]);
+  }, [poidsReelKg, categorie, prixNegocie, destination]);
 
   const prixStandard = pricePerKg ? Number(pricePerKg) : null;
   const prixNegocieNum = Number(prixNegocie);
@@ -154,17 +171,20 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
     if (!ok || !client) return;
     setSubmitting(true);
     try {
-      const colis = await createColis({
-        clientId: client.id,
-        description,
-        poidsReelKg: Number(poidsReelKg),
-        longueurCm: longueurCm ? Number(longueurCm) : undefined,
-        largeurCm: largeurCm ? Number(largeurCm) : undefined,
-        hauteurCm: hauteurCm ? Number(hauteurCm) : undefined,
-        categorieTarif: categorie,
-        tarifManuelParKg: categorie === 'GROS_VOLUME' ? prixNegocieNum : undefined,
-        dateReception: dateReceptionManuelle || undefined,
-      });
+      const colis = await createColis(
+        {
+          clientId: client.id,
+          description,
+          poidsReelKg: Number(poidsReelKg),
+          longueurCm: longueurCm ? Number(longueurCm) : undefined,
+          largeurCm: largeurCm ? Number(largeurCm) : undefined,
+          hauteurCm: hauteurCm ? Number(hauteurCm) : undefined,
+          categorieTarif: categorie,
+          tarifManuelParKg: categorie === 'GROS_VOLUME' ? prixNegocieNum : undefined,
+          dateReception: dateReceptionManuelle || undefined,
+        },
+        destination,
+      );
       setCreatedColis(colis);
       notify.success(`Colis enregistré — ${colis.trackingId}`);
       onCreated?.(colis);
@@ -201,10 +221,8 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
         >
           <Card className="p-4 sm:p-5">
             <form onSubmit={handleSubmit} noValidate className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium text-night-700 dark:text-slate-300 mb-1.5">
-                  Client
-                </label>
+              <div className="relative z-20">
+                <label className="block text-sm font-medium text-night-700 dark:text-slate-300 mb-1.5">Client</label>
                 <ClientPicker
                   selectedClient={client}
                   erreur={erreurs.clientId}
@@ -219,6 +237,41 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
                   </p>
                 )}
               </div>
+
+              {destinations.length > 1 && (
+                <fieldset>
+                  <legend className="block text-sm font-medium text-night-700 dark:text-slate-300 mb-1.5">
+                    Destination
+                  </legend>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {ESPACES.filter((e) => destinations.includes(e.code)).map((e) => {
+                      const choisie = e.code === destination;
+                      return (
+                        <button
+                          key={e.code}
+                          type="button"
+                          aria-pressed={choisie}
+                          onClick={() => {
+                            setDestination(e.code);
+                            setPrixNegocie('');
+                          }}
+                          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
+                            choisie
+                              ? 'border-cargo-400 bg-cargo-50 font-medium text-night-900 dark:border-cargo-500/60 dark:bg-cargo-500/10 dark:text-slate-100'
+                              : 'border-slate-300 text-slate-700 hover:border-slate-400 dark:border-night-600 dark:text-slate-300'
+                          }`}
+                        >
+                          <FlagIcon code={e.code} className="h-3.5 w-5" />
+                          {e.label.replace('Chine → ', '')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Le tarif et la devise ({devise}) sont ceux de la destination.
+                  </p>
+                </fieldset>
+              )}
 
               <Textarea
                 label="Description des marchandises"
@@ -265,11 +318,11 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
               {categorie === 'GROS_VOLUME' ? (
                 <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="-mt-2">
                   <Input
-                    label="Prix négocié (GNF/kg)"
+                    label={`Prix négocié (${devise}/kg)`}
                     type="number"
-                    min="1"
+                    min={devise === 'GNF' ? '1' : '0.01'}
                     max={prixStandard ?? undefined}
-                    step="1"
+                    step={devise === 'GNF' ? '1' : '0.01'}
                     required
                     value={prixNegocie}
                     error={erreurs.prixNegocie}
@@ -284,17 +337,19 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
                       reduction !== null && reduction < 0 ? 'text-red-500' : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    {prixStandard ? `Tarif Standard : ${formatNumber(prixStandard)} GNF/kg` : 'Tarif Standard indisponible'}
+                    {prixStandard
+                      ? `Tarif Standard : ${formatNumber(prixStandard)} ${devise}/kg`
+                      : 'Tarif Standard indisponible'}
                     {reduction !== null &&
                       (reduction < 0
                         ? ' · le prix négocié ne peut pas dépasser le tarif Standard'
-                        : ` · réduction de ${formatNumber(reduction)} GNF/kg (−${Math.round((reduction / prixStandard!) * 100)} %)`)}
+                        : ` · réduction de ${formatNumber(reduction)} ${devise}/kg (−${Math.round((reduction / prixStandard!) * 100)} %)`)}
                   </p>
                 </motion.div>
               ) : (
                 pricePerKg && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2">
-                    Tarif en vigueur : {formatNumber(Number(pricePerKg))} GNF/kg
+                    Tarif en vigueur : {formatNumber(Number(pricePerKg))} {devise}/kg
                   </p>
                 )
               )}
@@ -351,8 +406,8 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
                 )}
                 {poidsVolumetrique > 0 && (
                   <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400">
-                    Poids volumétrique : {poidsVolumetrique.toFixed(2)} kg · Poids taxable :{' '}
-                    {poidsTaxable.toFixed(2)} kg (facturation au poids réel)
+                    Poids volumétrique : {poidsVolumetrique.toFixed(2)} kg · Poids taxable : {poidsTaxable.toFixed(2)}{' '}
+                    kg (facturation au poids réel)
                   </p>
                 )}
               </div>
@@ -370,21 +425,31 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
                   }}
                 />
                 <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  Laisser vide pour utiliser la date et l'heure actuelles. À renseigner si le
-                  colis a été reçu avant sa saisie informatique.
+                  Laisser vide pour utiliser la date et l'heure actuelles. À renseigner si le colis a été reçu avant sa
+                  saisie informatique.
                 </p>
               </div>
 
-              <Card glow="cargo" className="px-4 py-3 flex items-center justify-between bg-cargo-50/60 dark:bg-cargo-500/5 border-cargo-200 dark:border-cargo-500/30">
-                <span className="text-sm font-medium text-night-800 dark:text-slate-200">
-                  Montant estimé
-                </span>
+              <Card
+                glow="cargo"
+                className="px-4 py-3 flex items-center justify-between bg-cargo-50/60 dark:bg-cargo-500/5 border-cargo-200 dark:border-cargo-500/30"
+              >
+                <span className="text-sm font-medium text-night-800 dark:text-slate-200">Montant estimé</span>
                 <span className="text-2xl font-bold text-cargo-600 dark:text-cargo-400">
                   {loadingEstimate ? (
                     '…'
                   ) : montantEstime !== null ? (
                     <>
-                      <StatCounter value={montantEstime} duration={0.5} /> GNF
+                      <StatCounter
+                        value={montantEstime}
+                        duration={0.5}
+                        formatter={
+                          devise === 'GNF'
+                            ? undefined
+                            : (v) => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                        }
+                      />{' '}
+                      {devise}
                     </>
                   ) : (
                     '—'

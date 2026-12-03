@@ -5,7 +5,7 @@ import { Client, Facture, Paiement } from '@prisma/client';
 // n'est enregistré, voir colis.service.ts::updateColisPrice) — il doit donc le voir. L'Agent
 // Guinée gère l'encaissement, il doit voir montant dû/payé/reste. Le filtrage se fait ici, en
 // sortie, jamais sur le calcul/stockage.
-const PRICING_ROLES = new Set(['Admin', 'Caissier', 'Agent Guinée', 'Agent Chine']);
+const PRICING_ROLES = new Set(['Admin', 'Caissier', 'Agent Guinée', 'Agent Chine', 'Agent destination']);
 
 export function canReadPricing(roleName: string): boolean {
   return PRICING_ROLES.has(roleName);
@@ -55,8 +55,9 @@ export function computePaiementColis(facture: FactureAvecPaiements | null | unde
       if (pAvecTaux) {
         referenceTaux = Number(pAvecTaux.tauxVersGnf);
       } else {
-        const lotTaux = (facture as { colis?: { lot?: { tauxVersGnfFige?: unknown } | null }[] })
-          .colis?.find((c) => c.lot?.tauxVersGnfFige)?.lot?.tauxVersGnfFige;
+        const lotTaux = (facture as { colis?: { lot?: { tauxVersGnfFige?: unknown } | null }[] }).colis?.find(
+          (c) => c.lot?.tauxVersGnfFige,
+        )?.lot?.tauxVersGnfFige;
         if (lotTaux) {
           referenceTaux = Number(lotTaux);
         }
@@ -66,10 +67,7 @@ export function computePaiementColis(facture: FactureAvecPaiements | null | unde
 
   const montantDuGnf =
     facture.currency === 'GNF' ? Number(facture.montantTotal) : Number(facture.montantTotal) * referenceTaux;
-  const montantPayeGnf = facture.paiements.reduce(
-    (sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf),
-    0,
-  );
+  const montantPayeGnf = facture.paiements.reduce((sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf), 0);
   const resteAPayerGnf = Math.max(0, montantDuGnf - montantPayeGnf);
   const tropPercuGnf = Math.max(0, montantPayeGnf - montantDuGnf);
 

@@ -27,6 +27,8 @@ export interface Colis {
   montantEstime?: string;
   currency?: string;
   status: string;
+  // Destination du colis (GN Guinée, EU Europe, US États-Unis, CA Canada)
+  corridor?: 'GN' | 'EU' | 'US' | 'CA';
   createdAt: string;
   dateReception: string | null;
   client: Partial<Client> & Pick<Client, 'id' | 'clientCode' | 'fullName'>;
@@ -64,8 +66,11 @@ export interface CreateColisInput {
   dateReception?: string;
 }
 
-export async function createColis(input: CreateColisInput): Promise<Colis> {
-  const res = await apiClient.post<ApiResponse<Colis>>('/colis', input);
+// `corridor` : destination du colis (tarif et devise de ce corridor) ; par défaut l'espace ouvert
+export async function createColis(input: CreateColisInput, corridor?: string): Promise<Colis> {
+  const res = await apiClient.post<ApiResponse<Colis>>('/colis', input, {
+    ...(corridor ? { headers: { 'X-Corridor': corridor } } : {}),
+  });
   return res.data.data!;
 }
 
@@ -74,14 +79,19 @@ export async function getColisByTrackingId(trackingId: string): Promise<Colis> {
   return res.data.data!;
 }
 
-export async function listColis(params?: {
-  lotId?: string;
-  clientId?: string;
-  status?: string | string[];
-}): Promise<Colis[]> {
+// `tous` : colis de toutes les destinations (Admin, Agent Chine) ; sinon ceux de l'espace ouvert
+export async function listColis(
+  params?: {
+    lotId?: string;
+    clientId?: string;
+    status?: string | string[];
+  },
+  options?: { tous?: boolean },
+): Promise<Colis[]> {
   const status = Array.isArray(params?.status) ? params.status.join(',') : params?.status;
   const res = await apiClient.get<ApiResponse<Colis[]>>('/colis', {
     params: { ...params, status },
+    ...(options?.tous ? { headers: { 'X-Corridor': 'TOUS' } } : {}),
   });
   return res.data.data ?? [];
 }
@@ -95,11 +105,7 @@ export async function updateColisStatus(trackingId: string, status: string): Pro
 
 // Modification du prix par l'Agent Chine/Admin — bloquée côté backend dès qu'un paiement a été
 // enregistré sur le colis (409). Motif obligatoire, tracé dans le journal d'audit.
-export async function updateColisPrice(
-  trackingId: string,
-  montantEstime: number,
-  motif: string,
-): Promise<Colis> {
+export async function updateColisPrice(trackingId: string, montantEstime: number, motif: string): Promise<Colis> {
   const res = await apiClient.patch<ApiResponse<Colis>>(`/colis/${trackingId}/prix`, {
     montantEstime,
     motif,
@@ -118,11 +124,13 @@ export interface PriceSimulationResult {
 export async function simulatePrice(
   categorieTarif: 'STANDARD' | 'RISQUE',
   poidsKg: number,
+  corridor?: string,
 ): Promise<PriceSimulationResult> {
-  const res = await apiClient.post<ApiResponse<PriceSimulationResult>>('/colis/simulate-price', {
-    categorieTarif,
-    poidsKg,
-  });
+  const res = await apiClient.post<ApiResponse<PriceSimulationResult>>(
+    '/colis/simulate-price',
+    { categorieTarif, poidsKg },
+    corridor ? { headers: { 'X-Corridor': corridor } } : undefined,
+  );
   return res.data.data!;
 }
 
@@ -183,14 +191,10 @@ export interface WeightDiscrepancy {
   colis?: Colis;
 }
 
-export async function reportWeightDiscrepancy(
-  trackingId: string,
-  poidsGuineeKg: number,
-): Promise<WeightDiscrepancy> {
-  const res = await apiClient.post<ApiResponse<WeightDiscrepancy>>(
-    `/colis/${trackingId}/signaler-ecart-poids`,
-    { poidsGuineeKg },
-  );
+export async function reportWeightDiscrepancy(trackingId: string, poidsGuineeKg: number): Promise<WeightDiscrepancy> {
+  const res = await apiClient.post<ApiResponse<WeightDiscrepancy>>(`/colis/${trackingId}/signaler-ecart-poids`, {
+    poidsGuineeKg,
+  });
   return res.data.data!;
 }
 
@@ -199,14 +203,10 @@ export async function listUnresolvedWeightDiscrepancies(): Promise<WeightDiscrep
   return res.data.data ?? [];
 }
 
-export async function resolveWeightDiscrepancy(
-  id: string,
-  resolutionNote?: string,
-): Promise<WeightDiscrepancy> {
-  const res = await apiClient.patch<ApiResponse<WeightDiscrepancy>>(
-    `/colis/ecarts-poids/${id}/resoudre`,
-    { resolutionNote },
-  );
+export async function resolveWeightDiscrepancy(id: string, resolutionNote?: string): Promise<WeightDiscrepancy> {
+  const res = await apiClient.patch<ApiResponse<WeightDiscrepancy>>(`/colis/ecarts-poids/${id}/resoudre`, {
+    resolutionNote,
+  });
   return res.data.data!;
 }
 
@@ -224,9 +224,7 @@ export interface PublicTrackingResult {
 
 // Suivi public (landing page, sans authentification) — aucune donnée client exposée.
 export async function trackColisPublic(trackingId: string): Promise<PublicTrackingResult> {
-  const res = await apiClient.get<ApiResponse<PublicTrackingResult>>(
-    `/colis/track/${encodeURIComponent(trackingId)}`,
-  );
+  const res = await apiClient.get<ApiResponse<PublicTrackingResult>>(`/colis/track/${encodeURIComponent(trackingId)}`);
   return res.data.data!;
 }
 

@@ -7,6 +7,7 @@ import { downloadBilanPdf } from '../rentabilite.api';
 import { hasPermission } from '@/lib/permissions';
 import { useAuth } from '@/context/AuthContext';
 import { AppShell } from '@/layout/AppShell';
+import { useCheminEspace, useEspace } from '@/layout/espaces';
 import { Card, Button, Badge, Input, PageHeader, SkeletonRow } from '@/ui';
 
 const STATUS_TONE: Record<LotStatus, 'sky' | 'cargo' | 'amber' | 'green' | 'slate'> = {
@@ -21,8 +22,12 @@ const STATUS_TONE: Record<LotStatus, 'sky' | 'cargo' | 'amber' | 'green' | 'slat
 
 export default function LotsListPage() {
   const navigate = useNavigate();
+  // Espace ouvert : mêmes écrans pour chaque corridor (/lots en Guinée, /corridors/eu/lots en Europe)
+  const chemin = useCheminEspace();
+  const { espace } = useEspace();
   const { user } = useAuth();
-  const peutVoirRapport = hasPermission(user?.role, 'finance:read_margins');
+  // Bilan de rentabilité (GNF) : Guinée seulement pour l'instant
+  const peutVoirRapport = hasPermission(user?.role, 'finance:read_margins') && espace === 'GN';
   const [lots, setLots] = useState<Lot[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -48,7 +53,7 @@ export default function LotsListPage() {
       const lot = await createLot(flightNumber || undefined);
       setFlightNumber('');
       await refresh();
-      navigate(`/lots/${lot.id}`);
+      navigate(chemin(`/lots/${lot.id}`));
     } finally {
       setCreating(false);
     }
@@ -113,14 +118,13 @@ export default function LotsListPage() {
             >
               <Card
                 interactive
-                onClick={() => navigate(`/lots/${lot.id}`)}
+                onClick={() => navigate(chemin(`/lots/${lot.id}`))}
                 className="px-5 py-4 flex items-center justify-between"
               >
                 <div>
                   <p className="font-medium text-night-800 dark:text-slate-100">{lot.lotNumber}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {lot.flightNumber ? `Vol ${lot.flightNumber}` : 'Vol non assigné'} ·{' '}
-                    {lot._count?.colis ?? 0} colis
+                    {lot.flightNumber ? `Vol ${lot.flightNumber}` : 'Vol non assigné'} · {lot._count?.colis ?? 0} colis
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

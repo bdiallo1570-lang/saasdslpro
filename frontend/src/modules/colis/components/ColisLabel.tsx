@@ -5,6 +5,14 @@ interface ColisLabelProps {
   colis: Colis;
 }
 
+// Destination imprimée selon le corridor du colis (Guinée par défaut)
+const DESTINATION: Record<string, string> = {
+  GN: 'Conakry',
+  EU: 'Europe',
+  US: 'États-Unis',
+  CA: 'Canada',
+};
+
 // Étiquette imprimable au format standard fret 100x150mm (voir @media print ci-dessous).
 // IMPORTANT : le contenu de `.colis-label` doit rester blanc/print-safe en toutes circonstances
 // (pas de classes dark:) — c'est une étiquette physique, pas un panneau themé. Le conteneur
@@ -15,7 +23,7 @@ export function ColisLabel({ colis }: ColisLabelProps) {
       <div className="colis-label bg-white border-2 border-black p-4 w-[100mm] h-[150mm] flex flex-col justify-between mx-auto">
         <div className="text-center border-b-2 border-black pb-2">
           <p className="font-bold text-lg tracking-wide">DSL AIR CARGO</p>
-          <p className="text-xs">Guangzhou → Conakry</p>
+          <p className="text-xs">Guangzhou → {DESTINATION[colis.corridor ?? 'GN']}</p>
         </div>
 
         <div className="flex justify-center py-3">
@@ -32,8 +40,7 @@ export function ColisLabel({ colis }: ColisLabelProps) {
           </p>
           {(colis.client.phoneWhatsapp || colis.client.phoneGn) && (
             <p>
-              <span className="font-semibold">Téléphone :</span>{' '}
-              {colis.client.phoneWhatsapp || colis.client.phoneGn}
+              <span className="font-semibold">Téléphone :</span> {colis.client.phoneWhatsapp || colis.client.phoneGn}
             </p>
           )}
           <p>

@@ -22,7 +22,7 @@ import {
 } from '@/modules/lots/paiementsLot.api';
 import { debloquerLivraison, downloadFacturePdf } from '@/modules/factures/factures.api';
 import { RelancerWhatsAppButton } from '@/modules/paiements/components/RelancerWhatsAppButton';
-import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
+import { libelleStatutColis } from '@/modules/landing/trackingLabels';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { hasPermission } from '@/lib/permissions';
 import { useAuth } from '@/context/AuthContext';
@@ -56,9 +56,11 @@ const SEQUENCE_STATUTS = [
   'LIVRE',
 ] as const;
 
-function prochainStatut(status: string): string | undefined {
+// Hors Guinée, le colis s'arrête au dédouanement pour l'instant (livraison à domicile à venir)
+function prochainStatut(status: string, corridor?: string | null): string | undefined {
   const index = SEQUENCE_STATUTS.indexOf(status as (typeof SEQUENCE_STATUTS)[number]);
   if (index === -1 || index === SEQUENCE_STATUTS.length - 1) return undefined;
+  if (corridor && corridor !== 'GN' && status === 'EN_DEDOUANEMENT') return undefined;
   return SEQUENCE_STATUTS[index + 1];
 }
 
@@ -289,7 +291,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     setUpdatingStatus(true);
     try {
       await updateColisStatus(colis.trackingId, nextStatus);
-      notify.success(`Statut mis à jour : « ${COLIS_STATUS_LABELS[nextStatus] ?? nextStatus} ».`);
+      notify.success(`Statut mis à jour : « ${libelleStatutColis(nextStatus, colis.corridor)} ».`);
       await refreshColis();
       await refreshScanResult();
     } catch (err) {
@@ -359,7 +361,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     { key: 'historique', label: 'Historique' },
   ];
 
-  const suivant = prochainStatut(colis.status);
+  const suivant = prochainStatut(colis.status, colis.corridor);
 
   return (
     <Modal open={!!colis} onClose={onClose} title={colis.trackingId} maxWidthClassName="max-w-lg">
@@ -370,7 +372,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
           {new Date(dateReceptionEffective(colis)).toLocaleDateString('fr-FR')}
         </p>
         <div className="flex items-center gap-2 mt-2">
-          <Badge tone="slate">{COLIS_STATUS_LABELS[colis.status] ?? colis.status}</Badge>
+          <Badge tone="slate">{libelleStatutColis(colis.status, colis.corridor)}</Badge>
           {colis.statutPaiement && (
             <Badge tone={STATUT_TONE[colis.statutPaiement]}>{STATUT_PAIEMENT_LABELS[colis.statutPaiement]}</Badge>
           )}
@@ -385,7 +387,9 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">Client</p>
               <p className="font-medium text-night-900 dark:text-slate-100">{colis.client.fullName}</p>
-              {colis.client.clientCode && <p className="text-xs text-slate-500 dark:text-slate-400">{colis.client.clientCode}</p>}
+              {colis.client.clientCode && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">{colis.client.clientCode}</p>
+              )}
             </div>
             <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
               <p className="text-xs text-slate-500 dark:text-slate-400">Poids réel</p>
@@ -401,7 +405,14 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             </div>
           )}
           {colis.lotId ? (
-            <a href={`/lots/${colis.lotId}`} className="text-sky-600 dark:text-sky-400 hover:underline text-xs">
+            <a
+              href={
+                (colis.corridor ?? 'GN') === 'GN'
+                  ? `/lots/${colis.lotId}`
+                  : `/corridors/${colis.corridor!.toLowerCase()}/lots/${colis.lotId}`
+              }
+              className="text-sky-600 dark:text-sky-400 hover:underline text-xs"
+            >
               Voir le lot de ce colis →
             </a>
           ) : (
@@ -446,13 +457,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 }}
                 placeholder="Ex : correction erreur de saisie, renégociation client"
               />
-              <Button
-                variant="cargo"
-                fullWidth
-                size="lg"
-                loading={submittingPrix}
-                onClick={handlePrixSubmit}
-              >
+              <Button variant="cargo" fullWidth size="lg" loading={submittingPrix} onClick={handlePrixSubmit}>
                 <DollarSign size={16} className="mr-2" />
                 Confirmer la modification
               </Button>
@@ -464,9 +469,9 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'paiement' && (
         <div className="space-y-4">
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3 text-sm tabular-nums">
-            Dû : {colis.montantDuGnf !== undefined ? formatNumber(Math.round(colis.montantDuGnf)) : '—'} ·{' '}
-            Payé : {colis.montantPayeGnf !== undefined ? formatNumber(Math.round(colis.montantPayeGnf)) : '—'} ·{' '}
-            Reste : {colis.resteAPayerGnf !== undefined ? formatNumber(Math.round(colis.resteAPayerGnf)) : '—'}
+            Dû : {colis.montantDuGnf !== undefined ? formatNumber(Math.round(colis.montantDuGnf)) : '—'} · Payé :{' '}
+            {colis.montantPayeGnf !== undefined ? formatNumber(Math.round(colis.montantPayeGnf)) : '—'} · Reste :{' '}
+            {colis.resteAPayerGnf !== undefined ? formatNumber(Math.round(colis.resteAPayerGnf)) : '—'}
           </div>
 
           {!colis.lotId ? (
@@ -510,19 +515,30 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                   onChange={(e) => setTauxVersGnf(e.target.value)}
                 />
               )}
-              {colis.resteAPayerGnf !== undefined && Number(montant) > colis.resteAPayerGnf && colis.resteAPayerGnf > 0 && (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Le montant saisi dépasse le reste à payer — l'excédent sera enregistré comme trop-perçu.
-                </p>
-              )}
-              <Select label="Mode de paiement" value={method} onChange={(e) => setMethod(e.target.value as ModePaiement)}>
+              {colis.resteAPayerGnf !== undefined &&
+                Number(montant) > colis.resteAPayerGnf &&
+                colis.resteAPayerGnf > 0 && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400">
+                    Le montant saisi dépasse le reste à payer — l'excédent sera enregistré comme trop-perçu.
+                  </p>
+                )}
+              <Select
+                label="Mode de paiement"
+                value={method}
+                onChange={(e) => setMethod(e.target.value as ModePaiement)}
+              >
                 {Object.entries(MODE_PAIEMENT_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
               </Select>
-              <Input label="Référence (optionnel)" type="text" value={reference} onChange={(e) => setReference(e.target.value)} />
+              <Input
+                label="Référence (optionnel)"
+                type="text"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
               <Input
                 label="Date"
                 type="date"
@@ -541,13 +557,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 value={commentaire}
                 onChange={(e) => setCommentaire(e.target.value)}
               />
-              <Button
-                type="submit"
-                variant="cargo"
-                fullWidth
-                size="lg"
-                loading={submittingPaiement}
-              >
+              <Button type="submit" variant="cargo" fullWidth size="lg" loading={submittingPaiement}>
                 <CreditCard size={16} className="mr-2" />
                 Enregistrer le paiement
               </Button>
@@ -624,7 +634,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Statut actuel</p>
             <p className="font-medium text-night-800 dark:text-slate-100">
-              {COLIS_STATUS_LABELS[colis.status] ?? colis.status}
+              {libelleStatutColis(colis.status, colis.corridor)}
             </p>
           </div>
 
@@ -651,7 +661,12 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                     <RelancerWhatsAppButton mode="serveur" clientId={colis.client.id} size="sm" label="Relancer" />
                   )}
                   {peutDebloquer && (
-                    <Button variant="danger" size="sm" className="flex-1" onClick={() => setShowDeblocageForm((v) => !v)}>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => setShowDeblocageForm((v) => !v)}
+                    >
                       Débloquer la livraison
                     </Button>
                   )}
@@ -681,7 +696,14 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             ) : colis.status !== 'LIVRE' ? (
               <div className="rounded-lg p-4 text-center bg-green-50 border border-green-200 dark:bg-emerald-500/10 dark:border-emerald-500/30">
                 <p className="font-semibold text-green-700 dark:text-emerald-300">✅ Livraison autorisée</p>
-                <Button variant="cargo" fullWidth size="sm" className="mt-3" loading={updatingStatus} onClick={handleMarquerLivre}>
+                <Button
+                  variant="cargo"
+                  fullWidth
+                  size="sm"
+                  className="mt-3"
+                  loading={updatingStatus}
+                  onClick={handleMarquerLivre}
+                >
                   <Truck size={16} className="mr-2" />
                   Marquer comme livré
                 </Button>
@@ -690,12 +712,20 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
               <p className="text-sm text-slate-500 dark:text-slate-400 text-center">Colis livré.</p>
             )
           ) : suivant ? (
-            <Button variant="cargo" fullWidth size="lg" loading={updatingStatus} onClick={() => handleAvancerStatut(suivant)}>
+            <Button
+              variant="cargo"
+              fullWidth
+              size="lg"
+              loading={updatingStatus}
+              onClick={() => handleAvancerStatut(suivant)}
+            >
               <Truck size={16} className="mr-2" />
-              Passer à « {COLIS_STATUS_LABELS[suivant]} »
+              Passer à « {libelleStatutColis(suivant, colis.corridor)} »
             </Button>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Aucune avancée de statut disponible pour le moment.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Aucune avancée de statut disponible pour le moment.
+            </p>
           )}
         </div>
       )}
@@ -714,7 +744,9 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                   <FileText size={18} className="text-sky-600 dark:text-sky-400" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-night-800 dark:text-slate-100">{colis.facture.factureNumber}</p>
+                  <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
+                    {colis.facture.factureNumber}
+                  </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Facture · {formatNumber(Number(colis.facture.montantTotal ?? 0))} {colis.facture.currency ?? 'GNF'}
                   </p>
@@ -743,13 +775,19 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             </div>
           ) : (
             <div className="rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 text-center">
-              <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">Aucune facture générée pour ce colis</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">La facture sera disponible dès que le caissier l'émettra.</p>
+              <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
+                Aucune facture générée pour ce colis
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                La facture sera disponible dès que le caissier l'émettra.
+              </p>
             </div>
           )}
 
           {/* Bon de sortie PDF */}
-          {(colis.status === 'LIVRE' || colis.facture?.status === 'PAYE' || colis.facture?.livraisonDebloqueeManuel) && (
+          {(colis.status === 'LIVRE' ||
+            colis.facture?.status === 'PAYE' ||
+            colis.facture?.livraisonDebloqueeManuel) && (
             <div className="rounded-lg border border-slate-200 dark:border-night-600 p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="rounded-lg bg-cargo-50 dark:bg-cargo-500/10 p-2">
@@ -769,10 +807,9 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                   try {
                     const apiBase = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000') + '/api/v1';
                     const token = localStorage.getItem('dsl_token');
-                    const resp = await fetch(
-                      `${apiBase}/colis/${colis.trackingId}/bon-sortie-pdf`,
-                      { headers: { Authorization: `Bearer ${token}` } },
-                    );
+                    const resp = await fetch(`${apiBase}/colis/${colis.trackingId}/bon-sortie-pdf`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
                     if (!resp.ok) throw new Error('Impossible de générer le bon de sortie.');
                     const blob = await resp.blob();
                     const url = URL.createObjectURL(blob);

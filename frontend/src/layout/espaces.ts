@@ -61,3 +61,13 @@ export function accueilCorridorsDuCompte(user?: { role?: string; corridors?: Esp
   const c = espacesDe(user).find((e) => e !== 'GN');
   return c ? accueilCorridor(c) : '/acces-refuse';
 }
+
+// Adresse d'une page dans l'espace ouvert : /lots reste /lots en Guinée et devient
+// /corridors/eu/lots en Europe (mêmes écrans, données du corridor de l'espace)
+export function useCheminEspace() {
+  const { espace } = useEspace();
+  return useCallback(
+    (chemin: string) => (espace === 'GN' ? chemin : `/corridors/${espace.toLowerCase()}${chemin}`),
+    [espace],
+  );
+}

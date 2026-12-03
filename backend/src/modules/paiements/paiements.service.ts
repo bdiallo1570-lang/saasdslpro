@@ -14,7 +14,6 @@ export class PaiementError extends AppError {}
 // variable qu'en production (backend colocalisé avec la base).
 const TRANSACTION_OPTIONS = { timeout: 15000, maxWait: 10000 };
 
-
 interface CreatePaiementInput {
   factureId: string;
   montant: number;
@@ -51,7 +50,11 @@ export async function createPaiement(input: CreatePaiementInput, receivedByUserI
       throw new PaiementError('Cette facture est déjà soldée — aucun nouveau paiement ne peut y être ajouté.', 409);
     }
 
-    const { rate: tauxVersGnf, source: tauxSource, lotId: tauxLotId } = await resolveRateForFacture(
+    const {
+      rate: tauxVersGnf,
+      source: tauxSource,
+      lotId: tauxLotId,
+    } = await resolveRateForFacture(
       input.currency,
       facture.colis.map((c) => c.lotId),
       tx,
@@ -113,8 +116,7 @@ export async function createPaiement(input: CreatePaiementInput, receivedByUserI
 
     // Total déjà payé en GNF (converti au taux figé de chaque paiement).
     const totalPayeGnf =
-      facture.paiements.reduce((sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf), 0) +
-      montantGnf;
+      facture.paiements.reduce((sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf), 0) + montantGnf;
 
     // Détermination du montant total de la facture en GNF (taux de la devise de la facture)
     let tauxFactureVersGnf = 1;
@@ -128,8 +130,7 @@ export async function createPaiement(input: CreatePaiementInput, receivedByUserI
     }
     const montantTotalGnf = Number(facture.montantTotal) * tauxFactureVersGnf;
 
-    const newStatus =
-      totalPayeGnf >= montantTotalGnf ? 'PAYE' : totalPayeGnf > 0 ? 'PARTIEL' : 'IMPAYE';
+    const newStatus = totalPayeGnf >= montantTotalGnf ? 'PAYE' : totalPayeGnf > 0 ? 'PARTIEL' : 'IMPAYE';
 
     await tx.facture.update({ where: { id: input.factureId }, data: { status: newStatus } });
 
@@ -166,15 +167,15 @@ interface CreatePaiementForColisInput {
 // colis appartenant au lot indiqué en paramètre de route, sinon erreur 422. Garantit la
 // facture mono-colis (créée automatiquement si absente), puis délègue à createPaiement pour
 // ne pas dupliquer la logique de taux/statut/solde déjà éprouvée.
-export async function createPaiementForColis(
-  lotId: string,
-  input: CreatePaiementForColisInput,
-  userId: string,
-) {
+export async function createPaiementForColis(lotId: string, input: CreatePaiementForColisInput, userId: string) {
   const colis = await prisma.colis.findFirst({ where: { id: input.colisId, deletedAt: null } });
   if (!colis) throw new PaiementError('Colis introuvable.', 404);
   if (colis.lotId !== lotId) {
     throw new PaiementError("Ce colis n'appartient pas au lot indiqué.", 422);
+  }
+  // Encaissements tenus en GNF (Guinée) ; ceux des autres corridors arrivent avec leurs factures
+  if (colis.corridor !== 'GN') {
+    throw new PaiementError('Les paiements des colis de ce corridor ne sont pas encore disponibles.');
   }
 
   const factureId = await prisma.$transaction(async (tx) => {

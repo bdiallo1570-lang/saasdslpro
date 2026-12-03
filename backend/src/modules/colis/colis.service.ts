@@ -11,10 +11,7 @@ import { ensureFactureForColis } from '@/modules/factures/factures.service';
 export { PricingError };
 
 export async function createColis(input: CreateColisInput, createdByUserId: string) {
-  const [divisor, billingMode] = await Promise.all([
-    getVolumetricDivisor(),
-    getBillingMode(),
-  ]);
+  const [divisor, billingMode] = await Promise.all([getVolumetricDivisor(), getBillingMode()]);
 
   const poidsVolumetriqueKg =
     input.longueurCm && input.largeurCm && input.hauteurCm
@@ -37,9 +34,7 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
 
     if (input.categorieTarif === 'PERSONNALISE') {
       if (!input.tarifManuelParKg || !input.motifTarifManuel) {
-        throw new PricingError(
-          'Un tarif manuel et un motif sont requis pour la catégorie personnalisée.',
-        );
+        throw new PricingError('Un tarif manuel et un motif sont requis pour la catégorie personnalisée.');
       }
       // Cas exceptionnel : on rattache tout de même au tarif STANDARD en vigueur pour la
       // traçabilité de la ligne, mais le prix appliqué est le tarif manuel saisi.
@@ -206,6 +201,10 @@ export async function updateColisStatus(trackingId: string, status: string, user
   if (!colis) {
     throw new PricingError('Colis introuvable.', 404);
   }
+  // Hors Guinée, pas d'entrepôt de retrait : la livraison à domicile arrive à l'étape suivante
+  if (colis.corridor !== 'GN' && status === 'DISPONIBLE_ENTREPOT') {
+    throw new PricingError('La livraison à domicile n’est pas encore disponible pour ce corridor.', 400);
+  }
 
   // Interdit tout retour en arrière ou saut : seule la progression vers l'étape suivante (ou
   // le statut déjà atteint, no-op) est autorisée. Évite qu'un colis déjà facturé/en entrepôt
@@ -217,10 +216,7 @@ export async function updateColisStatus(trackingId: string, status: string, user
     status as (typeof STATUTS_MODIFIABLES_MANUELLEMENT)[number],
   );
   if (currentIndex !== -1 && targetIndex < currentIndex) {
-    throw new PricingError(
-      `Impossible de revenir en arrière : le colis est déjà au statut « ${colis.status} ».`,
-      400,
-    );
+    throw new PricingError(`Impossible de revenir en arrière : le colis est déjà au statut « ${colis.status} ».`, 400);
   }
 
   return prisma.$transaction(async (tx) => {
@@ -242,7 +238,8 @@ export async function updateColisStatus(trackingId: string, status: string, user
 
     // Facturation automatique 1 colis = 1 facture (module Agent Guinée) — dès que le colis
     // arrive à Conakry, il devient facturable/payable, indépendamment du dédouanement.
-    if (status === 'ARRIVE') {
+    // Guinée seulement : les factures des autres corridors (TVA, mentions légales) viennent ensuite.
+    if (status === 'ARRIVE' && colis.corridor === 'GN') {
       await ensureFactureForColis(colis.id, tx);
     }
 
@@ -257,12 +254,7 @@ export async function updateColisStatus(trackingId: string, status: string, user
 // Client.outstandingBalance dans la même transaction si une facture existe déjà (colis ARRIVE),
 // pour ne jamais laisser Colis/Facture/Client diverger (aucune de ces valeurs n'est recalculée
 // automatiquement ailleurs dans le système).
-export async function updateColisPrice(
-  trackingId: string,
-  nouveauMontant: number,
-  motif: string,
-  userId: string,
-) {
+export async function updateColisPrice(trackingId: string, nouveauMontant: number, motif: string, userId: string) {
   const colis = await prisma.colis.findFirst({
     where: { trackingId, deletedAt: null },
     include: { facture: { include: { paiements: { where: { deletedAt: null } } } } },
@@ -272,10 +264,7 @@ export async function updateColisPrice(
   }
 
   if (colis.facture && colis.facture.paiements.length > 0) {
-    throw new PricingError(
-      'Impossible de modifier le prix : un paiement a déjà été enregistré sur ce colis.',
-      409,
-    );
+    throw new PricingError('Impossible de modifier le prix : un paiement a déjà été enregistré sur ce colis.', 409);
   }
 
   const ancienMontant = Number(colis.montantEstime);

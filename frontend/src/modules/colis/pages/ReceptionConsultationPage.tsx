@@ -6,12 +6,15 @@ import { ModifierPrixModal } from '../components/ModifierPrixModal';
 import { ColisActionsModal } from '../components/ColisActionsModal';
 import { grouperParMois, cleMois } from '../colisParMois';
 import { MoisSelect, EnteteMois } from '../components/MoisSections';
-import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
+import { libelleStatutColis } from '@/modules/landing/trackingLabels';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_NAMES } from '@/lib/roles';
 import { AppShell } from '@/layout/AppShell';
 import { PageHeader, Card, Badge, Input, Button } from '@/ui';
 import { formatNumber } from '@/lib/format';
+import { imposerCorridor } from '@/lib/apiClient';
+import { ESPACES, Espace, espacesDe } from '@/layout/espaces';
+import { FlagIcon } from '@/modules/landing/network/FlagIcon';
 
 const STATUS_TONE: Record<string, 'sky' | 'cargo' | 'green' | 'amber' | 'red' | 'slate'> = {
   ENREGISTRE: 'slate',
@@ -49,15 +52,32 @@ export default function ReceptionConsultationPage() {
   const [colisOuvert, setColisOuvert] = useState<Colis | null>(null);
 
   const canEditPrice = !!user && CAN_EDIT_PRICE_ROLES.includes(user.role);
+  // Admin et Agent Chine : colis de toutes les destinations, filtrables par destination
+  const tous = espacesDe(user).length === ESPACES.length;
+  const [destination, setDestination] = useState<Espace | ''>('');
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setColis(await listColis());
+      setColis(await listColis(undefined, { tous }));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tous]);
+
+  // Les fenêtres d'action travaillent dans le corridor du colis ouvert (la liste mélange les
+  // destinations) ; retour à l'espace de la page à la fermeture
+  const ouvrir = (c: Colis, action: 'modifier' | 'prix') => {
+    imposerCorridor(c.corridor ?? 'GN');
+    if (action === 'modifier') setColisOuvert(c);
+    else setEditingColis(c);
+  };
+  const fermer = () => {
+    imposerCorridor(null);
+    setColisOuvert(null);
+    setEditingColis(null);
+  };
+  useEffect(() => () => imposerCorridor(null), []);
 
   useEffect(() => {
     refresh();
@@ -79,8 +99,9 @@ export default function ReceptionConsultationPage() {
     const base = query.trim() ? fuse.search(query.trim()).map((r) => r.item) : colis;
     return base
       .filter((c) => !mois || cleMois(dateReceptionEffective(c)) === mois)
+      .filter((c) => !destination || (c.corridor ?? 'GN') === destination)
       .sort((a, b) => new Date(dateReceptionEffective(b)).getTime() - new Date(dateReceptionEffective(a)).getTime());
-  }, [query, fuse, colis, mois]);
+  }, [query, fuse, colis, mois, destination]);
 
   // Options du sélecteur : tous les mois où au moins un colis a été reçu
   const tousLesMois = useMemo(() => grouperParMois(colis), [colis]);
@@ -109,6 +130,29 @@ export default function ReceptionConsultationPage() {
             />
             <MoisSelect mois={tousLesMois} value={mois} onChange={setMois} />
           </div>
+          {tous && (
+            <div role="group" aria-label="Filtrer par destination" className="flex flex-wrap gap-2">
+              {[{ code: '' as const, label: 'Toutes les destinations' }, ...ESPACES].map((e) => {
+                const actif = destination === e.code;
+                return (
+                  <button
+                    key={e.code || 'toutes'}
+                    type="button"
+                    aria-pressed={actif}
+                    onClick={() => setDestination(e.code)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      actif
+                        ? 'border-cargo-400 bg-cargo-50 text-night-900 dark:border-cargo-500/60 dark:bg-cargo-500/10 dark:text-slate-100'
+                        : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-night-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {e.code && <FlagIcon code={e.code} className="h-3 w-4" />}
+                    {e.label.replace('Chine → ', '')}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {loading ? (
@@ -152,19 +196,28 @@ export default function ReceptionConsultationPage() {
                           })}
                         </p>
                       </div>
-                      <Badge tone={STATUS_TONE[c.status] ?? 'slate'}>{COLIS_STATUS_LABELS[c.status] ?? c.status}</Badge>
+                      {tous && (
+                        <span
+                          className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300"
+                          title={`Destination : ${ESPACES.find((e) => e.code === (c.corridor ?? 'GN'))?.label}`}
+                        >
+                          <FlagIcon code={c.corridor ?? 'GN'} className="h-3 w-4" />
+                          {ESPACES.find((e) => e.code === (c.corridor ?? 'GN'))?.label.replace('Chine → ', '')}
+                        </span>
+                      )}
+                      <Badge tone={STATUS_TONE[c.status] ?? 'slate'}>{libelleStatutColis(c.status, c.corridor)}</Badge>
                       {c.montantEstime !== undefined && (
                         <p className="font-semibold text-night-900 dark:text-slate-100 whitespace-nowrap">
                           {formatNumber(Number(c.montantEstime))} {c.currency}
                         </p>
                       )}
                       {canEditPrice && (
-                        <Button variant="secondary" size="sm" onClick={() => setColisOuvert(c)}>
+                        <Button variant="secondary" size="sm" onClick={() => ouvrir(c, 'modifier')}>
                           Modifier
                         </Button>
                       )}
                       {canEditPrice && c.statutPaiement !== 'PARTIEL' && c.statutPaiement !== 'SOLDE' && (
-                        <Button variant="secondary" size="sm" onClick={() => setEditingColis(c)}>
+                        <Button variant="secondary" size="sm" onClick={() => ouvrir(c, 'prix')}>
                           Modifier le prix
                         </Button>
                       )}
@@ -180,7 +233,7 @@ export default function ReceptionConsultationPage() {
       <ColisActionsModal
         colis={colisOuvert}
         ongletInitial="modifier"
-        onClose={() => setColisOuvert(null)}
+        onClose={fermer}
         onUpdated={(updated) => {
           setColis((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
         }}
@@ -188,7 +241,7 @@ export default function ReceptionConsultationPage() {
 
       <ModifierPrixModal
         colis={editingColis}
-        onClose={() => setEditingColis(null)}
+        onClose={fermer}
         onUpdated={(updated) => {
           setColis((prev) => prev.map((c) => (c.id === updated.id ? { ...c, ...updated } : c)));
         }}

@@ -39,9 +39,7 @@ export async function getLotById(id: string) {
 
   // Tri par date de réception effective (dateReception si saisie manuellement, sinon createdAt)
   // — Prisma ne sait pas trier nativement sur un COALESCE de deux colonnes.
-  lot.colis.sort(
-    (a, b) => (b.dateReception ?? b.createdAt).getTime() - (a.dateReception ?? a.createdAt).getTime(),
-  );
+  lot.colis.sort((a, b) => (b.dateReception ?? b.createdAt).getTime() - (a.dateReception ?? a.createdAt).getTime());
   return lot;
 }
 
@@ -58,7 +56,8 @@ export async function assignColisToLot(lotId: string, colisIds: string[]) {
     // Fige le taux de change du lot à la première assignation d'un colis en devise étrangère
     // (règle Phase 3 : facturation GNF au taux du lot, jamais le taux global du jour). Ne
     // s'applique qu'une seule fois par lot — les assignations suivantes ne recalculent rien.
-    if (!lot.tauxVersGnfFige) {
+    // Guinée seulement : les autres corridors facturent dans leur propre devise.
+    if (lot.corridor === 'GN' && !lot.tauxVersGnfFige) {
       const colisAssignes = await tx.colis.findMany({
         where: { id: { in: colisIds }, deletedAt: null },
         select: { currency: true },
@@ -103,6 +102,13 @@ export async function setLotFlightInfo(
 export async function updateLotStatus(lotId: string, status: LotStatus) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new LotError('Lot introuvable.', 404);
+  // Hors Guinée, l'entrepôt de Madina n'existe pas : la suite du voyage (livraison à domicile) n'est
+  // pas encore disponible, le lot va jusqu'au dédouanement
+  if (lot.corridor !== 'GN' && (status === 'EN_ENTREPOT' || status === 'CLOTURE')) {
+    throw new LotError(
+      'La livraison à domicile n’est pas encore disponible pour ce corridor : le lot peut aller jusqu’au dédouanement.',
+    );
+  }
 
   const updatedLot = await prisma.lot.update({ where: { id: lotId }, data: { status } });
 
@@ -124,13 +130,16 @@ export async function updateLotStatus(lotId: string, status: LotStatus) {
     // arrivé en entrepôt n'échappe à la facturation même s'il a sauté l'étape ARRIVE explicite.
     for (const c of colisDuLot) {
       if (!c.factureId) {
-        await prisma.$transaction((tx) => ensureFactureForColis(c.id, tx)).catch((err) =>
-          console.error('Échec facturation automatique colis', c.trackingId, err),
-        );
+        await prisma
+          .$transaction((tx) => ensureFactureForColis(c.id, tx))
+          .catch((err) => console.error('Échec facturation automatique colis', c.trackingId, err));
       }
     }
 
-    const trackingIdsByClient = new Map<string, { client: (typeof colisDuLot)[number]['client']; trackingIds: string[] }>();
+    const trackingIdsByClient = new Map<
+      string,
+      { client: (typeof colisDuLot)[number]['client']; trackingIds: string[] }
+    >();
     for (const c of colisDuLot) {
       const entry = trackingIdsByClient.get(c.clientId);
       if (entry) {

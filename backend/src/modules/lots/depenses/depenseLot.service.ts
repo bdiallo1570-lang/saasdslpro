@@ -24,6 +24,11 @@ export const CATEGORIES_ORDONNEES: CategorieDepenseLot[] = [
 export async function createDepense(lotId: string, input: CreateDepenseInput, userId: string) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new DepenseLotError('Lot introuvable.', 404);
+  // Dépenses et rentabilité sont tenues en GNF (Guinée) ; celles des autres corridors, dans leur
+  // devise, arrivent avec la gestion de l'argent de ces corridors
+  if (lot.corridor !== 'GN') {
+    throw new DepenseLotError('Les dépenses des lots de ce corridor ne sont pas encore disponibles.');
+  }
 
   const tauxVersGnf = input.currency === 'GNF' ? 1 : input.tauxVersGnf!;
   const montantGnf = input.montant * tauxVersGnf;
@@ -99,12 +104,7 @@ export async function getSousTotauxParCategorie(lotId: string) {
   }));
 }
 
-export async function updateDepense(
-  id: string,
-  input: CreateDepenseInput,
-  userId: string,
-  roleName: string,
-) {
+export async function updateDepense(id: string, input: CreateDepenseInput, userId: string, roleName: string) {
   const depense = await prisma.depenseLot.findFirst({ where: { id, deletedAt: null } });
   if (!depense) throw new DepenseLotError('Dépense introuvable.', 404);
 

@@ -1,6 +1,7 @@
 import { Prisma, PricingCategory } from '@prisma/client';
 import { prisma, TxClient } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
+import { corridorCourant } from '@/lib/corridorContexte';
 
 export class PricingError extends AppError {}
 
@@ -17,7 +18,13 @@ export async function getActivePricingRule(
   });
 
   if (!rule) {
-    throw new PricingError(`Aucun tarif actif configuré pour la catégorie ${categoryName}.`);
+    const corridor = corridorCourant();
+    const nom = categoryName === 'STANDARD' ? 'Standard' : 'à risque';
+    throw new PricingError(
+      corridor && corridor !== 'GN'
+        ? `Aucun tarif ${nom} pour cette destination : renseignez-le dans les Réglages du corridor.`
+        : `Aucun tarif actif configuré pour la catégorie ${categoryName}.`,
+    );
   }
 
   return rule;
