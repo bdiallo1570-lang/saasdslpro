@@ -187,6 +187,15 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
       keywords: [...mots, 'impayé', 'solde'],
     },
     {
+      label: 'Réception (Chine)',
+      to: `${base}/reception`,
+      icon: 'reception',
+      roles: [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE],
+      group: 'Opérations',
+      espace: code,
+      keywords: [...mots, 'pesée', 'enregistrer', 'nouveau colis', 'guangzhou'],
+    },
+    {
       label: 'Clients',
       to: `${base}/clients`,
       icon: 'client',
@@ -194,6 +203,15 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
       group: 'Opérations',
       espace: code,
       keywords: [...mots, 'fiche'],
+    },
+    {
+      label: 'Colis enregistrés',
+      to: `${base}/colis`,
+      icon: 'colis',
+      roles: tous,
+      group: 'Opérations',
+      espace: code,
+      keywords: [...mots, 'colis', 'tracking', 'suivi', 'paquet'],
     },
     {
       label: 'Lots / Manifeste',

@@ -44,6 +44,7 @@ portailRouter.get(
         reste: Math.max(0, Number(f.montantTotal) - paye),
         colis: f._count.colis,
         token: signDocumentToken('facture', f.id),
+        destination: 'Guinée' as string | undefined,
       };
     });
 
@@ -60,6 +61,42 @@ portailRouter.get(
         })),
       )
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    // Factures et reçus des corridors Europe, États-Unis, Canada (fichier client commun)
+    const DESTINATIONS: Record<string, string> = { EU: 'Europe', US: 'États-Unis', CA: 'Canada' };
+    const facturesCorridor = await prisma.corridorFacture.findMany({
+      where: { clientId: user.client.id, status: { not: 'ANNULEE' } },
+      include: { paiements: { orderBy: { datePaiement: 'asc' } }, _count: { select: { lignes: true, colis: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+    for (const f of facturesCorridor) {
+      const paye = f.paiements.reduce((s, p) => s + Number(p.montant), 0);
+      facturesData.push({
+        id: f.id,
+        numero: f.numero,
+        date: f.createdAt,
+        montant: Number(f.totalTtc),
+        devise: f.devise,
+        paye,
+        reste: Math.max(0, Number(f.totalTtc) - paye),
+        colis: f._count.colis,
+        token: signDocumentToken('cfacture', f.id),
+        destination: DESTINATIONS[f.corridor],
+      } as (typeof facturesData)[number]);
+      for (const p of f.paiements) {
+        recus.push({
+          id: p.id,
+          numero: p.numero,
+          date: p.datePaiement,
+          montant: Number(p.montant),
+          devise: p.devise,
+          factureNumero: f.numero,
+          token: signDocumentToken('crecu', p.id),
+        });
+      }
+    }
+    facturesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    recus.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     return res.status(200).json({
       success: true,

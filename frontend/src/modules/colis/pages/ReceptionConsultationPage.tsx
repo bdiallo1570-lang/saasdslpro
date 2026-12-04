@@ -13,7 +13,7 @@ import { AppShell } from '@/layout/AppShell';
 import { PageHeader, Card, Badge, Input, Button } from '@/ui';
 import { formatNumber } from '@/lib/format';
 import { imposerCorridor } from '@/lib/apiClient';
-import { ESPACES, Espace, espacesDe } from '@/layout/espaces';
+import { ESPACES, Espace, espaceInfo, espacesDe, useEspace } from '@/layout/espaces';
 import { FlagIcon } from '@/modules/landing/network/FlagIcon';
 
 const STATUS_TONE: Record<string, 'sky' | 'cargo' | 'green' | 'amber' | 'red' | 'slate'> = {
@@ -53,8 +53,11 @@ export default function ReceptionConsultationPage() {
   const [colisOuvert, setColisOuvert] = useState<Colis | null>(null);
 
   const canEditPrice = !!user && CAN_EDIT_PRICE_ROLES.includes(user.role);
-  // Admin et Agent Chine : colis de toutes les destinations, filtrables par destination
-  const tous = espacesDe(user).length === ESPACES.length;
+  // Espace Guinée, Admin et Agent Chine : colis de toutes les destinations, filtrables par
+  // destination. Espace d'un autre corridor (/corridors/eu/colis…) : les colis de ce corridor seulement.
+  const { espace } = useEspace();
+  const enCorridor = espace !== 'GN';
+  const tous = !enCorridor && espacesDe(user).length === ESPACES.length;
   const [destination, setDestination] = useState<Espace | ''>('');
 
   const refresh = useCallback(async () => {
@@ -111,11 +114,11 @@ export default function ReceptionConsultationPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Colis enregistrés"
+        title={enCorridor ? `Colis enregistrés — ${espaceInfo(espace).label}` : 'Colis enregistrés'}
         description={
           canEditPrice
-            ? "Vue d'ensemble de tous les colis — le prix reste modifiable tant qu'aucun paiement n'a été enregistré."
-            : "Vue d'ensemble de tous les colis enregistrés (lecture seule)."
+            ? `Vue d'ensemble ${enCorridor ? 'des colis du corridor' : 'de tous les colis'} — le prix reste modifiable tant qu'aucun paiement n'a été enregistré.`
+            : `Vue d'ensemble ${enCorridor ? 'des colis du corridor' : 'de tous les colis enregistrés'} (lecture seule).`
         }
       />
 

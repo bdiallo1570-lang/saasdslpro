@@ -10,7 +10,10 @@ export async function publicTrackColisHandler(req: Request, res: Response) {
 
   const colis = await prisma.colis.findFirst({
     where: { trackingId, deletedAt: null },
-    include: { lot: true },
+    include: {
+      lot: true,
+      livraison: { select: { transporteur: true, numeroSuivi: true, departAt: true, livreAt: true } },
+    },
   });
 
   if (!colis) {
@@ -26,6 +29,9 @@ export async function publicTrackColisHandler(req: Request, res: Response) {
     data: {
       trackingId: colis.trackingId,
       status: colis.status,
+      // Destination (corridor) et, hors Guinée, livraison à domicile (transporteur, suivi)
+      destination: ({ GN: 'Guinée', EU: 'Europe', US: 'États-Unis', CA: 'Canada' } as const)[colis.corridor],
+      livraison: colis.livraison,
       createdAt: colis.createdAt,
       lot: colis.lot
         ? {

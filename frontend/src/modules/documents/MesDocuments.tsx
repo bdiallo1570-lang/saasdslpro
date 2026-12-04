@@ -15,6 +15,8 @@ interface FactureClient {
   paye: number;
   reste: number;
   colis: number;
+  // Destination du corridor (Guinée, Europe, États-Unis, Canada)
+  destination?: string;
   token: string;
 }
 
@@ -34,7 +36,8 @@ interface MesDocumentsData {
   recus: RecuClient[];
 }
 
-const dateFr = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const dateFr = (d: string) =>
+  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Portail client : ses factures et reçus, téléchargeables en un geste (même route publique signée
 // que les liens envoyés sur WhatsApp).
@@ -71,7 +74,9 @@ export function MesDocuments() {
         )}
       </div>
 
-      {failed && <p className="text-sm text-red-500">Impossible de charger vos documents. Réessayez dans un instant.</p>}
+      {failed && (
+        <p className="text-sm text-red-500">Impossible de charger vos documents. Réessayez dans un instant.</p>
+      )}
       {!data && !failed && (
         <div className="space-y-2">
           {[0, 1, 2].map((i) => (
@@ -106,8 +111,12 @@ export function MesDocuments() {
                     index={i}
                     icon={<FileText size={17} />}
                     titre={f.numero}
-                    detail={`${dateFr(f.date)} · ${f.colis} colis · ${formatNumber(f.montant)} ${f.devise}`}
-                    statut={f.reste > 0 ? { texte: `Reste ${formatNumber(f.reste)} GNF`, ok: false } : { texte: 'Payée', ok: true }}
+                    detail={`${f.destination ? `${f.destination} · ` : ''}${dateFr(f.date)} · ${f.colis} colis · ${formatNumber(f.montant)} ${f.devise}`}
+                    statut={
+                      f.reste > 0
+                        ? { texte: `Reste ${formatNumber(f.reste)} ${f.devise}`, ok: false }
+                        : { texte: 'Payée', ok: true }
+                    }
                     token={f.token}
                   />
                 ))
@@ -160,14 +169,18 @@ function Ligne({
       transition={{ duration: 0.3, delay: Math.min(index * 0.04, 0.3) }}
       className="flex items-center gap-3 rounded-xl border border-slate-100 p-3 dark:border-night-700"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cargo-500/10 text-cargo-500">{icon}</span>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-cargo-500/10 text-cargo-500">
+        {icon}
+      </span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 font-medium text-night-900 dark:text-slate-100">
           {titre}
           {statut && (
             <span
               className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                statut.ok ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/10 text-red-600 dark:text-red-400'
+                statut.ok
+                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                  : 'bg-red-500/10 text-red-600 dark:text-red-400'
               }`}
             >
               {statut.texte}

@@ -60,6 +60,8 @@ const schemaColis = z
 
 interface NouveauColisFormProps {
   onCreated?: (colis: Colis) => void;
+  // Destination imposée (espaces Europe, États-Unis, Canada : le colis part vers le corridor ouvert)
+  destinationFixe?: Espace;
 }
 
 // L'Agent Chine fixe le prix à la réception : le montant estimé est calculé automatiquement
@@ -70,7 +72,7 @@ interface NouveauColisFormProps {
 // "Gros volume" permet à l'agent de saisir le prix au kilo négocié avec un gros client ; il ne
 // peut pas dépasser le tarif Standard (contrôlé aussi côté backend, createColis).
 // Extrait de ReceptionPage pour être réutilisable dans le modal du FAB global.
-export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
+export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFormProps) {
   const [client, setClient] = useState<Client | null>(null);
   const [description, setDescription] = useState('');
   const [poidsReelKg, setPoidsReelKg] = useState('');
@@ -81,7 +83,7 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
   // tarif et la devise appliqués (Réglages de chaque corridor). Guinée par défaut.
   const { user } = useAuth();
   const destinations = espacesDe(user);
-  const [destination, setDestination] = useState<Espace>('GN');
+  const [destination, setDestination] = useState<Espace>(destinationFixe ?? 'GN');
   const devise = espaceInfo(destination).devise;
   const [categorie, setCategorie] = useState<PricingCategory>('STANDARD');
   // Prix au kilo négocié (catégorie Gros volume uniquement)
@@ -238,7 +240,20 @@ export function NouveauColisForm({ onCreated }: NouveauColisFormProps) {
                 )}
               </div>
 
-              {destinations.length > 1 && (
+              {destinationFixe && destinationFixe !== 'GN' && (
+                <p className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-night-800 dark:border-night-600 dark:bg-night-800 dark:text-slate-200">
+                  <FlagIcon code={destinationFixe} className="h-3.5 w-5" />
+                  <span>
+                    Destination : <strong>{espaceInfo(destinationFixe).label.replace('Chine → ', '')}</strong>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {' '}
+                      · tarif et devise ({devise}) du corridor
+                    </span>
+                  </span>
+                </p>
+              )}
+
+              {!destinationFixe && destinations.length > 1 && (
                 <fieldset>
                   <legend className="block text-sm font-medium text-night-700 dark:text-slate-300 mb-1.5">
                     Destination

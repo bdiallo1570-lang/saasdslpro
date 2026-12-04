@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Package, PackageCheck, Boxes, Wallet, AlertTriangle, Landmark } from 'lucide-react';
 import { getDashboardOverview, DashboardOverview } from '../dashboard.api';
+import { VueConsolidee } from '../VueConsolidee';
 import { listColis, updateColisStatus, Colis } from '@/modules/colis/colis.api';
 import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
 import { extractErrorMessage } from '@/lib/apiClient';
@@ -51,14 +52,7 @@ const PILL_DOTS: Record<PillKey, string> = {
 
 // Statuts vers lesquels un colis peut être manuellement avancé — LIVRE exclu (verrou entrepôt
 // lié au paiement, règle 3.4 GEMINI.md), géré exclusivement par le flux de scan/livraison.
-const UPDATABLE_STATUSES = [
-  'ENREGISTRE',
-  'ASSIGNE_LOT',
-  'ENVOLE',
-  'ARRIVE',
-  'EN_DEDOUANEMENT',
-  'DISPONIBLE_ENTREPOT',
-];
+const UPDATABLE_STATUSES = ['ENREGISTRE', 'ASSIGNE_LOT', 'ENVOLE', 'ARRIVE', 'EN_DEDOUANEMENT', 'DISPONIBLE_ENTREPOT'];
 
 // Vue d'ensemble transversale — pièce centrale du Dashboard Financier Admin, agrège en un
 // coup d'œil l'activité de tous les modules (colis, lots, caisse, créances) au lieu de forcer
@@ -143,6 +137,8 @@ export default function DashboardFinancierPage() {
         title="Dashboard Financier"
         description="Vue d'ensemble en temps réel de l'activité — colis, lots, caisse et créances de toute l'entreprise."
       />
+
+      <VueConsolidee />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">

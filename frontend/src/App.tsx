@@ -104,6 +104,15 @@ export default function App() {
                     </GardeCorridor>
                   }
                 />
+                {/* Colis enregistrés du corridor (mêmes écrans que la Guinée) */}
+                <Route
+                  path="/corridors/:code/colis"
+                  element={
+                    <GardeCorridor>
+                      <ReceptionConsultationPage />
+                    </GardeCorridor>
+                  }
+                />
                 {/* Livraison à domicile du corridor (Admin, Agent destination) */}
                 <Route
                   path="/corridors/:code/livraisons"
@@ -124,6 +133,18 @@ export default function App() {
 
               <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.AGENT_CHINE]} />}>
                 <Route path="/reception" element={<ReceptionPage />} />
+              </Route>
+
+              {/* Réception d'un colis pour un corridor (destination fixée par l'adresse) */}
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE]} />}>
+                <Route
+                  path="/corridors/:code/reception"
+                  element={
+                    <GardeCorridor>
+                      <ReceptionPage />
+                    </GardeCorridor>
+                  }
+                />
               </Route>
 
               <Route

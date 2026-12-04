@@ -72,9 +72,9 @@ export async function getDashboardOverview() {
 
   // Compteur par statut technique — alimente les pills de filtre du Dashboard Financier
   // (regroupées côté frontend en 4 catégories : en attente / en vol / en douane / livré).
-  const colisParStatut = Object.fromEntries(
-    colisParStatutBrut.map((g) => [g.status, g._count]),
-  ) as Partial<Record<string, number>>;
+  const colisParStatut = Object.fromEntries(colisParStatutBrut.map((g) => [g.status, g._count])) as Partial<
+    Record<string, number>
+  >;
 
   // CA encaissé = somme des paiements réels (convertis en GNF au taux figé de chaque paiement).
   const caEncaisse = facturesPayees.reduce(
@@ -92,12 +92,8 @@ export async function getDashboardOverview() {
   const caisseDuJourGnf = caissesOuvertesAujourdhui
     .filter((c) => c.currency === 'GNF')
     .reduce((sum, c) => {
-      const entrees = c.transactions
-        .filter((t) => t.type === 'ENTREE')
-        .reduce((s, t) => s + Number(t.montant), 0);
-      const depenses = c.transactions
-        .filter((t) => t.type === 'DEPENSE')
-        .reduce((s, t) => s + Number(t.montant), 0);
+      const entrees = c.transactions.filter((t) => t.type === 'ENTREE').reduce((s, t) => s + Number(t.montant), 0);
+      const depenses = c.transactions.filter((t) => t.type === 'DEPENSE').reduce((s, t) => s + Number(t.montant), 0);
       return sum + Number(c.fondOuverture) + entrees - depenses;
     }, 0);
 
