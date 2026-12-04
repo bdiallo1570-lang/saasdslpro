@@ -4,6 +4,7 @@ import { nextSequenceNumber } from '@/lib/sequence';
 import { sendArriveeLotNotification } from '@/lib/whatsapp/notifications';
 import { getCurrentRateToGnf } from '@/lib/exchangeRate';
 import { ensureFactureForColis } from '@/modules/factures/factures.service';
+import { facturerArriveeLot } from '@/modules/corridors/facturationLot';
 import { AppError } from '@/lib/errors';
 
 export class LotError extends AppError {}
@@ -99,7 +100,7 @@ export async function setLotFlightInfo(
   });
 }
 
-export async function updateLotStatus(lotId: string, status: LotStatus) {
+export async function updateLotStatus(lotId: string, status: LotStatus, userId?: string) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new LotError('Lot introuvable.', 404);
 
@@ -116,7 +117,15 @@ export async function updateLotStatus(lotId: string, status: LotStatus) {
 
     // Hors Guinée : les colis sont prêts pour la livraison à domicile (module livraisons), sans
     // facture automatique ni message « arrivé à Madina » (circuit propre à l'entrepôt de Madina)
-    if (lot.corridor !== 'GN') return updatedLot;
+    if (lot.corridor !== 'GN') {
+      // Facture par client à l'arrivée (une erreur, ex. Réglages incomplets, ne bloque pas le lot)
+      if (userId) {
+        await facturerArriveeLot(lotId, lot.corridor, userId).catch((err) =>
+          console.error('Échec facturation à l’arrivée du lot', lot.lotNumber, err),
+        );
+      }
+      return updatedLot;
+    }
 
     const colisDuLot = await prisma.colis.findMany({
       where: { lotId, deletedAt: null },

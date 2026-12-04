@@ -19,6 +19,7 @@ import {
   tarifSchema,
 } from './corridors.schema';
 import * as service from './corridors.service';
+import { relancerFacture } from './facturationLot';
 import { createClientSchema } from '@/modules/clients/clients.schema';
 import { createClient } from '@/modules/clients/clients.service';
 import { corridorsAutorises } from '@/lib/corridorAcces';
@@ -203,6 +204,11 @@ corridorsRouter.post(
       req.user!.sub,
     ),
   ),
+);
+// Relance WhatsApp d'une facture impayée
+corridorsRouter.post(
+  '/:code/factures/:id/relance',
+  handle((req) => relancerFacture(code(req), req.params.id, req.user!.sub)),
 );
 corridorsRouter.get('/:code/factures/:id/pdf', pdf(fixe('cfacture'), verifFacture));
 corridorsRouter.get('/:code/factures/:id/lien-client', lien(fixe('cfacture'), verifFacture));

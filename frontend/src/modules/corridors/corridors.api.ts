@@ -10,7 +10,7 @@ export type CorridorCode = 'EU' | 'US' | 'CA';
 export type LigneType = 'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'AERIEN_GROS_VOLUME' | 'MARITIME' | 'LIBRE';
 export type DevisStatus = 'BROUILLON' | 'ENVOYE' | 'ACCEPTE' | 'REFUSE';
 export type FactureStatut = 'IMPAYEE' | 'PARTIELLE' | 'PAYEE' | 'ANNULEE';
-export type Methode = 'ESPECES' | 'VIREMENT' | 'CARTE' | 'CHEQUE' | 'AUTRE';
+export type Methode = 'ESPECES' | 'VIREMENT' | 'CARTE' | 'CHEQUE' | 'INTERAC' | 'ZELLE' | 'MOBILE_MONEY' | 'AUTRE';
 export type TarifType = 'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'MARITIME';
 
 export const CORRIDORS: { code: CorridorCode; label: string; devise: string }[] = [
@@ -46,6 +46,9 @@ export const METHODE_LABELS: Record<Methode, string> = {
   CARTE: 'Carte bancaire',
   ESPECES: 'Espèces',
   CHEQUE: 'Chèque',
+  INTERAC: 'Virement Interac',
+  ZELLE: 'Zelle',
+  MOBILE_MONEY: 'Mobile money (Orange, Wave…)',
   AUTRE: 'Autre',
 };
 
@@ -369,3 +372,7 @@ export const saveReglagesLivraison = (
   c: CorridorCode,
   input: { fraisLivraison: number | null; transporteurs: string[] },
 ) => data<Profil>(apiClient.put(`${base(c)}/livraison`, input));
+
+// Relance WhatsApp d'une facture impayée (reste à payer et lien de la facture)
+export const relancerFacture = (c: CorridorCode, id: string) =>
+  data<{ ok: boolean; reste: number }>(apiClient.post(`${base(c)}/factures/${id}/relance`));

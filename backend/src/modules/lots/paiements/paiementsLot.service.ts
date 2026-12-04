@@ -25,7 +25,13 @@ export async function getPaiementsParClient(lotId: string) {
   const byClient = new Map<
     string,
     {
-      client: { id: string; clientCode: string; fullName: string; phoneGn: string | null; phoneWhatsapp: string | null };
+      client: {
+        id: string;
+        clientCode: string;
+        fullName: string;
+        phoneGn: string | null;
+        phoneWhatsapp: string | null;
+      };
       dûGnf: number;
       payéGnf: number;
       resteGnf: number;

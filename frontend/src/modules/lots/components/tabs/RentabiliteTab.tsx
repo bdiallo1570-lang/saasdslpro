@@ -1,17 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { AlertTriangle } from 'lucide-react';
-import { getRentabiliteLot, downloadBilanPdf, RentabiliteLot } from '../../rentabilite.api';
-import { CATEGORIE_DEPENSE_LABELS } from '../../depenses.api';
+import { getRentabiliteLot, downloadBilanPdf, formatMontantLot, RentabiliteLot } from '../../rentabilite.api';
+import { libelleCategorie } from '../../depenses.api';
 import { Card, Button } from '@/ui';
-import { formatNumber } from '@/lib/format';
 
 // Palette neutre cohérente avec le thème dark premium (navy/bleu ciel/orange cargo).
 const COULEURS_CATEGORIES = ['#F97316', '#38BDF8', '#22C55E', '#A78BFA', '#FBBF24', '#94A3B8'];
-
-function formatGnf(value: number) {
-  return `${formatNumber(Math.round(value))} GNF`;
-}
 
 interface RentabiliteTabProps {
   lotId: string;
@@ -22,6 +17,8 @@ interface RentabiliteTabProps {
 // graphique barres (CA vs Encaissé vs Dépenses vs Marge), bandeau si déficitaire.
 export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
   const [rentabilite, setRentabilite] = useState<RentabiliteLot | null>(null);
+  // Montants dans la devise du lot (GNF en Guinée, devise du corridor ailleurs)
+  const formatGnf = (value: number) => formatMontantLot(value, rentabilite?.devise);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
 
@@ -56,7 +53,7 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
 
   const dataAnneau = depenses.parCategorie
     .filter((d) => d.totalGnf > 0)
-    .map((d) => ({ name: CATEGORIE_DEPENSE_LABELS[d.categorie], value: d.totalGnf }));
+    .map((d) => ({ name: libelleCategorie(d.categorie, rentabilite?.devise), value: d.totalGnf }));
 
   const dataBarres = [
     { name: 'CA facturé', montant: revenus.caFactureGnf },
@@ -99,7 +96,7 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
             </p>
             {depenses.parCategorie.map((d) => (
               <div key={d.categorie} className="flex justify-between">
-                <span>{CATEGORIE_DEPENSE_LABELS[d.categorie]}</span>
+                <span>{libelleCategorie(d.categorie, rentabilite?.devise)}</span>
                 <span className="tabular-nums">{formatGnf(d.totalGnf)}</span>
               </div>
             ))}
@@ -140,9 +137,11 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
           </div>
         </div>
 
-        <Button variant="secondary" className="mt-5" loading={exporting} onClick={handleExport}>
-          Exporter le bilan du lot (PDF)
-        </Button>
+        {(rentabilite.devise ?? 'GNF') === 'GNF' && (
+          <Button variant="secondary" className="mt-5" loading={exporting} onClick={handleExport}>
+            Exporter le bilan du lot (PDF)
+          </Button>
+        )}
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

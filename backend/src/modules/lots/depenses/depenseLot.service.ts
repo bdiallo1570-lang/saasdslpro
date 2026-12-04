@@ -1,4 +1,5 @@
 import { CategorieDepenseLot } from '@prisma/client';
+import { getProfil } from '@/modules/corridors/corridors.service';
 import { prisma } from '@/lib/prisma';
 import { CreateDepenseInput } from './depenseLot.schema';
 import { AppError } from '@/lib/errors';
@@ -24,14 +25,18 @@ export const CATEGORIES_ORDONNEES: CategorieDepenseLot[] = [
 export async function createDepense(lotId: string, input: CreateDepenseInput, userId: string) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new DepenseLotError('Lot introuvable.', 404);
-  // Dépenses et rentabilité sont tenues en GNF (Guinée) ; celles des autres corridors, dans leur
-  // devise, arrivent avec la gestion de l'argent de ces corridors
-  if (lot.corridor !== 'GN') {
-    throw new DepenseLotError('Les dépenses des lots de ce corridor ne sont pas encore disponibles.');
+  // Une seule devise par lot : GNF en Guinée, devise du corridor ailleurs (sans conversion : pour ces
+  // lots, montantGnf porte le montant dans la devise du corridor, comme la rentabilité)
+  const devise = lot.corridor === 'GN' ? 'GNF' : (await getProfil(lot.corridor)).devise;
+  if (input.currency !== devise) {
+    throw new DepenseLotError(
+      devise === 'GNF'
+        ? 'Seul le franc guinéen (GNF) est accepté.'
+        : `Les dépenses de ce lot se saisissent en ${devise}.`,
+    );
   }
-
-  const tauxVersGnf = input.currency === 'GNF' ? 1 : input.tauxVersGnf!;
-  const montantGnf = input.montant * tauxVersGnf;
+  const tauxVersGnf = 1;
+  const montantGnf = input.montant;
 
   return prisma.$transaction(async (tx) => {
     const depense = await tx.depenseLot.create({
@@ -98,7 +103,9 @@ export async function getSousTotauxParCategorie(lotId: string) {
 
   const totauxParCategorie = new Map(groupes.map((g) => [g.categorie, Number(g._sum.montantGnf ?? 0)]));
 
-  return CATEGORIES_ORDONNEES.map((categorie) => ({
+  // Catégories propres aux corridors hors Guinée (livraison à domicile) : listées seulement si utilisées
+  const autres = groupes.map((g) => g.categorie).filter((c) => !CATEGORIES_ORDONNEES.includes(c));
+  return [...CATEGORIES_ORDONNEES, ...autres].map((categorie) => ({
     categorie,
     totalGnf: totauxParCategorie.get(categorie) ?? 0,
   }));
@@ -107,6 +114,10 @@ export async function getSousTotauxParCategorie(lotId: string) {
 export async function updateDepense(id: string, input: CreateDepenseInput, userId: string, roleName: string) {
   const depense = await prisma.depenseLot.findFirst({ where: { id, deletedAt: null } });
   if (!depense) throw new DepenseLotError('Dépense introuvable.', 404);
+  // La devise d'une dépense ne change pas (une seule devise par lot, voir createDepense)
+  if (input.currency !== depense.currency) {
+    throw new DepenseLotError(`Les dépenses de ce lot se saisissent en ${depense.currency}.`);
+  }
 
   // Agent Guinée : modification limitée à 24h après création (règle permissions). Admin : sans limite.
   if (roleName !== 'Admin') {
@@ -119,8 +130,8 @@ export async function updateDepense(id: string, input: CreateDepenseInput, userI
     }
   }
 
-  const tauxVersGnf = input.currency === 'GNF' ? 1 : input.tauxVersGnf!;
-  const montantGnf = input.montant * tauxVersGnf;
+  const tauxVersGnf = 1;
+  const montantGnf = input.montant;
 
   return prisma.$transaction(async (tx) => {
     const updated = await tx.depenseLot.update({

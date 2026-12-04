@@ -137,12 +137,18 @@ export default function LivraisonsPage() {
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
                   {onglet === 'a_livrer' &&
-                    (c.departAutorise ? (
+                    (c.facture?.status === 'PAYEE' ? (
+                      <Badge tone="green">Facture {c.facture.numero} payée</Badge>
+                    ) : c.departAutorise ? (
                       <span title={c.livraison?.deblocageMotif ?? undefined}>
                         <Badge tone="green">Débloqué par l’Admin</Badge>
                       </span>
                     ) : (
-                      <Badge tone="amber">Paiement requis</Badge>
+                      <Badge tone="amber">
+                        {c.facture
+                          ? `Facture ${c.facture.numero} : reste ${montantDevise(Math.max(0, c.facture.totalTtc - c.facture.paye), c.currency)}`
+                          : 'Paiement requis'}
+                      </Badge>
                     ))}
                   {onglet === 'a_livrer' && !c.departAutorise && estAdmin && (
                     <Button variant="secondary" size="sm" onClick={() => setADebloquer(c)}>

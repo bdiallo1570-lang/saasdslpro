@@ -8,9 +8,8 @@ import type { DepartInput, LivreInput } from './livraisons.schema';
 // Livraison à domicile des corridors Europe, États-Unis et Canada (la Guinée garde le retrait à
 // l'entrepôt de Madina). Parcours d'un colis : prêt à livrer (lot arrivé) → en livraison (remis à
 // un transporteur, numéro de suivi, adresse, frais) → livré.
-// Paiement avant livraison : un colis ne part que si sa facture est soldée ou si l'Admin a débloqué
-// son départ (motif tracé). Les factures des colis de ces corridors arrivent à l'étape suivante :
-// d'ici là, seul le déblocage manuel ouvre le départ.
+// Paiement avant livraison : un colis ne part que si sa facture (émise à l'arrivée du lot, voir
+// corridors/facturationLot.ts) est soldée, ou si l'Admin a débloqué son départ (motif tracé).
 
 export class LivraisonError extends AppError {}
 
@@ -24,10 +23,12 @@ function corridorADomicile(): CorridorCode {
   return corridor;
 }
 
-// Départ autorisé : déblocage manuel de l'Admin (la facture soldée s'y ajoutera avec les factures
-// des colis de ces corridors)
-export function departAutorise(livraison: { debloqueeManuel: boolean } | null | undefined) {
-  return !!livraison?.debloqueeManuel;
+// Départ autorisé : facture du colis soldée, ou déblocage manuel de l'Admin (motif tracé)
+export function departAutorise(
+  livraison: { debloqueeManuel: boolean } | null | undefined,
+  facture: { status: string } | null | undefined,
+) {
+  return facture?.status === 'PAYEE' || !!livraison?.debloqueeManuel;
 }
 
 export const ETATS_LIVRAISON = {
@@ -41,7 +42,14 @@ export async function listLivraisons(etat: EtatLivraison) {
   corridorADomicile();
   const colis = await prisma.colis.findMany({
     where: { deletedAt: null, status: { in: [...ETATS_LIVRAISON[etat]] } },
-    include: { client: true, livraison: true, lot: { select: { lotNumber: true } } },
+    include: {
+      client: true,
+      livraison: true,
+      lot: { select: { lotNumber: true } },
+      corridorFacture: {
+        select: { id: true, numero: true, status: true, totalTtc: true, paiements: { select: { montant: true } } },
+      },
+    },
     orderBy: { updatedAt: 'desc' },
     take: 300,
   });
@@ -61,7 +69,16 @@ export async function listLivraisons(etat: EtatLivraison) {
       telephone: c.client.phoneWhatsapp || c.client.phoneGn || c.client.phoneCn,
       adresse: c.client.address,
     },
-    departAutorise: departAutorise(c.livraison),
+    departAutorise: departAutorise(c.livraison, c.corridorFacture),
+    facture: c.corridorFacture
+      ? {
+          id: c.corridorFacture.id,
+          numero: c.corridorFacture.numero,
+          status: c.corridorFacture.status,
+          totalTtc: Number(c.corridorFacture.totalTtc),
+          paye: c.corridorFacture.paiements.reduce((s, p) => s + Number(p.montant), 0),
+        }
+      : null,
     livraison: c.livraison
       ? {
           transporteur: c.livraison.transporteur,
@@ -92,7 +109,7 @@ export async function reglagesLivraison() {
 async function colisDuCorridor(colisId: string) {
   const colis = await prisma.colis.findFirst({
     where: { id: colisId, deletedAt: null },
-    include: { client: true, livraison: true },
+    include: { client: true, livraison: true, corridorFacture: { select: { status: true } } },
   });
   if (!colis) throw new LivraisonError('Colis introuvable.', 404);
   return colis;
@@ -138,7 +155,7 @@ export async function depart(colisId: string, input: DepartInput, userId: string
       'Le colis doit être prêt à livrer (son lot doit être arrivé) avant de partir en livraison.',
     );
   }
-  if (!departAutorise(colis.livraison)) {
+  if (!departAutorise(colis.livraison, colis.corridorFacture)) {
     throw new LivraisonError(
       'Paiement requis avant la livraison : la facture doit être soldée, ou le départ débloqué par l’Admin.',
       403,
@@ -152,17 +169,20 @@ export async function depart(colisId: string, input: DepartInput, userId: string
   const connu = profil.transporteurs.some((t) => t.toLowerCase() === transporteur.toLowerCase());
 
   await prisma.$transaction(async (tx) => {
-    await tx.livraisonDomicile.update({
+    // Fiche de livraison créée ici si le colis part sur facture payée (sans déblocage préalable)
+    const depart = {
+      transporteur,
+      numeroSuivi: input.numeroSuivi || null,
+      adresse: input.adresse,
+      frais: input.frais ?? null,
+      devise: profil.devise,
+      departAt: new Date(),
+      departParId: userId,
+    };
+    await tx.livraisonDomicile.upsert({
       where: { colisId },
-      data: {
-        transporteur,
-        numeroSuivi: input.numeroSuivi || null,
-        adresse: input.adresse,
-        frais: input.frais ?? null,
-        devise: profil.devise,
-        departAt: new Date(),
-        departParId: userId,
-      },
+      create: { colisId, corridor, ...depart },
+      update: depart,
     });
     await tx.colis.update({ where: { id: colisId }, data: { status: 'EN_LIVRAISON' } });
     // Nouveau transporteur : ajouté à la liste du corridor pour les prochains envois

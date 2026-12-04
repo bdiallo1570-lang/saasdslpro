@@ -16,13 +16,5 @@ export const assignColisToLotSchema = z.object({
 });
 
 export const updateLotStatusSchema = z.object({
-  status: z.enum([
-    'EN_RECEPTION',
-    'FERME',
-    'ENVOLE',
-    'ARRIVE',
-    'EN_DEDOUANEMENT',
-    'EN_ENTREPOT',
-    'CLOTURE',
-  ]),
+  status: z.enum(['EN_RECEPTION', 'FERME', 'ENVOLE', 'ARRIVE', 'EN_DEDOUANEMENT', 'EN_ENTREPOT', 'CLOTURE']),
 });

@@ -9,6 +9,7 @@ import {
   FilePlus2,
   FileText,
   HandCoins,
+  MessageCircle,
   Pencil,
   Receipt,
   Search,
@@ -55,6 +56,7 @@ import {
   Tarifs,
   telechargerPdf,
   voirPdf,
+  relancerFacture,
 } from '../corridors.api';
 
 // Espaces Chine → Europe, Chine → États-Unis et Chine → Canada (/corridors/:code/:page) :
@@ -706,6 +708,21 @@ function ListeFactures({ corridor, onEncaisser, onAnnuler, onModifier }: ListeFa
                   {(f.status === 'IMPAYEE' || f.status === 'PARTIELLE') && (
                     <Button size="sm" onClick={() => onEncaisser(f)}>
                       <HandCoins size={14} className="mr-1.5" /> Encaisser
+                    </Button>
+                  )}
+                  {(f.status === 'IMPAYEE' || f.status === 'PARTIELLE') && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        relancerFacture(corridor, f.id)
+                          .then((r) =>
+                            notify.success(`Relance envoyée par WhatsApp (reste ${montant(r.reste, f.devise)}).`),
+                          )
+                          .catch((err) => notify.error(extractErrorMessage(err)))
+                      }
+                    >
+                      <MessageCircle size={14} className="mr-1.5" /> Relancer
                     </Button>
                   )}
                   {f.status !== 'ANNULEE' && (

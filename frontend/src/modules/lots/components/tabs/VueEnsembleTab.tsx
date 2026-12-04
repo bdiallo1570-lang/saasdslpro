@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Wallet, PackageCheck, Receipt, TrendingUp, FileDown } from 'lucide-react';
 import { Lot, LotStatus, LOT_STATUS_LABELS, setLotFlightInfo, updateLotStatus, assignColisToLot } from '../../lots.api';
-import { RentabiliteLot, downloadBilanPdf } from '../../rentabilite.api';
+import { RentabiliteLot, downloadBilanPdf, formatMontantLot } from '../../rentabilite.api';
 import { useEspace } from '@/layout/espaces';
 import { Colis, dateReceptionEffective } from '@/modules/colis/colis.api';
 import { useAuth } from '@/context/AuthContext';
@@ -21,10 +21,6 @@ const STATUS_ORDER: LotStatus[] = [
   'CLOTURE',
 ];
 
-function formatGnf(value: number) {
-  return `${formatNumber(Math.round(value))} GNF`;
-}
-
 interface VueEnsembleTabProps {
   lot: Lot;
   rentabilite: RentabiliteLot | null;
@@ -42,9 +38,10 @@ export function VueEnsembleTab({
   unassignedColis,
   onRefresh,
 }: VueEnsembleTabProps) {
-  // Hors Guinée : pas encore de finance de lot (tenue en GNF)
   const { espace } = useEspace();
   const enGuinee = espace === 'GN';
+  // Chiffres du lot dans sa devise (GNF en Guinée, devise du corridor ailleurs)
+  const formatGnf = (value: number) => formatMontantLot(value, rentabilite?.devise);
   // Hors Guinée, « En entrepôt » devient « Prêt à livrer » (livraison à domicile)
   const libelleLot = (s: LotStatus) => (!enGuinee && s === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[s]);
   const etapes = STATUS_ORDER;
@@ -118,7 +115,7 @@ export function VueEnsembleTab({
 
   return (
     <div className="space-y-6">
-      {enGuinee && (user?.role === 'Admin' || user?.role === 'Agent Guinée') && (
+      {(user?.role === 'Admin' || user?.role === (enGuinee ? 'Agent Guinée' : 'Agent destination')) && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
@@ -154,16 +151,18 @@ export function VueEnsembleTab({
               loading={rentabiliteLoading}
             />
           </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="mt-3"
-            loading={exportingRapport}
-            onClick={handleExportRapport}
-          >
-            <FileDown size={14} className="mr-1.5" />
-            Télécharger le rapport du lot (PDF)
-          </Button>
+          {enGuinee && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3"
+              loading={exportingRapport}
+              onClick={handleExportRapport}
+            >
+              <FileDown size={14} className="mr-1.5" />
+              Télécharger le rapport du lot (PDF)
+            </Button>
+          )}
         </motion.div>
       )}
 

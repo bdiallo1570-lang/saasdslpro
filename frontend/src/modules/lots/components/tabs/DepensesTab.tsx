@@ -6,8 +6,9 @@ import {
   DepenseLot,
   SousTotalCategorie,
   CategorieDepenseLot,
-  CATEGORIE_DEPENSE_LABELS,
+  libelleCategorie,
 } from '../../depenses.api';
+import { formatMontantLot } from '../../rentabilite.api';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { Card, Button, Input, Select, Modal, notify } from '@/ui';
 import { formatNumber } from '@/lib/format';
@@ -22,6 +23,7 @@ const CATEGORIES_ORDONNEES: CategorieDepenseLot[] = [
   'STOCKAGE',
   'DOCUMENTATION',
   'DIVERS',
+  'LIVRAISON_DOMICILE',
 ];
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -36,11 +38,15 @@ const schemaDepense = z.object({
 interface DepensesTabProps {
   lotId: string;
   lotNumber: string;
+  // Devise du lot : GNF (Guinée) ou celle du corridor (EUR, USD, CAD), sans conversion
+  devise?: string;
 }
 
 // Onglet "Dépenses" — cartes de sous-totaux par catégorie, formulaire de création en modal,
 // tableau filtrable, export CSV du relevé.
-export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
+export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabProps) {
+  // Catégories proposées : la livraison à domicile n'existe que hors Guinée
+  const categories = CATEGORIES_ORDONNEES.filter((c) => devise !== 'GNF' || c !== 'LIVRAISON_DOMICILE');
   const [depenses, setDepenses] = useState<DepenseLot[]>([]);
   const [sousTotaux, setSousTotaux] = useState<SousTotalCategorie[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,7 +57,7 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
   const [categorie, setCategorie] = useState<CategorieDepenseLot>('DEDOUANEMENT');
   const [libelle, setLibelle] = useState('');
   const [montant, setMontant] = useState('');
-  const [currency, setCurrency] = useState('GNF');
+  const [currency, setCurrency] = useState(devise);
   const [tauxVersGnf, setTauxVersGnf] = useState('');
   const [dateDepense, setDateDepense] = useState(today());
   const [beneficiaire, setBeneficiaire] = useState('');
@@ -83,7 +89,7 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
     setCategorie('DEDOUANEMENT');
     setLibelle('');
     setMontant('');
-    setCurrency('GNF');
+    setCurrency(devise);
     setTauxVersGnf('');
     setDateDepense(today());
     setBeneficiaire('');
@@ -121,7 +127,7 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
   function handleExportCsv() {
     const rows = depenses.map((d) => ({
       Date: new Date(d.dateDepense).toLocaleDateString('fr-FR'),
-      Catégorie: CATEGORIE_DEPENSE_LABELS[d.categorie],
+      Catégorie: libelleCategorie(d.categorie, devise),
       Libellé: d.libelle,
       Bénéficiaire: d.beneficiaire ?? '',
       'Montant saisi': `${d.montant} ${d.currency}`,
@@ -149,9 +155,9 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
             onChange={(e) => setFiltreCategorie(e.target.value as CategorieDepenseLot | '')}
           >
             <option value="">Toutes catégories</option>
-            {CATEGORIES_ORDONNEES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
-                {CATEGORIE_DEPENSE_LABELS[c]}
+                {libelleCategorie(c, devise)}
               </option>
             ))}
           </Select>
@@ -165,11 +171,10 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
         {sousTotaux.map((s) => (
           <Card key={s.categorie} className="p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              {CATEGORIE_DEPENSE_LABELS[s.categorie]}
+              {libelleCategorie(s.categorie, devise)}
             </p>
             <p className="mt-1.5 text-lg font-bold tabular-nums text-night-900 dark:text-slate-100">
-              {formatNumber(Math.round(s.totalGnf))}
-              <span className="text-xs font-medium ml-1 opacity-70">GNF</span>
+              {formatMontantLot(s.totalGnf, devise)}
             </p>
           </Card>
         ))}
@@ -193,7 +198,7 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
                   <th className="px-3 py-3 font-medium">Libellé</th>
                   <th className="px-3 py-3 font-medium">Bénéficiaire</th>
                   <th className="px-3 py-3 font-medium text-right">Montant</th>
-                  <th className="px-5 py-3 font-medium text-right">Équivalent GNF</th>
+                  {devise === 'GNF' && <th className="px-5 py-3 font-medium text-right">Équivalent GNF</th>}
                 </tr>
               </thead>
               <tbody>
@@ -203,16 +208,18 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
                       {new Date(d.dateDepense).toLocaleDateString('fr-FR')}
                     </td>
                     <td className="px-3 py-3 text-night-800 dark:text-slate-100">
-                      {CATEGORIE_DEPENSE_LABELS[d.categorie]}
+                      {libelleCategorie(d.categorie, devise)}
                     </td>
                     <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{d.libelle}</td>
                     <td className="px-3 py-3 text-slate-500 dark:text-slate-400">{d.beneficiaire ?? '—'}</td>
                     <td className="px-3 py-3 text-right tabular-nums">
                       {formatNumber(Number(d.montant))} {d.currency}
                     </td>
-                    <td className="px-5 py-3 text-right tabular-nums font-semibold text-night-900 dark:text-slate-100">
-                      {formatNumber(Math.round(Number(d.montantGnf)))} GNF
-                    </td>
+                    {devise === 'GNF' && (
+                      <td className="px-5 py-3 text-right tabular-nums font-semibold text-night-900 dark:text-slate-100">
+                        {formatNumber(Math.round(Number(d.montantGnf)))} GNF
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -228,9 +235,9 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
             value={categorie}
             onChange={(e) => setCategorie(e.target.value as CategorieDepenseLot)}
           >
-            {CATEGORIES_ORDONNEES.map((c) => (
+            {categories.map((c) => (
               <option key={c} value={c}>
-                {CATEGORIE_DEPENSE_LABELS[c]}
+                {libelleCategorie(c, devise)}
               </option>
             ))}
           </Select>
@@ -261,7 +268,7 @@ export function DepensesTab({ lotId, lotNumber }: DepensesTabProps) {
               }}
             />
             <Select label="Devise" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-              <option value="GNF">GNF</option>
+              <option value={devise}>{devise}</option>
             </Select>
           </div>
           {currency !== 'GNF' && (

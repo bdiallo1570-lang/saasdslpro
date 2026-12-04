@@ -8,7 +8,7 @@ import { Colis } from '@/modules/colis/colis.api';
 import { listAlertes, Alerte } from '@/modules/alertes/alertes.api';
 import { useAuth } from '@/context/AuthContext';
 import { AppShell } from '@/layout/AppShell';
-import { useCheminEspace, useEspace } from '@/layout/espaces';
+import { espaceInfo, useCheminEspace, useEspace } from '@/layout/espaces';
 import { Badge, PageHeader, Tabs, TabItem } from '@/ui';
 import { VueEnsembleTab } from '../components/tabs/VueEnsembleTab';
 import { ColisTab } from '../components/tabs/ColisTab';
@@ -39,8 +39,13 @@ export default function LotDetailPage() {
 
   const chemin = useCheminEspace();
   const { espace } = useEspace();
-  // Dépenses, paiements et rentabilité sont tenus en GNF : Guinée seulement pour l'instant
-  const canSeeFinance = espace === 'GN' && (user?.role === 'Admin' || user?.role === 'Agent Guinée');
+  // Finance du lot : Admin et agent de la destination (Agent Guinée à Madina, Agent destination
+  // ailleurs). Hors Guinée, dépenses et rentabilité sont dans la devise du corridor ; les paiements
+  // passent par les factures du corridor (pas d'onglet « Paiements clients » ni d'alertes Madina).
+  const enGuinee = espace === 'GN';
+  const devise = espaceInfo(espace).devise;
+  const canSeeFinance =
+    user?.role === 'Admin' || (enGuinee ? user?.role === 'Agent Guinée' : user?.role === 'Agent destination');
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -57,7 +62,7 @@ export default function LotDetailPage() {
       try {
         const [rent, alertes] = await Promise.all([
           getRentabiliteLot(id),
-          listAlertes({ lotId: id, niveau: 'CRITIQUE' }),
+          enGuinee ? listAlertes({ lotId: id, niveau: 'CRITIQUE' }) : Promise.resolve([]),
         ]);
         setRentabilite(rent);
         setAlertesCritiques(alertes);
@@ -67,7 +72,7 @@ export default function LotDetailPage() {
     } else {
       setRentabiliteLoading(false);
     }
-  }, [id, canSeeFinance]);
+  }, [id, canSeeFinance, enGuinee]);
 
   useEffect(() => {
     refresh();
@@ -87,9 +92,9 @@ export default function LotDetailPage() {
     ...(canSeeFinance
       ? [
           { key: 'depenses', label: 'Dépenses' },
-          { key: 'paiements', label: 'Paiements clients' },
+          ...(enGuinee ? [{ key: 'paiements', label: 'Paiements clients' }] : []),
           { key: 'rentabilite', label: 'Rentabilité' },
-          { key: 'alertes', label: 'Alertes', badge: alertesCritiques.length },
+          ...(enGuinee ? [{ key: 'alertes', label: 'Alertes', badge: alertesCritiques.length }] : []),
         ]
       : []),
   ];
@@ -135,7 +140,9 @@ export default function LotDetailPage() {
         />
       )}
       {activeTab === 'colis' && <ColisTab colis={lot.colis ?? []} />}
-      {activeTab === 'depenses' && canSeeFinance && <DepensesTab lotId={id} lotNumber={lot.lotNumber} />}
+      {activeTab === 'depenses' && canSeeFinance && (
+        <DepensesTab lotId={id} lotNumber={lot.lotNumber} devise={devise} />
+      )}
       {activeTab === 'paiements' && canSeeFinance && <PaiementsTab lotId={id} lotColis={lot.colis ?? []} />}
       {activeTab === 'rentabilite' && canSeeFinance && <RentabiliteTab lotId={id} lotNumber={lot.lotNumber} />}
       {activeTab === 'alertes' && canSeeFinance && <AlertesTab lotId={id} />}

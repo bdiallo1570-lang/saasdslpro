@@ -109,6 +109,8 @@ enum CategorieDepenseLot {
   STOCKAGE
   DOCUMENTATION
   DIVERS
+  // Corridors hors Guinée : transporteurs de la livraison à domicile
+  LIVRAISON_DOMICILE
 }
 
 enum CashClosureStatus {
@@ -121,6 +123,7 @@ enum WhatsAppMessageType {
   ARRIVEE_LOT
   RELANCE_IMPAYE
   DEPART_LIVRAISON
+  ARRIVEE_CORRIDOR
 }
 
 enum WhatsAppMessageStatus {
@@ -285,10 +288,12 @@ model Lot {
   tauxVersGnfFige   Decimal?  @map("taux_vers_gnf_fige") @db.Decimal(18, 6)
   tauxDeviseOrigine Currency? @map("taux_devise_origine")
 
-  colis    Colis[]
-  depenses DepenseLot[]
+  colis            Colis[]
+  depenses         DepenseLot[]
+  // Factures des corridors hors Guinée émises à l'arrivée du lot
+  facturesCorridor CorridorFacture[]
   // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
-  corridor CorridorCode @default(GN)
+  corridor         CorridorCode      @default(GN)
 
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
@@ -386,6 +391,9 @@ model Colis {
   weightDiscrepancies WeightDiscrepancy[]
   // Livraison à domicile (corridors hors Guinée)
   livraison           LivraisonDomicile?
+  // Facture du corridor (Europe, États-Unis, Canada) qui couvre ce colis ; détaché si elle est annulée
+  corridorFactureId   String?             @map("corridor_facture_id")
+  corridorFacture     CorridorFacture?    @relation(fields: [corridorFactureId], references: [id])
   // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
   corridor            CorridorCode        @default(GN)
 
@@ -394,6 +402,7 @@ model Colis {
   deletedAt DateTime? @map("deleted_at")
 
   @@index([corridor])
+  @@index([corridorFactureId])
   @@map("colis")
 }
 
@@ -781,6 +790,12 @@ enum CorridorMethodePaiement {
   CARTE
   CHEQUE
   AUTRE
+  // Canada
+  INTERAC
+  // États-Unis
+  ZELLE
+  // Orange Money, Wave… (clients qui paient depuis l'Afrique)
+  MOBILE_MONEY
 }
 
 // Identité imprimée sur les documents du corridor (mentions légales, TVA, contact), saisie par
@@ -914,12 +929,17 @@ model CorridorFacture {
   // Historique des modifications (motif, avant → après), du plus ancien au plus récent
   modifications CorridorFactureModification[]
   paiements     CorridorPaiement[]
+  // Facture émise à l'arrivée d'un lot : le lot et les colis couverts
+  lotId         String?                       @map("lot_id")
+  lot           Lot?                          @relation(fields: [lotId], references: [id])
+  colis         Colis[]
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([corridor, createdAt])
   @@index([clientId])
+  @@index([lotId])
   @@map("corridor_factures")
 }
 

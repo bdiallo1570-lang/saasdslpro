@@ -26,12 +26,10 @@ export async function createPaiementHandler(req: Request, res: Response) {
   }
 
   try {
-    const result = await paiementsService.createPaiementForColis(
-      req.params.lotId,
-      parsed.data,
-      req.user!.sub,
-    );
-    return res.status(201).json({ success: true, data: result.paiement, avertissement: result.avertissement ?? null, error: null });
+    const result = await paiementsService.createPaiementForColis(req.params.lotId, parsed.data, req.user!.sub);
+    return res
+      .status(201)
+      .json({ success: true, data: result.paiement, avertissement: result.avertissement ?? null, error: null });
   } catch (error) {
     return handleError(res, error);
   }

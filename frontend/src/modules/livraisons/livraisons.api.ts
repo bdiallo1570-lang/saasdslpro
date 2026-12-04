@@ -15,8 +15,10 @@ export interface ColisALivrer {
   status: string;
   lotNumber: string | null;
   client: { id: string; fullName: string; clientCode: string; telephone: string | null; adresse: string | null };
-  // Payé (facture soldée, à venir) ou débloqué par l'Admin
+  // Facture du colis soldée, ou départ débloqué par l'Admin
   departAutorise: boolean;
+  // Facture émise à l'arrivée du lot (une par client et par lot)
+  facture: { id: string; numero: string; status: string; totalTtc: number; paye: number } | null;
   livraison: {
     transporteur: string | null;
     numeroSuivi: string | null;

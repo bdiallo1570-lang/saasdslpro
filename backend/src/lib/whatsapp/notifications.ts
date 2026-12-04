@@ -7,7 +7,7 @@ const provider = getWhatsAppProvider();
 async function sendAndLog(
   clientId: string | null,
   phoneNumber: string,
-  messageType: 'CONFIRMATION_RECEPTION' | 'ARRIVEE_LOT' | 'RELANCE_IMPAYE' | 'DEPART_LIVRAISON',
+  messageType: 'CONFIRMATION_RECEPTION' | 'ARRIVEE_LOT' | 'RELANCE_IMPAYE' | 'DEPART_LIVRAISON' | 'ARRIVEE_CORRIDOR',
   params: WhatsAppSendParams,
 ) {
   if (!phoneNumber) return;
@@ -98,4 +98,35 @@ export async function sendDepartLivraison(
     (numeroSuivi ? ` (numéro de suivi : ${numeroSuivi})` : '') +
     `. Merci de votre confiance — DSL Air Cargo.`;
   return sendAndLog(clientId, phoneNumber, 'DEPART_LIVRAISON', { toPhoneNumber: phoneNumber, message });
+}
+
+// Corridors hors Guinée : lot arrivé, facture émise ; la livraison suit le paiement
+export async function sendArriveeCorridor(
+  clientId: string,
+  phoneNumber: string,
+  destination: string,
+  trackingIds: string[],
+  numeroFacture: string,
+  montant: string,
+  lien: string,
+) {
+  const message =
+    `Bonjour, votre/vos colis (${trackingIds.join(', ')}) sont arrivés (${destination}). ` +
+    `Facture ${numeroFacture} : ${montant}. Dès réception du paiement, nous les livrons à votre adresse. ` +
+    `Votre facture : ${lien} — DSL Air Cargo.`;
+  return sendAndLog(clientId, phoneNumber, 'ARRIVEE_CORRIDOR', { toPhoneNumber: phoneNumber, message });
+}
+
+// Corridors hors Guinée : relance d'une facture impayée (bouton de l'agent ou de l'Admin)
+export async function sendRelanceCorridor(
+  clientId: string,
+  phoneNumber: string,
+  numeroFacture: string,
+  reste: string,
+  lien: string,
+) {
+  const message =
+    `Bonjour, il reste ${reste} à régler sur votre facture ${numeroFacture}. ` +
+    `Vos colis vous seront livrés dès réception du paiement. Votre facture : ${lien} — DSL Air Cargo.`;
+  return sendAndLog(clientId, phoneNumber, 'RELANCE_IMPAYE', { toPhoneNumber: phoneNumber, message });
 }

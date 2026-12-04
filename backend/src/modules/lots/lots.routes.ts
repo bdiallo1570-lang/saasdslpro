@@ -12,11 +12,7 @@ lotsRouter.use(requireAuth);
 lotsRouter.get('/', requirePermission('lots:read'), asyncHandler(lotsController.listLotsHandler));
 lotsRouter.post('/', requirePermission('lots:write'), asyncHandler(lotsController.createLotHandler));
 lotsRouter.get('/:id', requirePermission('lots:read'), asyncHandler(lotsController.getLotHandler));
-lotsRouter.post(
-  '/:id/assign-colis',
-  requirePermission('lots:write'),
-  asyncHandler(lotsController.assignColisHandler),
-);
+lotsRouter.post('/:id/assign-colis', requirePermission('lots:write'), asyncHandler(lotsController.assignColisHandler));
 lotsRouter.patch(
   '/:id/flight-info',
   requirePermission('lots:write'),

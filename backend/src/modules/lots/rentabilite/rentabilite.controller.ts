@@ -15,6 +15,12 @@ export async function getRentabiliteHandler(req: Request, res: Response) {
 export async function downloadBilanPdfHandler(req: Request, res: Response) {
   try {
     const rentabilite = await rentabiliteService.getRentabiliteLot(req.params.lotId);
+    // Rapport rédigé en GNF : lots de la Guinée seulement
+    if (rentabilite.devise !== 'GNF') {
+      return res
+        .status(400)
+        .json({ success: false, data: null, error: 'Le rapport PDF n’est disponible que pour les lots de la Guinée.' });
+    }
     const pdfBuffer = await generateLotBalanceReportPdf(rentabilite);
 
     res.setHeader('Content-Type', 'application/pdf');

@@ -24,6 +24,9 @@ const METHODES: Record<string, string> = {
   VIREMENT: 'Virement bancaire',
   CARTE: 'Carte bancaire',
   CHEQUE: 'Chèque',
+  INTERAC: 'Virement Interac',
+  ZELLE: 'Zelle',
+  MOBILE_MONEY: 'Mobile money',
   AUTRE: 'Autre',
 };
 

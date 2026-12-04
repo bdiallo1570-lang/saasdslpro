@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { gnfOnly } from '@/lib/currency';
+import { Currency } from '@prisma/client';
 
 const CATEGORIES = [
   'DEDOUANEMENT',
@@ -8,25 +8,22 @@ const CATEGORIES = [
   'STOCKAGE',
   'DOCUMENTATION',
   'DIVERS',
+  // Corridors hors Guinée : transporteurs de la livraison à domicile
+  'LIVRAISON_DOMICILE',
 ] as const;
 
-export const createDepenseSchema = z
-  .object({
-    categorie: z.enum(CATEGORIES),
-    libelle: z.string().trim().min(2, 'Le libellé est requis.'),
-    montant: z.coerce.number().positive('Le montant doit être supérieur à 0.'),
-    currency: gnfOnly.default('GNF'),
-    // Requis uniquement si devise ≠ GNF — le backend calcule montantGnf, jamais le frontend.
-    tauxVersGnf: z.coerce.number().positive().optional(),
-    dateDepense: z.coerce.date(),
-    beneficiaire: z.string().trim().optional(),
-    referenceRecu: z.string().trim().optional(),
-    justificatifUrl: z.string().trim().optional(),
-  })
-  .refine((data) => data.currency === 'GNF' || data.tauxVersGnf !== undefined, {
-    message: 'Le taux de change est requis pour une devise différente de GNF.',
-    path: ['tauxVersGnf'],
-  });
+export const createDepenseSchema = z.object({
+  categorie: z.enum(CATEGORIES),
+  libelle: z.string().trim().min(2, 'Le libellé est requis.'),
+  montant: z.coerce.number().positive('Le montant doit être supérieur à 0.'),
+  // Devise du lot : GNF en Guinée, devise du corridor ailleurs (contrôlé par le service)
+  currency: z.nativeEnum(Currency).default('GNF'),
+  tauxVersGnf: z.coerce.number().positive().optional(),
+  dateDepense: z.coerce.date(),
+  beneficiaire: z.string().trim().optional(),
+  referenceRecu: z.string().trim().optional(),
+  justificatifUrl: z.string().trim().optional(),
+});
 
 export type CreateDepenseInput = z.infer<typeof createDepenseSchema>;
 

@@ -474,7 +474,13 @@ export async function listFactures(code: CorridorCode, params: { q?: string; sta
 
 // Facture créée directement, ou depuis un devis accepté : dans ce cas les prix catalogue du devis
 // sont repris (le client a accepté ces prix), seules les quantités peuvent changer (poids réel).
-export async function createFacture(code: CorridorCode, input: FactureCorridorInput, userId: string) {
+// `lien` : facture émise à l'arrivée d'un lot (voir facturationLot.ts) — lot et colis couverts
+export async function createFacture(
+  code: CorridorCode,
+  input: FactureCorridorInput,
+  userId: string,
+  lien?: { lotId: string; colisIds: string[] },
+) {
   const [profil, tarifsDuJour] = await Promise.all([getProfil(code), getTarifs(code), verifierClient(input.clientId)]);
 
   let tarifs = tarifsDuJour;
@@ -516,6 +522,7 @@ export async function createFacture(code: CorridorCode, input: FactureCorridorIn
         clientId: input.clientId,
         devisId: input.devisId ?? null,
         dateEcheance: input.dateEcheance ?? null,
+        lotId: lien?.lotId ?? null,
         tauxTva,
         ...totaux,
         note: input.note || null,
@@ -524,6 +531,9 @@ export async function createFacture(code: CorridorCode, input: FactureCorridorIn
       },
       include: factureInclude,
     });
+    if (lien?.colisIds.length) {
+      await tx.colis.updateMany({ where: { id: { in: lien.colisIds } }, data: { corridorFactureId: f.id } });
+    }
     await tx.auditLog.create({
       data: {
         userId,
@@ -671,6 +681,8 @@ export async function annulerFacture(code: CorridorCode, id: string, motif: stri
       where: { id },
       data: { status: 'ANNULEE', motifAnnulation: motif, annuleeAt: new Date(), annuleeParId: userId, devisId: null },
     });
+    // Les colis couverts redeviennent facturables (nouvelle facture à établir)
+    await tx.colis.updateMany({ where: { corridorFactureId: id }, data: { corridorFactureId: null } });
     await tx.auditLog.create({
       data: {
         userId,

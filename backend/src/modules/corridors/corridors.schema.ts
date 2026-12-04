@@ -56,7 +56,7 @@ export const annulationSchema = z.object({
 
 export const paiementCorridorSchema = z.object({
   montant: z.coerce.number().positive('Le montant doit être supérieur à 0.'),
-  methode: z.enum(['ESPECES', 'VIREMENT', 'CARTE', 'CHEQUE', 'AUTRE']),
+  methode: z.enum(['ESPECES', 'VIREMENT', 'CARTE', 'CHEQUE', 'INTERAC', 'ZELLE', 'MOBILE_MONEY', 'AUTRE']),
   reference: z.string().trim().max(100).optional(),
   // Pas de date future (contrôle à chaque requête, pas figé au démarrage du serveur ; un jour de
   // marge pour les fuseaux horaires de l'Europe et de l'Amérique du Nord)

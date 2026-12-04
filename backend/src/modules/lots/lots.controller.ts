@@ -1,11 +1,6 @@
 import { Request, Response } from 'express';
 import * as lotsService from './lots.service';
-import {
-  createLotSchema,
-  updateLotFlightSchema,
-  assignColisToLotSchema,
-  updateLotStatusSchema,
-} from './lots.schema';
+import { createLotSchema, updateLotFlightSchema, assignColisToLotSchema, updateLotStatusSchema } from './lots.schema';
 import { presentColis, canReadPricing } from '@/modules/colis/colis.presenter';
 import { handleError } from '@/lib/errors';
 
@@ -83,7 +78,7 @@ export async function updateStatusHandler(req: Request, res: Response) {
     return res.status(400).json({ success: false, data: null, error: parsed.error.issues[0].message });
   }
   try {
-    const lot = await lotsService.updateLotStatus(req.params.id, parsed.data.status);
+    const lot = await lotsService.updateLotStatus(req.params.id, parsed.data.status, req.user!.sub);
     return res.status(200).json({ success: true, data: lot, error: null });
   } catch (error) {
     return handleError(res, error);
