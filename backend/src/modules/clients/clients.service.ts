@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma, TxClient } from '@/lib/prisma';
+import { corridorCourant } from '@/lib/corridorContexte';
 import { CreateClientInput, UpdateClientInput } from './clients.schema';
 import { AppError } from '@/lib/errors';
 
@@ -110,10 +111,19 @@ export async function deleteClient(id: string) {
 // Liste complète des clients avec le nombre de colis associés — pour la page Clients
 // (Admin/Agent Chine/Agent Guinée). Distinct de searchClients (bornée à 20, sans compteur,
 // utilisée par ClientPicker) pour ne pas modifier son comportement existant.
+const LIBELLES_CORRIDOR = {
+  GN: 'Chine → Guinée',
+  EU: 'Chine → Europe',
+  US: 'Chine → États-Unis',
+  CA: 'Chine → Canada',
+} as const;
+
 export async function listAllClients() {
+  // Colis du corridor de la requête seulement (l'espace Guinée ne compte que les colis de la Guinée)
+  const corridor = corridorCourant() ?? 'GN';
   const clients = await prisma.client.findMany({
     where: { deletedAt: null },
-    include: { _count: { select: { colis: true } } },
+    include: { _count: { select: { colis: { where: { corridor, deletedAt: null } } } } },
     orderBy: { fullName: 'asc' },
   });
 
@@ -124,9 +134,8 @@ export async function listAllClients() {
     phoneGn: c.phoneGn,
     phoneCn: c.phoneCn,
     phoneWhatsapp: c.phoneWhatsapp,
-    // Un seul corridor commercial actif aujourd'hui (Chine → Guinée) — valeur fixe plutôt
-    // qu'un champ en base tant qu'un second corridor n'existe pas réellement.
-    corridor: 'Chine → Guinée',
+    // Corridor ouvert (le fichier clients est commun, les colis comptés sont ceux de ce corridor)
+    corridor: LIBELLES_CORRIDOR[corridor],
     nombreColis: c._count.colis,
   }));
 }

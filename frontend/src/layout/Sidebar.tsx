@@ -57,7 +57,7 @@ export function Sidebar() {
   }, [collapsed]);
 
   // Menu de l'espace (corridor) ouvert uniquement : les autres corridors n'y apparaissent pas
-  const { espace } = useEspace();
+  const { menu: espace } = useEspace();
   const items = itemsDeLEspace(user?.role, espace);
   const groups = NAV_GROUPS.map((g) => ({ name: g, items: items.filter((i) => i.group === g) })).filter(
     (g) => g.items.length > 0,
@@ -190,7 +190,9 @@ export function Sidebar() {
                     )}
                   </span>
                   {!collapsed && (
-                    <span className="relative truncate transition-transform duration-300 group-hover:translate-x-1">{item.label}</span>
+                    <span className="relative truncate transition-transform duration-300 group-hover:translate-x-1">
+                      {item.label}
+                    </span>
                   )}
                 </NavLink>
               ))}
@@ -217,7 +219,11 @@ export function Sidebar() {
             </AnimatePresence>
           </IconButton>
           <IconButton onClick={() => setCollapsed((c) => !c)} label={collapsed ? 'Déplier le menu' : 'Réduire le menu'}>
-            <motion.span animate={{ rotate: collapsed ? 180 : 0 }} transition={{ duration: 0.35, ease: EASE_OUT }} className="flex">
+            <motion.span
+              animate={{ rotate: collapsed ? 180 : 0 }}
+              transition={{ duration: 0.35, ease: EASE_OUT }}
+              className="flex"
+            >
               <PanelLeftClose className="h-[18px] w-[18px]" />
             </motion.span>
           </IconButton>

@@ -4,6 +4,8 @@ import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-
 import { ArrowUpRight, Menu, X, Sun, Moon } from 'lucide-react';
 import { scrollToId } from '@/lib/smoothScroll';
 import { Magnetic, SplitLetters } from './motionKit';
+import { FlagIcon } from '../network/FlagIcon';
+import { DESTINATIONS, DestinationCode } from '../network/destinations';
 
 // Un lien = une section distincte (l'ancien menu pointait deux fois vers le calculateur).
 const NAV_LINKS = [
@@ -18,9 +20,21 @@ const NAV_LINKS = [
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 const EASE_IN_OUT = 'cubic-bezier(0.76,0,0.24,1)';
 
+export interface LienNavbar {
+  label: string;
+  id: string;
+}
+
 interface NavbarProps {
   isDark: boolean;
   onToggleTheme: () => void;
+  // Sections de la page (page d'un corridor) ; absentes = celles de l'accueil
+  liens?: LienNavbar[];
+  // Vrai sur une page de corridor : le logo ramène à l'accueil au lieu du haut de la page
+  logoVersAccueil?: boolean;
+  // Onglets des destinations sous la barre (landing) : destination affichée et changement
+  destination?: DestinationCode;
+  onDestination?: (code: DestinationCode) => void;
   // Vrai quand l'ouverture animée s'ouvre : la barre de menu descend alors et se compose.
   ready?: boolean;
 }
@@ -47,7 +61,15 @@ function RollText({ children }: { children: string }) {
   );
 }
 
-export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
+export function Navbar({
+  isDark,
+  onToggleTheme,
+  ready = true,
+  liens = NAV_LINKS,
+  logoVersAccueil = false,
+  destination,
+  onDestination,
+}: NavbarProps) {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -79,12 +101,12 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
       },
       { rootMargin: '-35% 0px -60% 0px' },
     );
-    for (const { id } of NAV_LINKS) {
+    for (const { id } of liens) {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
     }
     return () => observer.disconnect();
-  }, []);
+  }, [liens]);
 
   function go(id: string) {
     setMobileOpen(false);
@@ -97,7 +119,10 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
   return (
     <motion.header
       initial={{ y: '-100%' }}
-      animate={{ y: ready && !(hidden && !mobileOpen) ? '0%' : '-100%' }}
+      // Avec les onglets des destinations, seule la ligne du logo se range : les onglets restent visibles
+      animate={{
+        y: !ready ? '-100%' : hidden && !mobileOpen ? (onDestination ? `${-(scrolled ? 56 : 64)}px` : '-100%') : '0%',
+      }}
       transition={{ duration: ready ? 0.7 : 0, ease: EASE_OUT }}
       className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-colors duration-300 ${
         overHero
@@ -115,7 +140,7 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
         {/* Marque : logo qui pivote au survol, nom qui se compose lettre par lettre */}
         <button
           type="button"
-          onClick={() => go('suivi')}
+          onClick={() => (logoVersAccueil ? navigate('/') : go('suivi'))}
           aria-label="DSL Air Cargo — retour à l'accueil"
           className="group flex items-center gap-3"
         >
@@ -134,20 +159,22 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
           >
             <SplitLetters text="DSL Air Cargo" play={ready} delay={0.35} stagger={0.035} />
           </span>
-          <span
-            className={`hidden lg:inline-flex text-[10px] font-medium px-2 py-0.5 rounded-full border ${
-              onDark
-                ? 'bg-cargo-500/10 text-cargo-300 border-cargo-500/30'
-                : 'bg-cargo-50 text-cargo-700 border-cargo-200'
-            }`}
-          >
-            Chine ➔ 4 destinations
-          </span>
+          {!onDestination && (
+            <span
+              className={`hidden lg:inline-flex text-[10px] font-medium px-2 py-0.5 rounded-full border ${
+                onDark
+                  ? 'bg-cargo-500/10 text-cargo-300 border-cargo-500/30'
+                  : 'bg-cargo-50 text-cargo-700 border-cargo-200'
+              }`}
+            >
+              Chine ➔ 4 destinations
+            </span>
+          )}
         </button>
 
         {/* Liens : repère qui glisse d'un lien à l'autre, texte qui roule au survol */}
         <nav className="hidden md:flex items-center gap-1" aria-label="Navigation principale">
-          {NAV_LINKS.map((link, i) => {
+          {liens.map((link, i) => {
             const isActive = active === link.id;
             return (
               <motion.button
@@ -207,7 +234,9 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
               whileTap={{ scale: 0.96 }}
               onClick={() => navigate('/connexion')}
               className={`group relative inline-flex items-center gap-2 overflow-hidden rounded-full border pl-4 pr-3 py-2 font-display text-[13px] font-bold tracking-wide transition-colors ${
-                onDark ? 'border-white/30 text-white hover:bg-white/10' : 'border-slate-300 text-night-900 hover:bg-slate-100'
+                onDark
+                  ? 'border-white/30 text-white hover:bg-white/10'
+                  : 'border-slate-300 text-night-900 hover:bg-slate-100'
               }`}
             >
               {/* Reflet qui traverse le bouton au survol */}
@@ -250,6 +279,59 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
         </div>
       </motion.div>
 
+      {/* Onglets des destinations : la landing affiche les tarifs et informations de la destination choisie */}
+      {onDestination && (
+        <div className={`border-t ${onDark ? 'border-white/10' : 'border-slate-200'}`}>
+          <div className="mx-auto flex h-11 max-w-7xl items-center gap-3 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
+            <span
+              className={`hidden shrink-0 font-label text-[10px] uppercase tracking-[0.25em] sm:block ${
+                onDark ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            >
+              Envoyer vers
+            </span>
+            <div role="tablist" aria-label="Choisir la destination" className="mx-auto flex shrink-0 gap-1 sm:mx-0">
+              {DESTINATIONS.map((d) => {
+                const choisie = d.code === destination;
+                return (
+                  <button
+                    key={d.code}
+                    type="button"
+                    role="tab"
+                    aria-selected={choisie}
+                    onClick={() => {
+                      setMobileOpen(false);
+                      if (!choisie) onDestination(d.code);
+                    }}
+                    className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
+                      choisie
+                        ? onDark
+                          ? 'text-white'
+                          : 'text-night-900'
+                        : onDark
+                          ? 'text-slate-300 hover:text-white'
+                          : 'text-slate-600 hover:text-night-900'
+                    }`}
+                  >
+                    {choisie && (
+                      <motion.span
+                        layoutId="onglet-destination"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                        className={`absolute inset-0 rounded-full ${
+                          onDark ? 'bg-ember-400/15 ring-1 ring-ember-400/50' : 'bg-cargo-50 ring-1 ring-cargo-300'
+                        }`}
+                      />
+                    )}
+                    <FlagIcon code={d.code} className="relative h-3 w-4 rounded-[2px] sm:h-3.5 sm:w-5" />
+                    <span className="relative">{d.nom}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Menu mobile : grands liens qui se lèvent un à un depuis un masque */}
       <AnimatePresence>
         {mobileOpen && (
@@ -268,7 +350,7 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
               variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 0.12 } } }}
               className="px-6 py-6 flex flex-col gap-1"
             >
-              {NAV_LINKS.map((link, i) => (
+              {liens.map((link, i) => (
                 <span key={link.id} className="block overflow-hidden">
                   <motion.button
                     type="button"
@@ -278,11 +360,7 @@ export function Navbar({ isDark, onToggleTheme, ready = true }: NavbarProps) {
                     }}
                     onClick={() => go(link.id)}
                     className={`flex w-full items-baseline gap-3 py-1.5 text-left font-editorial text-5xl font-normal leading-tight tracking-tight ${
-                      active === link.id
-                        ? 'text-emerald-400'
-                        : onDark
-                          ? 'text-white'
-                          : 'text-night-900'
+                      active === link.id ? 'text-emerald-400' : onDark ? 'text-white' : 'text-night-900'
                     }`}
                   >
                     <span className="font-label text-[11px] text-ember-400/90">0{i + 1}</span>

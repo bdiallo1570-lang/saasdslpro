@@ -374,19 +374,21 @@ export function generateCorridorDocumentPdf(
   return fin;
 }
 
-// Reçu de paiement (A4) : montant reçu, facture concernée, reste à payer après ce paiement
+// Reçu de paiement (A4) : montant reçu, facture concernée, reste à payer après ce paiement. Pour un
+// acompte versé avant la facture (dès la réception du colis) : colis concerné, déduit de la facture
+// émise à l'arrivée du lot.
 export function generateCorridorRecuPdf(
   { paiement, agent }: PaiementPourRecu,
   profil: Profil,
   opts: { documentUrl?: string } = {},
 ): Promise<Buffer> {
-  const { facture } = paiement;
+  const { facture, colis } = paiement;
   const devise = paiement.devise;
   const money = (v: number) => formatDevise(v, devise);
   const fuseau = profil.fuseau;
   const montant = Number(paiement.montant);
-  const totalFacture = Number(facture.totalTtc);
-  const reste = resteApres(paiement);
+  const totalFacture = facture ? Number(facture.totalTtc) : 0;
+  const reste = resteApres(paiement) ?? 0;
   const dejaRegle = Math.max(0, totalFacture - reste - montant);
   const datePaiement = formatDate(paiement.datePaiement, false, fuseau);
 
@@ -402,7 +404,7 @@ export function generateCorridorRecuPdf(
     flag: profil.code,
   });
 
-  const client = facture.client;
+  const client = (facture?.client ?? colis?.client)!;
   let y = blocsParties(
     doc,
     96 + 22,
@@ -432,26 +434,32 @@ export function generateCorridorRecuPdf(
     doc,
     MARGIN_X + contentWidth - 20,
     y + 18,
-    reste > 0 ? 'PAIEMENT PARTIEL' : 'FACTURE SOLDÉE',
-    reste > 0 ? COLORS.emberDark : COLORS.green,
-    reste > 0 ? COLORS.amberSoft : COLORS.greenSoft,
+    !facture ? 'ACOMPTE' : reste > 0 ? 'PAIEMENT PARTIEL' : 'FACTURE SOLDÉE',
+    !facture || reste > 0 ? COLORS.emberDark : COLORS.green,
+    !facture || reste > 0 ? COLORS.amberSoft : COLORS.greenSoft,
     true,
   );
   y += 86 + 22;
 
   const details: [string, string][] = [
-    ['Facture', facture.numero],
+    facture ? ['Facture', facture.numero] : ['Colis', colis?.trackingId ?? '—'],
     ['Moyen de paiement', METHODES[paiement.methode] ?? paiement.methode],
     ...(paiement.reference ? ([['Référence', paiement.reference]] as [string, string][]) : []),
     ['Date du paiement', datePaiement],
     ...(agent ? ([['Reçu par', agent.fullName]] as [string, string][]) : []),
   ];
-  const situation: [string, string, string?][] = [
-    ['Total de la facture', money(totalFacture)],
-    ['Déjà réglé avant ce paiement', money(dejaRegle)],
-    ['Ce paiement', money(montant), COLORS.green],
-    ['Reste à payer', money(reste), reste > 0 ? COLORS.red : COLORS.green],
-  ];
+  const situation: [string, string, string?][] = facture
+    ? [
+        ['Total de la facture', money(totalFacture)],
+        ['Déjà réglé avant ce paiement', money(dejaRegle)],
+        ['Ce paiement', money(montant), COLORS.green],
+        ['Reste à payer', money(reste), reste > 0 ? COLORS.red : COLORS.green],
+      ]
+    : [
+        ['Acompte versé', money(montant), COLORS.green],
+        ['Facture', 'à l’arrivée du lot'],
+        ['Déduit de la facture', 'oui'],
+      ];
   const w = (contentWidth - 14) / 2;
   const h = 30 + Math.max(details.length, situation.length) * 18;
   doc.roundedRect(MARGIN_X, y, w, h, 8).lineWidth(0.8).stroke(COLORS.border);
@@ -469,7 +477,7 @@ export function generateCorridorRecuPdf(
   });
   const rx = MARGIN_X + w + 14;
   doc.roundedRect(rx, y, w, h, 8).fill(COLORS.soft);
-  label(doc, 'Situation de la facture', rx + 14, y + 12);
+  label(doc, facture ? 'Situation de la facture' : 'Acompte sur le colis', rx + 14, y + 12);
   situation.forEach(([k, v, c], i) => {
     doc
       .fillColor(COLORS.muted)

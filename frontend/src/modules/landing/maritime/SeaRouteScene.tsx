@@ -1,24 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  motion,
-  AnimatePresence,
-  useScroll,
-  useSpring,
-  useTransform,
-  useMotionValueEvent,
-} from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useSpring, useTransform, useMotionValueEvent } from 'framer-motion';
 import { Anchor, Check } from 'lucide-react';
 import { SplitLetters } from '../sections/motionKit';
 import { MARITIME } from './maritimeConfig';
-import { LAND_PATHS, MAP_HEIGHT, MAP_WIDTH, ROUTE_PATH, WAYPOINTS, project } from './seaMap';
+import { TRAVERSEE_GN, Traversee } from './seaMap';
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+// Position de l'encart « Arrivé à … » sur la carte
+const COINS = {
+  'bas-droite': 'bottom-[4%] right-[2%]',
+  'haut-droite': 'top-[2%] right-[2%]',
+  'haut-gauche': '-top-[6%] left-[2%]',
+} as const;
 
 // Scène « traversée » : la section reste épinglée à l'écran pendant que le défilement fait
 // avancer le cargo le long de la vraie route maritime. La route se trace derrière lui, les
 // escales s'allument à son passage et le compteur de jours suit. Tout est piloté par une seule
 // valeur (la progression du défilement), donc remonter fait reculer le bateau.
-export function SeaRouteScene() {
+// `traversee` : route, carte et ports d'un corridor (Guinée par défaut) ; `jours` et `libelleDuree` :
+// délai maritime du corridor (Réglages), sinon celui de la traversée.
+export function SeaRouteScene({
+  traversee = TRAVERSEE_GN,
+  jours,
+  libelleDuree,
+}: {
+  traversee?: Traversee;
+  jours?: number;
+  libelleDuree?: string;
+} = {}) {
+  const t = traversee;
+  const WAYPOINTS = t.escales;
+  const project = t.project;
+  const dureeJours = jours ?? (t === TRAVERSEE_GN ? MARITIME.transitDays : t.jours);
+  const dureeLibelle = libelleDuree ?? (t === TRAVERSEE_GN ? MARITIME.transitLabel : t.libelleDuree);
   const sceneRef = useRef<HTMLDivElement>(null);
   const routeRef = useRef<SVGPathElement>(null);
   const shipRef = useRef<SVGGElement>(null);
@@ -30,7 +45,7 @@ export function SeaRouteScene() {
   // Un peu de marge au début (lire le titre) et à la fin (voir l'arrivée) avant/après le trajet
   const raw = useTransform(scrollYProgress, [0.06, 0.9], [0, 1], { clamp: true });
   const route = useSpring(raw, { stiffness: 80, damping: 24, mass: 0.4 });
-  const day = useTransform(route, (v) => Math.round(v * MARITIME.transitDays));
+  const day = useTransform(route, (v) => Math.round(v * dureeJours));
   const barWidth = useTransform(route, (v) => `${v * 100}%`);
   const hintOpacity = useTransform(scrollYProgress, [0, 0.05], [1, 0]);
 
@@ -54,7 +69,9 @@ export function SeaRouteScene() {
       }),
     );
     placeShip(0);
-  }, []);
+    // Nouvelle mesure quand la traversée change (changement de destination sur la landing)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
 
   function placeShip(v: number) {
     const path = routeRef.current;
@@ -119,8 +136,7 @@ export function SeaRouteScene() {
               transition={{ duration: 0.7, delay: 0.5 }}
               className="mt-5 hidden max-w-md text-[15px] leading-relaxed text-slate-300/90 sm:block"
             >
-              Meubles, machines, stock de boutique : quand le kilo coûte trop cher, le conteneur prend le relais.
-              Facturé au mètre cube, de Guangzhou jusqu’à notre entrepôt de Madina.
+              {t.texte}
             </motion.p>
 
             {/* Compteur de jours */}
@@ -131,11 +147,14 @@ export function SeaRouteScene() {
                   {day}
                 </motion.span>
                 <span className="pb-1 font-label text-xs text-slate-400">
-                  / {MARITIME.transitDays} · ≈ {MARITIME.transitLabel}
+                  / {dureeJours} · ≈ {dureeLibelle}
                 </span>
               </div>
               <div className="mt-3 h-px w-full max-w-sm overflow-hidden bg-white/10">
-                <motion.div style={{ width: barWidth }} className="h-full bg-gradient-to-r from-ember-400 to-cyan-300" />
+                <motion.div
+                  style={{ width: barWidth }}
+                  className="h-full bg-gradient-to-r from-ember-400 to-cyan-300"
+                />
               </div>
             </div>
 
@@ -186,12 +205,17 @@ export function SeaRouteScene() {
             className="relative"
           >
             <svg
-              viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+              viewBox={`0 0 ${t.largeur} ${t.hauteur}`}
               className="h-auto w-full overflow-visible"
               role="img"
-              aria-label={`Route maritime de Guangzhou à Conakry par le Cap de Bonne-Espérance, environ ${MARITIME.transitLabel}`}
+              aria-label={`${t.description}, environ ${dureeLibelle}`}
             >
               <defs>
+                {/* Les terres et parallèles restent dans le cadre de la carte (le bateau et les
+                    étiquettes peuvent en déborder) */}
+                <clipPath id="sea-cadre">
+                  <rect x="0" y="0" width={t.largeur} height={t.hauteur} />
+                </clipPath>
                 <pattern id="sea-dots" width="7" height="7" patternUnits="userSpaceOnUse">
                   <circle cx="3.5" cy="3.5" r="1.25" fill="#EDE7DB" fillOpacity="0.32" />
                 </pattern>
@@ -210,30 +234,39 @@ export function SeaRouteScene() {
               </defs>
 
               {/* Parallèles (équateur plus marqué) */}
-              {[-20, 0, 20].map((lat) => {
-                const y = project([0, lat])[1];
-                return (
-                  <line
-                    key={lat}
-                    x1="0"
-                    x2={MAP_WIDTH}
-                    y1={y}
-                    y2={y}
-                    stroke="#EDE7DB"
-                    strokeOpacity={lat === 0 ? 0.12 : 0.05}
-                    strokeDasharray="2 8"
-                  />
-                );
-              })}
+              <g clipPath="url(#sea-cadre)">
+                {t.paralleles.map((lat) => {
+                  const y = project([0, lat])[1];
+                  return (
+                    <line
+                      key={lat}
+                      x1="0"
+                      x2={t.largeur}
+                      y1={y}
+                      y2={y}
+                      stroke="#EDE7DB"
+                      strokeOpacity={lat === 0 ? 0.12 : 0.05}
+                      strokeDasharray="2 8"
+                    />
+                  );
+                })}
 
-              {LAND_PATHS.map((d, i) => (
-                <path key={i} d={d} fill="url(#sea-dots)" />
-              ))}
+                {t.terres.map((d, i) => (
+                  <path key={i} d={d} fill="url(#sea-dots)" />
+                ))}
+              </g>
 
               {/* Route complète en pointillés, puis la portion parcourue (lueur + trait) */}
-              <path d={ROUTE_PATH} fill="none" stroke="#EDE7DB" strokeOpacity="0.18" strokeWidth="1.5" strokeDasharray="3 7" />
+              <path
+                d={t.route}
+                fill="none"
+                stroke="#EDE7DB"
+                strokeOpacity="0.18"
+                strokeWidth="1.5"
+                strokeDasharray="3 7"
+              />
               <motion.path
-                d={ROUTE_PATH}
+                d={t.route}
                 fill="none"
                 stroke="url(#sea-route)"
                 strokeWidth="7"
@@ -244,7 +277,7 @@ export function SeaRouteScene() {
               />
               <motion.path
                 ref={routeRef}
-                d={ROUTE_PATH}
+                d={t.route}
                 fill="none"
                 stroke="url(#sea-route)"
                 strokeWidth="2.5"
@@ -280,12 +313,29 @@ export function SeaRouteScene() {
               })}
 
               {/* Étiquettes des deux ports */}
-              <PortLabel x={project(WAYPOINTS[0].lonLat)[0]} y={project(WAYPOINTS[0].lonLat)[1]} title="GUANGZHOU" sub="Chine" align="end" />
-              <PortLabel x={project(WAYPOINTS[5].lonLat)[0]} y={project(WAYPOINTS[5].lonLat)[1]} title="CONAKRY" sub="Guinée" align="start" />
+              <PortLabel
+                x={project(WAYPOINTS[0].lonLat)[0]}
+                y={project(WAYPOINTS[0].lonLat)[1]}
+                title={t.depart.titre}
+                sub={t.depart.sous}
+                align={t.depart.align}
+              />
+              <PortLabel
+                x={project(WAYPOINTS[WAYPOINTS.length - 1].lonLat)[0]}
+                y={project(WAYPOINTS[WAYPOINTS.length - 1].lonLat)[1]}
+                title={t.arrivee.titre}
+                sub={t.arrivee.sous}
+                align={t.arrivee.align}
+              />
 
               {/* Repère de l'escale atteinte */}
               {started && reached > 0 && reached < WAYPOINTS.length - 1 && (
-                <motion.g key={current.id} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.4 }}>
+                <motion.g
+                  key={current.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.4 }}
+                >
                   <circle cx={cx} cy={cy} r="14" fill="none" stroke="#67E8F9" strokeOpacity="0.6" strokeWidth="1">
                     <animate attributeName="r" values="5;18" dur="1.6s" repeatCount="indefinite" />
                     <animate attributeName="stroke-opacity" values="0.8;0" dur="1.6s" repeatCount="indefinite" />
@@ -315,10 +365,10 @@ export function SeaRouteScene() {
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 8 }}
                   transition={{ duration: 0.6, ease: EASE_OUT }}
-                  className="absolute bottom-[4%] right-[2%] rounded-2xl border border-emerald-300/30 bg-emerald-400/10 px-4 py-3 backdrop-blur-md"
+                  className={`absolute ${COINS[t.coinArrivee ?? 'bas-droite']} rounded-2xl border border-emerald-300/30 bg-emerald-400/10 px-4 py-3 backdrop-blur-md`}
                 >
-                  <p className="text-sm font-semibold text-emerald-200">Arrivé à Conakry</p>
-                  <p className="text-xs text-emerald-100/70">Dédouanement, puis retrait à l’entrepôt de Madina</p>
+                  <p className="text-sm font-semibold text-emerald-200">{t.arriveeTitre}</p>
+                  <p className="text-xs text-emerald-100/70">{t.arriveeDetail}</p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -336,14 +386,48 @@ export function SeaRouteScene() {
   );
 }
 
-function PortLabel({ x, y, title, sub, align }: { x: number; y: number; title: string; sub: string; align: 'start' | 'end' }) {
+function PortLabel({
+  x,
+  y,
+  title,
+  sub,
+  align,
+}: {
+  x: number;
+  y: number;
+  title: string;
+  sub: string;
+  align: 'start' | 'end';
+}) {
   const dx = align === 'end' ? -14 : 14;
   return (
     <g>
-      <text x={x + dx} y={y - 4} textAnchor={align} fill="#EDE7DB" fontSize="15" fontFamily="JetBrains Mono Variable, monospace" letterSpacing="3" stroke="#050608" strokeWidth={6} strokeLinejoin="round" paintOrder="stroke">
+      <text
+        x={x + dx}
+        y={y - 4}
+        textAnchor={align}
+        fill="#EDE7DB"
+        fontSize="15"
+        fontFamily="JetBrains Mono Variable, monospace"
+        letterSpacing="3"
+        stroke="#050608"
+        strokeWidth={6}
+        strokeLinejoin="round"
+        paintOrder="stroke"
+      >
         {title}
       </text>
-      <text x={x + dx} y={y + 14} textAnchor={align} fill="#94A3B8" fontSize="12" fontFamily="Plus Jakarta Sans Variable, sans-serif" stroke="#050608" strokeWidth={3} paintOrder="stroke">
+      <text
+        x={x + dx}
+        y={y + 14}
+        textAnchor={align}
+        fill="#94A3B8"
+        fontSize="12"
+        fontFamily="Plus Jakarta Sans Variable, sans-serif"
+        stroke="#050608"
+        strokeWidth={3}
+        paintOrder="stroke"
+      >
         {sub}
       </text>
     </g>

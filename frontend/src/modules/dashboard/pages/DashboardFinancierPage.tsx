@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Package, PackageCheck, Boxes, Wallet, AlertTriangle, Landmark } from 'lucide-react';
 import { getDashboardOverview, DashboardOverview } from '../dashboard.api';
-import { VueConsolidee } from '../VueConsolidee';
 import { listColis, updateColisStatus, Colis } from '@/modules/colis/colis.api';
 import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
 import { extractErrorMessage } from '@/lib/apiClient';
@@ -135,10 +134,8 @@ export default function DashboardFinancierPage() {
     <AppShell>
       <PageHeader
         title="Dashboard Financier"
-        description="Vue d'ensemble en temps réel de l'activité — colis, lots, caisse et créances de toute l'entreprise."
+        description="Vue d'ensemble en temps réel du corridor Chine → Guinée : colis, lots, caisse et créances. Les autres corridors sont dans leur espace et dans la Vue globale."
       />
-
-      <VueConsolidee />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">

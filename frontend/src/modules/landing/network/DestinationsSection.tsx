@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { ArrowUpRight, Calculator, MessageCircle, Plane, Ship } from 'lucide-react';
 import { SectionHeading } from '../sections/SectionHeading';
 import { usePublicPricing } from '../publicPricing';
@@ -204,19 +205,30 @@ function CarteDestination({
             <Calculator size={15} /> Simuler mon tarif
           </button>
         ) : (
-          <a
-            href={lienContactWhatsApp(prix.whatsapp, d.nom)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${action} border ${
-              isDark
-                ? 'border-white/15 text-cream hover:border-ember-400/50 hover:bg-ember-400/10'
-                : 'border-slate-300 text-night-900 hover:border-cargo-400 hover:bg-cargo-50'
-            }`}
-          >
-            <MessageCircle size={15} /> Nous contacter
-            <ArrowUpRight size={14} className="opacity-60" />
-          </a>
+          <>
+            {/* Page du corridor : tarifs, calculateur, livraison, FAQ */}
+            <Link
+              to={d.chemin}
+              className={`${action} border ${
+                isDark
+                  ? 'border-white/15 text-cream hover:border-ember-400/50 hover:bg-ember-400/10'
+                  : 'border-slate-300 text-night-900 hover:border-cargo-400 hover:bg-cargo-50'
+              }`}
+            >
+              <Calculator size={15} /> Tarifs et calculateur
+              <ArrowUpRight size={14} className="opacity-60" />
+            </Link>
+            <a
+              href={lienContactWhatsApp(prix.whatsapp, d.nom)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`mt-3 inline-flex w-full items-center justify-center gap-1.5 text-xs font-medium ${
+                isDark ? 'text-cream/60 hover:text-cream' : 'text-slate-500 hover:text-night-900'
+              }`}
+            >
+              <MessageCircle size={13} /> Nous contacter sur WhatsApp
+            </a>
+          </>
         )}
       </div>
     </article>

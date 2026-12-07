@@ -79,19 +79,15 @@ export async function getColisByTrackingId(trackingId: string): Promise<Colis> {
   return res.data.data!;
 }
 
-// `tous` : colis de toutes les destinations (Admin, Agent Chine) ; sinon ceux de l'espace ouvert
-export async function listColis(
-  params?: {
-    lotId?: string;
-    clientId?: string;
-    status?: string | string[];
-  },
-  options?: { tous?: boolean },
-): Promise<Colis[]> {
+// Colis du corridor de l'espace ouvert (en-tête X-Corridor posé par apiClient)
+export async function listColis(params?: {
+  lotId?: string;
+  clientId?: string;
+  status?: string | string[];
+}): Promise<Colis[]> {
   const status = Array.isArray(params?.status) ? params.status.join(',') : params?.status;
   const res = await apiClient.get<ApiResponse<Colis[]>>('/colis', {
     params: { ...params, status },
-    ...(options?.tous ? { headers: { 'X-Corridor': 'TOUS' } } : {}),
   });
   return res.data.data ?? [];
 }

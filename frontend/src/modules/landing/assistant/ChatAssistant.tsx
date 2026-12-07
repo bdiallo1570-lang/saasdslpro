@@ -1,16 +1,20 @@
 import { useState, useRef, useEffect, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MessageCircle, X, Send, Sparkles } from 'lucide-react';
-import {
-  matchIntent,
-  FALLBACK_ANSWER,
-  WELCOME_MESSAGE,
-  STARTER_SUGGESTIONS,
-} from './knowledgeBase';
+import { matchIntent, FALLBACK_ANSWER, INTENTS, Intent, WELCOME_MESSAGE, STARTER_SUGGESTIONS } from './knowledgeBase';
 import { withPrices } from '../publicPricing';
+
+// Connaissances d'un corridor (page Europe, États-Unis, Canada) ; absentes = la Guinée
+export interface BaseAssistant {
+  intents: Intent[];
+  accueil: string;
+  suggestions: string[];
+  whatsapp: string;
+}
 
 interface ChatAssistantProps {
   isDark: boolean;
+  base?: BaseAssistant;
 }
 
 interface ChatMessage {
@@ -29,10 +33,17 @@ function makeId() {
 // Assistant virtuel de la landing — moteur de correspondance par mots-clés (knowledgeBase.ts),
 // aucun appel réseau : réponses instantanées, gratuites. Sort du script vers WhatsApp dès qu'une
 // question sort du champ couvert, plutôt que d'inventer une réponse.
-export function ChatAssistant({ isDark }: ChatAssistantProps) {
+export function ChatAssistant({ isDark, base }: ChatAssistantProps) {
+  const intents = base?.intents ?? INTENTS;
+  const whatsappUrl = base ? `https://wa.me/${base.whatsapp}` : WHATSAPP_URL;
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: 'welcome', role: 'bot', text: WELCOME_MESSAGE, suggestions: STARTER_SUGGESTIONS },
+    {
+      id: 'welcome',
+      role: 'bot',
+      text: base?.accueil ?? WELCOME_MESSAGE,
+      suggestions: base?.suggestions ?? STARTER_SUGGESTIONS,
+    },
   ]);
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
@@ -63,7 +74,7 @@ export function ChatAssistant({ isDark }: ChatAssistantProps) {
 
     // Léger délai simulé — rend la réponse plus naturelle qu'un affichage instantané figé.
     setTimeout(() => {
-      const intent = matchIntent(trimmed);
+      const intent = matchIntent(trimmed, intents);
       const botMessage: ChatMessage = {
         id: makeId(),
         role: 'bot',
@@ -206,7 +217,7 @@ export function ChatAssistant({ isDark }: ChatAssistantProps) {
               )}
 
               <a
-                href={WHATSAPP_URL}
+                href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`block text-center text-xs mt-1 pt-1 ${

@@ -8,9 +8,12 @@ import { SectionHeading } from './SectionHeading';
 import { Magnetic } from './motionKit';
 import { formatNumber } from '@/lib/format';
 import { formatPricePerKg, priceOf, usePublicPricing } from '../publicPricing';
+import { formatMontant, OffreAerienne, totalAerien } from '../corridor/offre';
 
 interface PriceCalculatorProps {
   isDark: boolean;
+  // Offre d'un corridor (Europe, États-Unis, Canada) ; absente = la Guinée, en GNF
+  offre?: OffreAerienne;
 }
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
@@ -46,19 +49,29 @@ const MAX_KG = 200;
 const SLOT_KG = 10;
 const SLOTS = MAX_KG / SLOT_KG;
 
-export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(({ isDark }, ref) => {
+export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(({ isDark, offre }, ref) => {
   const [categorie, setCategorie] = useState<'STANDARD' | 'RISQUE'>('STANDARD');
   const [poidsKg, setPoidsKg] = useState(5);
   const [dragging, setDragging] = useState(false);
   const [addressModalOpen, setAddressModalOpen] = useState(false);
 
-  const pricing = usePublicPricing();
+  const guinee = usePublicPricing();
   const selectedCategorie = CATEGORIES.find((c) => c.value === categorie)!;
-  const pricePerKg = priceOf(pricing, categorie);
-  const totalEstime = useMemo(
-    () => (poidsKg > 0 && pricePerKg !== null ? poidsKg * pricePerKg : 0),
-    [poidsKg, pricePerKg],
+  // Prix au kilo, état du chargement et devise : ceux du corridor de la page, sinon la Guinée
+  const prixDe = (cat: 'STANDARD' | 'RISQUE') => (offre ? offre.prix[cat] : priceOf(guinee, cat));
+  const status = offre ? offre.status : guinee.status;
+  const devise = offre?.devise ?? 'GNF';
+  const formatKg = (v: number) => (offre ? `${formatMontant(v, devise)}/kg` : formatPricePerKg(v));
+  const pricePerKg = prixDe(categorie);
+  const detail = useMemo(
+    () => (offre && pricePerKg !== null && poidsKg > 0 ? totalAerien(offre, poidsKg, pricePerKg) : null),
+    [offre, poidsKg, pricePerKg],
   );
+  const totalEstime = useMemo(
+    () => (detail ? detail.ttc : poidsKg > 0 && pricePerKg !== null ? poidsKg * pricePerKg : 0),
+    [detail, poidsKg, pricePerKg],
+  );
+  const avecTaxe = !!offre && offre.tauxTaxe > 0;
 
   const accent = selectedCategorie.accent;
   const sliderPct = (Math.min(Math.max(poidsKg, MIN_KG), MAX_KG) - MIN_KG) / (MAX_KG - MIN_KG);
@@ -81,7 +94,13 @@ export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(
           isDark={isDark}
           eyebrow="Nos tarifs"
           title="Calculez le prix de votre envoi en direct"
-          description="Aucune surprise : le tarif au kilo est fixe et transparent, affiché avant même votre première expédition."
+          description={
+            offre
+              ? `Aucune surprise : le tarif au kilo est fixe, et le prix affiché comprend la livraison à domicile${
+                  avecTaxe ? ` et la ${offre.libelleTaxe}` : ''
+                }.`
+              : 'Aucune surprise : le tarif au kilo est fixe et transparent, affiché avant même votre première expédition.'
+          }
           className="mb-12"
         />
 
@@ -152,17 +171,26 @@ export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(
                         <Icon size={20} style={{ color: active ? cat.accent : undefined }} className="text-slate-400" />
                       </motion.span>
                       <p className={`relative mt-2 font-semibold text-sm ${strong}`}>{cat.label}</p>
-                      <p className={`relative text-xs mt-0.5 font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                        <PriceTag value={priceOf(pricing, cat.value)} failed={pricing.status === 'error'} />
+                      <p
+                        className={`relative text-xs mt-0.5 font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}
+                      >
+                        <PriceTag value={prixDe(cat.value)} failed={status === 'error'} format={formatKg} />
                       </p>
-                      <p className={`relative text-[11px] mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>{cat.examples}</p>
+                      <p
+                        className={`relative text-[11px] mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
+                      >
+                        {cat.examples}
+                      </p>
                     </motion.button>
                   );
                 })}
               </div>
 
               <div className="flex items-center justify-between mb-2">
-                <label htmlFor="calculateur-poids" className={`text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                <label
+                  htmlFor="calculateur-poids"
+                  className={`text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
+                >
                   Poids estimé
                 </label>
                 <span className={`text-sm font-bold tabular-nums ${strong}`}>
@@ -267,21 +295,29 @@ export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(
                   transition={{ duration: 0.5 }}
                   className="relative text-xs font-medium uppercase tracking-wide"
                 >
-                  Prix total estimé
+                  {avecTaxe ? `Prix total estimé, ${offre!.libelleTaxe} comprise` : 'Prix total estimé'}
                 </motion.p>
                 <p className={`relative mt-2 text-4xl font-extrabold tabular-nums ${strong}`}>
                   {pricePerKg === null ? (
-                    pricing.status === 'error' ? (
+                    status === 'error' ? (
                       '—'
                     ) : (
                       <span className="inline-block h-9 w-56 max-w-full animate-pulse rounded-lg bg-current opacity-10 align-middle" />
                     )
                   ) : poidsKg > 0 ? (
-                    <StatCounter value={totalEstime} duration={0.6} />
+                    <StatCounter
+                      value={totalEstime}
+                      duration={0.6}
+                      formatter={
+                        offre
+                          ? (v) => formatNumber(v, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                          : undefined
+                      }
+                    />
                   ) : (
                     '—'
                   )}
-                  <span className="text-lg font-semibold ml-1">GNF</span>
+                  <span className="text-lg font-semibold ml-1">{devise}</span>
                 </p>
                 <AnimatePresence mode="wait" initial={false}>
                   {poidsKg > 0 && pricePerKg !== null && (
@@ -293,7 +329,22 @@ export const PriceCalculator = forwardRef<HTMLDivElement, PriceCalculatorProps>(
                       transition={{ duration: 0.3, ease: EASE_OUT }}
                       className={`relative text-xs mt-2 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
                     >
-                      {formatNumber(poidsKg)} kg × {formatNumber(pricePerKg)} GNF/kg
+                      {detail && offre ? (
+                        <>
+                          {formatNumber(poidsKg)} kg × {formatKg(pricePerKg)}
+                          {detail.livraison > 0 && <> + livraison {formatMontant(detail.livraison, devise)}</>}
+                          {avecTaxe && (
+                            <>
+                              {' '}
+                              + {offre.libelleTaxe} {formatNumber(offre.tauxTaxe)} %
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {formatNumber(poidsKg)} kg × {formatNumber(pricePerKg)} GNF/kg
+                        </>
+                      )}
                     </motion.p>
                   )}
                 </AnimatePresence>
@@ -410,7 +461,9 @@ function CargoHold({ filled, accent, isDark }: { filled: number; accent: string;
             ))}
           </div>
           {/* Cockpit */}
-          <span className={`absolute right-5 top-3 h-2.5 w-5 rounded-tr-full ${isDark ? 'bg-sky-300/50' : 'bg-sky-400/60'}`} />
+          <span
+            className={`absolute right-5 top-3 h-2.5 w-5 rounded-tr-full ${isDark ? 'bg-sky-300/50' : 'bg-sky-400/60'}`}
+          />
 
           {/* Pont cargo : 2 rangées × 10 emplacements */}
           <div className="absolute bottom-2 left-8 right-14 grid h-11 grid-cols-10 grid-rows-2 gap-1">
@@ -442,15 +495,14 @@ function CargoHold({ filled, accent, isDark }: { filled: number; accent: string;
             })}
           </div>
         </div>
-
       </motion.div>
     </div>
   );
 }
 
 // Prix au kilo d'une catégorie : forme animée pendant le chargement, message si le serveur ne répond pas
-function PriceTag({ value, failed }: { value: number | null; failed: boolean }) {
-  if (value !== null) return <>{formatPricePerKg(value)}</>;
+function PriceTag({ value, failed, format }: { value: number | null; failed: boolean; format: (v: number) => string }) {
+  if (value !== null) return <>{format(value)}</>;
   if (failed) return <>Tarif sur demande</>;
   return <span className="inline-block h-3 w-24 animate-pulse rounded bg-current align-middle opacity-20" />;
 }

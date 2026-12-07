@@ -100,6 +100,7 @@ export async function relancerFacture(corridor: CorridorCode, factureId: string,
   await prisma.auditLog.create({
     data: {
       userId,
+      corridor,
       action: 'corridor:relance',
       entityType: 'CorridorFacture',
       entityId: facture.id,

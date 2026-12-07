@@ -1,11 +1,14 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, LockOpen, MapPin, Package, Phone, Truck } from 'lucide-react';
+import { CheckCircle2, HandCoins, LockOpen, MapPin, Package, Phone, Truck } from 'lucide-react';
 import { AppShell } from '@/layout/AppShell';
 import { Badge, Button, Card, Input, Modal, PageHeader, Select, Tabs, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_NAMES } from '@/lib/roles';
 import { formatNumber } from '@/lib/format';
+import { useEspace } from '@/layout/espaces';
+import { ReglementColis } from '@/modules/corridors/ReglementColis';
+import type { CorridorCode } from '@/modules/corridors/corridors.api';
 import {
   ColisALivrer,
   debloquerLivraison,
@@ -41,6 +44,9 @@ export default function LivraisonsPage() {
   const [aDebloquer, setADebloquer] = useState<ColisALivrer | null>(null);
   const [aEnvoyer, setAEnvoyer] = useState<ColisALivrer | null>(null);
   const [aLivrer, setALivrer] = useState<ColisALivrer | null>(null);
+  // Encaissement d'un colis : acompte avant la facture, puis paiement de la facture du lot
+  const [aEncaisser, setAEncaisser] = useState<ColisALivrer | null>(null);
+  const { espace } = useEspace();
 
   const charger = useCallback(() => {
     setColis(null);
@@ -150,6 +156,11 @@ export default function LivraisonsPage() {
                           : 'Paiement requis'}
                       </Badge>
                     ))}
+                  {onglet === 'a_livrer' && c.facture?.status !== 'PAYEE' && (
+                    <Button variant="secondary" size="sm" onClick={() => setAEncaisser(c)}>
+                      <HandCoins size={14} /> Encaisser
+                    </Button>
+                  )}
                   {onglet === 'a_livrer' && !c.departAutorise && estAdmin && (
                     <Button variant="secondary" size="sm" onClick={() => setADebloquer(c)}>
                       <LockOpen size={14} /> Débloquer
@@ -179,6 +190,11 @@ export default function LivraisonsPage() {
         </Card>
       )}
 
+      {aEncaisser && espace !== 'GN' && (
+        <Modal open onClose={() => setAEncaisser(null)} title={`Encaisser : ${aEncaisser.trackingId}`}>
+          <ReglementColis corridor={espace as CorridorCode} colisId={aEncaisser.id} onPaid={() => charger()} />
+        </Modal>
+      )}
       {aDebloquer && (
         <DeblocageModal
           colis={aDebloquer}

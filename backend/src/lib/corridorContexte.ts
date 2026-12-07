@@ -25,6 +25,8 @@ export const MODELES_PAR_CORRIDOR = new Set([
   'WarehouseLocation',
   'Devis',
   'LivraisonDomicile',
+  // Journal : chaque action porte son corridor (fil d'actualité et historique par espace)
+  'AuditLog',
 ]);
 
 const AVEC_FILTRE = new Set([

@@ -70,10 +70,14 @@ export function CommandPalette() {
     // Toutes les pages de tous les corridors accessibles ; celles d'un autre corridor que la Guinée
     // portent le nom du corridor (« Factures · Chine → Europe »)
     const pages = NAV_ITEMS.filter(
-      (item: NavItem) => item.roles.includes(user.role) && !(item.espace && item.espace !== 'GN' && item.to === '/clients'),
+      (item: NavItem) =>
+        item.roles.includes(user.role) && !(item.espace && item.espace !== 'GN' && item.to === '/clients'),
     ).map<Command>((item) => ({
       id: `${item.espace ?? 'GN'}-${item.to}`,
-      label: item.espace && item.espace !== 'GN' ? `${item.label} · ${espaceInfo(item.espace).label}` : item.label,
+      label:
+        item.espace && item.espace !== 'GN' && item.espace !== 'GLOBAL'
+          ? `${item.label} · ${espaceInfo(item.espace).label}`
+          : item.label,
       section: 'Aller à',
       hint: item.group,
       keywords: item.keywords,
@@ -190,9 +194,7 @@ export function CommandPalette() {
 
             <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
               {results.length === 0 && (
-                <p className="px-3 py-10 text-center text-sm text-slate-400">
-                  Aucun résultat pour « {query} »
-                </p>
+                <p className="px-3 py-10 text-center text-sm text-slate-400">Aucun résultat pour « {query} »</p>
               )}
               {results.map((cmd, i) => {
                 const showSection = i === 0 || cmd.section !== results[i - 1].section;

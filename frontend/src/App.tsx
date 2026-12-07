@@ -19,6 +19,8 @@ const LoginPage = lazy(() => import('@/modules/auth/pages/LoginPage'));
 const ResetPasswordPage = lazy(() => import('@/modules/auth/pages/ResetPasswordPage'));
 const AccessDeniedPage = lazy(() => import('@/modules/auth/pages/AccessDeniedPage'));
 const DashboardFinancierPage = lazy(() => import('@/modules/dashboard/pages/DashboardFinancierPage'));
+// Dashboard global des quatre corridors (Admin, espace « Vue globale »)
+const VueGlobalePage = lazy(() => import('@/modules/dashboard/pages/VueGlobalePage'));
 const ReceptionPage = lazy(() => import('@/modules/colis/pages/ReceptionPage'));
 const ReceptionConsultationPage = lazy(() => import('@/modules/colis/pages/ReceptionConsultationPage'));
 const ColisGuineePage = lazy(() => import('@/modules/colis/pages/ColisGuineePage'));
@@ -57,6 +59,10 @@ export default function App() {
               {LIENS_RESEAUX.map((reseau) => (
                 <Route key={reseau} path={`/${reseau}`} element={<HomePage />} />
               ))}
+              {/* Destinations choisies dans les onglets de la landing : même page, contenu du corridor */}
+              <Route path="/europe" element={<HomePage />} />
+              <Route path="/etats-unis" element={<HomePage />} />
+              <Route path="/canada" element={<HomePage />} />
               <Route path="/connexion" element={<LoginPage />} />
               <Route path="/confidentialite" element={<PolitiqueConfidentialitePage />} />
               <Route path="/conditions-generales" element={<ConditionsGeneralesPage />} />
@@ -67,6 +73,7 @@ export default function App() {
 
               <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN]} />}>
                 <Route path="/dashboard/financier" element={<DashboardFinancierPage />} />
+                <Route path="/vue-globale" element={<VueGlobalePage />} />
                 <Route path="/caisse/consultation" element={<CaisseConsultationPage />} />
                 <Route path="/ecarts-poids" element={<EcartsPoidsPage />} />
                 <Route path="/parametres/taux-change" element={<ExchangeRatesPage />} />

@@ -12,9 +12,7 @@ import { ROLE_NAMES } from '@/lib/roles';
 import { AppShell } from '@/layout/AppShell';
 import { PageHeader, Card, Badge, Input, Button } from '@/ui';
 import { formatNumber } from '@/lib/format';
-import { imposerCorridor } from '@/lib/apiClient';
-import { ESPACES, Espace, espaceInfo, espacesDe, useEspace } from '@/layout/espaces';
-import { FlagIcon } from '@/modules/landing/network/FlagIcon';
+import { espaceInfo, useEspace } from '@/layout/espaces';
 
 const STATUS_TONE: Record<string, 'sky' | 'cargo' | 'green' | 'amber' | 'red' | 'slate'> = {
   ENREGISTRE: 'slate',
@@ -38,7 +36,7 @@ const listItem = {
 
 const CAN_EDIT_PRICE_ROLES: string[] = [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE];
 
-// Liste de tous les colis enregistrés, avec recherche fuzzy. Pour Admin/Agent Chine, permet de
+// Liste des colis enregistrés du corridor ouvert, avec recherche fuzzy. Pour Admin/Agent Chine, permet de
 // corriger le prix d'un colis tant qu'aucun paiement n'a été enregistré (verrouillé par le
 // backend au-delà, 409) — l'enregistrement initial du colis reste sur ReceptionPage.
 export default function ReceptionConsultationPage() {
@@ -53,35 +51,29 @@ export default function ReceptionConsultationPage() {
   const [colisOuvert, setColisOuvert] = useState<Colis | null>(null);
 
   const canEditPrice = !!user && CAN_EDIT_PRICE_ROLES.includes(user.role);
-  // Espace Guinée, Admin et Agent Chine : colis de toutes les destinations, filtrables par
-  // destination. Espace d'un autre corridor (/corridors/eu/colis…) : les colis de ce corridor seulement.
+  // Colis du corridor de l'espace ouvert seulement (Guinée sur /reception/consultation, Europe sur
+  // /corridors/eu/colis…) : la requête porte le corridor de l'adresse (voir lib/apiClient.ts)
   const { espace } = useEspace();
-  const enCorridor = espace !== 'GN';
-  const tous = !enCorridor && espacesDe(user).length === ESPACES.length;
-  const [destination, setDestination] = useState<Espace | ''>('');
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setColis(await listColis(undefined, { tous }));
+      setColis(await listColis());
     } finally {
       setLoading(false);
     }
-  }, [tous]);
+    // Nouveau chargement à chaque changement d'espace
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [espace]);
 
-  // Les fenêtres d'action travaillent dans le corridor du colis ouvert (la liste mélange les
-  // destinations) ; retour à l'espace de la page à la fermeture
   const ouvrir = (c: Colis, action: 'modifier' | 'prix') => {
-    imposerCorridor(c.corridor ?? 'GN');
     if (action === 'modifier') setColisOuvert(c);
     else setEditingColis(c);
   };
   const fermer = () => {
-    imposerCorridor(null);
     setColisOuvert(null);
     setEditingColis(null);
   };
-  useEffect(() => () => imposerCorridor(null), []);
 
   useEffect(() => {
     refresh();
@@ -103,9 +95,8 @@ export default function ReceptionConsultationPage() {
     const base = query.trim() ? fuse.search(query.trim()).map((r) => r.item) : colis;
     return base
       .filter((c) => !mois || cleMois(dateReceptionEffective(c)) === mois)
-      .filter((c) => !destination || (c.corridor ?? 'GN') === destination)
       .sort((a, b) => new Date(dateReceptionEffective(b)).getTime() - new Date(dateReceptionEffective(a)).getTime());
-  }, [query, fuse, colis, mois, destination]);
+  }, [query, fuse, colis, mois]);
 
   // Options du sélecteur : tous les mois où au moins un colis a été reçu
   const tousLesMois = useMemo(() => grouperParMois(colis), [colis]);
@@ -114,11 +105,11 @@ export default function ReceptionConsultationPage() {
   return (
     <AppShell>
       <PageHeader
-        title={enCorridor ? `Colis enregistrés — ${espaceInfo(espace).label}` : 'Colis enregistrés'}
+        title={`Colis enregistrés — ${espaceInfo(espace).label}`}
         description={
           canEditPrice
-            ? `Vue d'ensemble ${enCorridor ? 'des colis du corridor' : 'de tous les colis'} — le prix reste modifiable tant qu'aucun paiement n'a été enregistré.`
-            : `Vue d'ensemble ${enCorridor ? 'des colis du corridor' : 'de tous les colis enregistrés'} (lecture seule).`
+            ? "Colis de ce corridor uniquement — le prix reste modifiable tant qu'aucun paiement n'a été enregistré."
+            : 'Colis de ce corridor uniquement (lecture seule).'
         }
       />
 
@@ -134,29 +125,6 @@ export default function ReceptionConsultationPage() {
             />
             <MoisSelect mois={tousLesMois} value={mois} onChange={setMois} />
           </div>
-          {tous && (
-            <div role="group" aria-label="Filtrer par destination" className="flex flex-wrap gap-2">
-              {[{ code: '' as const, label: 'Toutes les destinations' }, ...ESPACES].map((e) => {
-                const actif = destination === e.code;
-                return (
-                  <button
-                    key={e.code || 'toutes'}
-                    type="button"
-                    aria-pressed={actif}
-                    onClick={() => setDestination(e.code)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                      actif
-                        ? 'border-cargo-400 bg-cargo-50 text-night-900 dark:border-cargo-500/60 dark:bg-cargo-500/10 dark:text-slate-100'
-                        : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-night-600 dark:text-slate-300'
-                    }`}
-                  >
-                    {e.code && <FlagIcon code={e.code} className="h-3 w-4" />}
-                    {e.label.replace('Chine → ', '')}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
 
         {loading ? (
@@ -200,15 +168,6 @@ export default function ReceptionConsultationPage() {
                           })}
                         </p>
                       </div>
-                      {tous && (
-                        <span
-                          className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300"
-                          title={`Destination : ${ESPACES.find((e) => e.code === (c.corridor ?? 'GN'))?.label}`}
-                        >
-                          <FlagIcon code={c.corridor ?? 'GN'} className="h-3 w-4" />
-                          {ESPACES.find((e) => e.code === (c.corridor ?? 'GN'))?.label.replace('Chine → ', '')}
-                        </span>
-                      )}
                       <Badge tone={STATUS_TONE[c.status] ?? 'slate'}>{libelleStatutColis(c.status, c.corridor)}</Badge>
                       {c.montantEstime !== undefined && (
                         <p className="font-semibold text-night-900 dark:text-slate-100 whitespace-nowrap">

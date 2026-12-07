@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Plus, Save, Truck, X } from 'lucide-react';
+import { Globe, Plus, Save, Truck, X } from 'lucide-react';
 import { Button, Card, Input, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import {
   CorridorCode,
+  METHODE_LABELS,
+  Methode,
   montant,
   Profil,
   ProfilSaisie,
   saveProfil,
+  savePagePublique,
   saveReglagesLivraison,
   setTarif,
   TARIF_LABELS,
@@ -121,6 +124,8 @@ export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPa
       </Card>
 
       <ReglagesLivraison corridor={corridor} profil={profil} onChange={onChange} />
+
+      <ReglagesPagePublique corridor={corridor} profil={profil} onChange={onChange} />
 
       <Card className="p-5">
         <h2 className="font-semibold text-night-900 dark:text-white">Informations imprimées sur les documents</h2>
@@ -289,6 +294,126 @@ function ReglagesLivraison({
           </div>
         </div>
       </div>
+      <div className="mt-4 flex justify-end">
+        <Button loading={enCours} onClick={enregistrer}>
+          <Save size={15} className="mr-1.5" /> Enregistrer
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+// Adresse publique de chaque corridor sur le site
+const PAGE_PUBLIQUE: Record<CorridorCode, string> = { EU: '/europe', US: '/etats-unis', CA: '/canada' };
+
+// Moyens proposés sur la page publique (« Autre » n'a pas de sens pour un client)
+const MOYENS_PUBLICS: Methode[] = ['VIREMENT', 'CARTE', 'ESPECES', 'CHEQUE', 'INTERAC', 'ZELLE', 'MOBILE_MONEY'];
+
+// Page publique du corridor sur le site : ce que le visiteur lit à côté des tarifs (les prix, la taxe
+// et le forfait de livraison viennent des réglages ci-dessus)
+function ReglagesPagePublique({
+  corridor,
+  profil,
+  onChange,
+}: {
+  corridor: CorridorCode;
+  profil: Profil;
+  onChange: () => void;
+}) {
+  const depuis = (p: Profil) => ({
+    couverture: p.couverture ?? '',
+    delaiAerien: p.delaiAerien ?? '',
+    delaiMaritime: p.delaiMaritime ?? '',
+    moyensPaiement: p.moyensPaiement ?? [],
+  });
+  const [saisie, setSaisie] = useState(() => depuis(profil));
+  const [enCours, setEnCours] = useState(false);
+
+  useEffect(() => setSaisie(depuis(profil)), [profil]);
+
+  const basculer = (m: Methode) =>
+    setSaisie((s) => ({
+      ...s,
+      moyensPaiement: s.moyensPaiement.includes(m) ? s.moyensPaiement.filter((x) => x !== m) : [...s.moyensPaiement, m],
+    }));
+
+  async function enregistrer() {
+    setEnCours(true);
+    try {
+      await savePagePublique(corridor, saisie);
+      notify.success('Page publique enregistrée.');
+      onChange();
+    } catch (err) {
+      notify.error(extractErrorMessage(err));
+    } finally {
+      setEnCours(false);
+    }
+  }
+
+  return (
+    <Card className="p-5">
+      <h2 className="flex items-center gap-2 font-semibold text-night-900 dark:text-white">
+        <Globe size={17} /> Page publique du site
+      </h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        Informations affichées sur{' '}
+        <a
+          href={PAGE_PUBLIQUE[corridor]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-sky-700 underline underline-offset-2 dark:text-sky-400"
+        >
+          dslcargo.com{PAGE_PUBLIQUE[corridor]}
+        </a>
+        , à côté des tarifs, de la taxe et du forfait de livraison saisis plus haut. Un champ vide n’est pas affiché.
+      </p>
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Input
+          label="Pays et villes desservis"
+          placeholder="Ex. France · Belgique"
+          value={saisie.couverture}
+          onChange={(e) => setSaisie({ ...saisie, couverture: e.target.value })}
+        />
+        <Input
+          label="Délai en avion"
+          placeholder="Ex. 7 à 12 jours"
+          hint="De Guangzhou jusqu’à la livraison"
+          value={saisie.delaiAerien}
+          onChange={(e) => setSaisie({ ...saisie, delaiAerien: e.target.value })}
+        />
+        <Input
+          label="Délai en bateau"
+          placeholder="Ex. 45 à 60 jours"
+          hint="Vide : « sur devis »"
+          value={saisie.delaiMaritime}
+          onChange={(e) => setSaisie({ ...saisie, delaiMaritime: e.target.value })}
+        />
+      </div>
+      <fieldset className="mt-4">
+        <legend className="mb-1.5 text-sm font-medium text-night-700 dark:text-slate-300">
+          Moyens de paiement acceptés
+        </legend>
+        <div className="flex flex-wrap gap-2">
+          {MOYENS_PUBLICS.map((m) => {
+            const actif = saisie.moyensPaiement.includes(m);
+            return (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={actif}
+                onClick={() => basculer(m)}
+                className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+                  actif
+                    ? 'border-cargo-400 bg-cargo-50 font-medium text-night-900 dark:border-cargo-500/60 dark:bg-cargo-500/10 dark:text-slate-100'
+                    : 'border-slate-300 text-slate-600 hover:border-slate-400 dark:border-night-600 dark:text-slate-300'
+                }`}
+              >
+                {METHODE_LABELS[m]}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
       <div className="mt-4 flex justify-end">
         <Button loading={enCours} onClick={enregistrer}>
           <Save size={15} className="mr-1.5" /> Enregistrer

@@ -23,12 +23,16 @@ export function AppShell({ children }: AppShellProps) {
   // enregistrés » pour /reception/consultation, « Lots / Manifeste » pour /lots/:id)
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const { espace } = useEspace();
-  const entree = itemsDeLEspace(user?.role, espace)
+  const { espace, menu } = useEspace();
+  const entree = itemsDeLEspace(user?.role, menu)
     .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
     .sort((a, b) => b.to.length - a.to.length)[0];
   // Corridors autres que la Guinée : le nom du corridor suit le titre (« Factures · Chine → Europe »)
-  const titre = entree ? (espace === 'GN' ? entree.label : `${entree.label} · ${espaceInfo(espace).label}`) : undefined;
+  const titre = entree
+    ? menu === 'GLOBAL' || espace === 'GN'
+      ? entree.label
+      : `${entree.label} · ${espaceInfo(espace).label}`
+    : undefined;
   usePageMeta({ titre: titre ?? 'Espace de gestion', indexable: false });
 
   return (

@@ -28,6 +28,8 @@ export interface DocumentSummary {
   expire?: boolean;
   // Corridors Europe, États-Unis et Canada : numéro WhatsApp du corridor (sinon celui de la Guinée)
   whatsapp?: string | null;
+  // Reçu d'un acompte versé avant la facture (factureNumero porte alors le colis concerné)
+  acompte?: boolean;
 }
 
 export interface DocumentFile {
@@ -106,7 +108,9 @@ async function devisDocument(variante: 'devis' | 'proforma', id: string, withPdf
     validUntil: new Date(devis.validUntil).toISOString(),
     expire: devis.expire,
   };
-  const buffer = withPdf ? await generateDevisPdf(devis, variante, { documentUrl: documentUrl(variante, id) }) : Buffer.alloc(0);
+  const buffer = withPdf
+    ? await generateDevisPdf(devis, variante, { documentUrl: documentUrl(variante, id) })
+    : Buffer.alloc(0);
   return { buffer, filename: `${variante === 'proforma' ? 'proforma' : 'devis'}-${numero}.pdf`, summary };
 }
 

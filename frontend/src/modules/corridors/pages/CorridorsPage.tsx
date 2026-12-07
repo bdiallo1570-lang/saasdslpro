@@ -815,7 +815,15 @@ function JournalEncaissements({ corridor, devise }: { corridor: CorridorCode; de
                   <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{dateCourte(p.datePaiement)}</td>
                   <td className="px-4 py-2.5 font-medium text-night-900 dark:text-slate-100">{p.numero}</td>
                   <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{p.client.nom}</td>
-                  <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{p.facture.numero}</td>
+                  <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                    {p.facture ? (
+                      p.facture.numero
+                    ) : (
+                      <span title="Versé avant la facture, déduit de la facture à l'arrivée du lot">
+                        Acompte · {p.colis?.trackingId}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
                     {METHODE_LABELS[p.methode]}
                     {p.reference ? ` · ${p.reference}` : ''}

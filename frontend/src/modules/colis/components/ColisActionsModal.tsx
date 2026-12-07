@@ -32,6 +32,8 @@ import { formatNumber } from '@/lib/format';
 import { ROLE_NAMES } from '@/lib/roles';
 import { ModifierColisForm } from './ModifierColisForm';
 import { HistoriqueColis } from './HistoriqueColis';
+import { ReglementColis } from '@/modules/corridors/ReglementColis';
+import type { CorridorCode } from '@/modules/corridors/corridors.api';
 import { z } from 'zod';
 import { nombrePositif, useValidation } from '@/lib/validation';
 
@@ -347,15 +349,21 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     colis.statutPaiement === 'PARTIEL' || colis.statutPaiement === 'SOLDE' || colis.statutPaiement === 'TROP_PERCU';
 
   const peutVoirDocuments = hasPermission(role, 'factures:read');
+  // Corridors Europe, États-Unis, Canada : règlement sur la facture du corridor (acomptes dès la
+  // réception, à Guangzhou compris), avec ses propres reçus ; pas de reçu ni de documents Guinée
+  const corridorColis = colis.corridor && colis.corridor !== 'GN' ? (colis.corridor as CorridorCode) : null;
+  const peutEncaisserCorridor =
+    !!role && [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION].includes(role as never);
+  const ongletPaiement = corridorColis ? peutEncaisserCorridor : peutPayer;
 
   const tabs = [
     { key: 'infos', label: 'Infos' },
     ...(peutModifierPrix ? [{ key: 'prix', label: 'Prix' }] : []),
-    ...(peutPayer ? [{ key: 'paiement', label: 'Paiement' }] : []),
-    ...(peutPayer ? [{ key: 'recu', label: 'Reçu' }] : []),
+    ...(ongletPaiement ? [{ key: 'paiement', label: 'Paiement' }] : []),
+    ...(peutPayer && !corridorColis ? [{ key: 'recu', label: 'Reçu' }] : []),
     ...(peutSignalerEcart ? [{ key: 'ecart', label: 'Écart de poids' }] : []),
     ...(peutChangerStatut ? [{ key: 'statut', label: 'Statut' }] : []),
-    ...(peutVoirDocuments ? [{ key: 'documents', label: 'Documents' }] : []),
+    ...(peutVoirDocuments && !corridorColis ? [{ key: 'documents', label: 'Documents' }] : []),
     ...(peutMessager ? [{ key: 'message', label: 'Message client' }] : []),
     ...(role && ROLES_MODIFICATION.includes(role) ? [{ key: 'modifier', label: 'Modifier' }] : []),
     { key: 'historique', label: 'Historique' },
@@ -466,7 +474,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
         </div>
       )}
 
-      {tab === 'paiement' && (
+      {tab === 'paiement' && corridorColis && (
+        <ReglementColis key={colis.id} corridor={corridorColis} colisId={colis.id} onPaid={() => onUpdated?.(colis)} />
+      )}
+
+      {tab === 'paiement' && !corridorColis && (
         <div className="space-y-4">
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3 text-sm tabular-nums">
             Dû : {colis.montantDuGnf !== undefined ? formatNumber(Math.round(colis.montantDuGnf)) : '—'} · Payé :{' '}

@@ -33,13 +33,6 @@ export const apiClient = axios.create({
   baseURL: API_BASE_URL,
 });
 
-// Corridor imposé pendant qu'une fenêtre travaille sur un document d'un autre espace (ex. un colis
-// Europe ouvert depuis « Colis enregistrés », qui liste toutes les destinations). Voir imposerCorridor.
-let corridorImpose: string | null = null;
-export function imposerCorridor(corridor: string | null) {
-  corridorImpose = corridor;
-}
-
 apiClient.interceptors.request.use((config) => {
   const accessToken = localStorage.getItem('dsl_access_token');
   if (accessToken) {
@@ -50,7 +43,7 @@ apiClient.interceptors.request.use((config) => {
   // Un en-tête déjà fourni par l'appel (ex. « TOUS », ou la destination d'un nouveau colis) est gardé.
   if (!config.headers['X-Corridor']) {
     const espace = window.location.pathname.match(/^\/corridors\/(eu|us|ca)(\/|$)/i);
-    config.headers['X-Corridor'] = corridorImpose ?? (espace ? espace[1].toUpperCase() : 'GN');
+    config.headers['X-Corridor'] = espace ? espace[1].toUpperCase() : 'GN';
   }
   return config;
 });

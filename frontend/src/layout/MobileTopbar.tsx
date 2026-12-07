@@ -18,8 +18,9 @@ export function MobileTopbar() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const { espace } = useEspace();
-  const items = itemsDeLEspace(user?.role, espace);
+  // Menu de l'espace ouvert (ou de la Vue globale), comme la barre latérale
+  const { menu } = useEspace();
+  const items = itemsDeLEspace(user?.role, menu);
 
   return (
     <div className="md:hidden sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur-xl dark:border-night-700 dark:bg-night-900/85">
@@ -36,7 +37,12 @@ export function MobileTopbar() {
             {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </TopButton>
           <TopButton onClick={() => setOpen((o) => !o)} label={open ? 'Fermer le menu' : 'Ouvrir le menu'}>
-            <motion.span key={open ? 'x' : 'menu'} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} className="flex">
+            <motion.span
+              key={open ? 'x' : 'menu'}
+              initial={{ rotate: -90, opacity: 0 }}
+              animate={{ rotate: 0, opacity: 1 }}
+              className="flex"
+            >
               {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </motion.span>
           </TopButton>
@@ -64,7 +70,10 @@ export function MobileTopbar() {
               {items.map((item) => (
                 <motion.div
                   key={`${item.espace ?? 'GN'}-${item.to}`}
-                  variants={{ hidden: { opacity: 0, x: -12 }, show: { opacity: 1, x: 0, transition: { duration: 0.35, ease: EASE_OUT } } }}
+                  variants={{
+                    hidden: { opacity: 0, x: -12 },
+                    show: { opacity: 1, x: 0, transition: { duration: 0.35, ease: EASE_OUT } },
+                  }}
                 >
                   <NavLink
                     to={item.to}

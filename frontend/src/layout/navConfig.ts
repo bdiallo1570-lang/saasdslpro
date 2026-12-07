@@ -1,5 +1,5 @@
 import { ROLE_NAMES } from '@/lib/roles';
-import { ESPACES, Espace } from './espaces';
+import { ESPACES, Menu } from './espaces';
 
 export type NavGroup = 'Pilotage' | 'Opérations' | 'Finance' | 'Paramètres';
 
@@ -24,9 +24,9 @@ export interface NavItem {
   group: NavGroup;
   // Mots-clés supplémentaires pour la palette de commandes (⌘K)
   keywords?: string[];
-  // Espace (corridor) auquel appartient l'entrée ; absent = Chine → Guinée. Le menu n'affiche
-  // que les entrées de l'espace ouvert (voir espaces.ts).
-  espace?: Espace;
+  // Espace (corridor) auquel appartient l'entrée ; absent = Chine → Guinée ; « GLOBAL » = Vue
+  // globale. Le menu n'affiche que les entrées de l'espace ouvert (voir espaces.ts).
+  espace?: Menu;
 }
 
 export const NAV_GROUPS: NavGroup[] = ['Pilotage', 'Opérations', 'Finance', 'Paramètres'];
@@ -270,8 +270,21 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
   ] satisfies NavItem[];
 });
 
-export const NAV_ITEMS: NavItem[] = [...NAV_GUINEE, ...NAV_CORRIDORS];
+// Vue globale (Admin) : états financiers de tous les corridors
+const NAV_GLOBAL: NavItem[] = [
+  {
+    label: 'Dashboard global',
+    to: '/vue-globale',
+    icon: 'dashboard',
+    roles: [ROLE_NAMES.ADMIN],
+    group: 'Pilotage',
+    espace: 'GLOBAL',
+    keywords: ['global', 'consolidé', 'tous les corridors', 'états financiers', 'résultat', 'chiffre'],
+  },
+];
+
+export const NAV_ITEMS: NavItem[] = [...NAV_GLOBAL, ...NAV_GUINEE, ...NAV_CORRIDORS];
 
 // Entrées visibles pour un rôle dans un espace donné
-export const itemsDeLEspace = (role: string | undefined, espace: Espace) =>
+export const itemsDeLEspace = (role: string | undefined, espace: Menu) =>
   NAV_ITEMS.filter((i) => role && i.roles.includes(role) && (i.espace ?? 'GN') === espace);

@@ -14,6 +14,7 @@ import {
   modificationFactureSchema,
   paiementCorridorSchema,
   livraisonReglagesSchema,
+  pagePubliqueSchema,
   profilSchema,
   statutDevisSchema,
   tarifSchema,
@@ -108,6 +109,11 @@ corridorsRouter.put(
   handle((req) =>
     service.setReglagesLivraison(code(req), valider(livraisonReglagesSchema.safeParse(req.body)), req.user!.sub),
   ),
+);
+corridorsRouter.put(
+  '/:code/page-publique',
+  adminSeulement,
+  handle((req) => service.setPagePublique(code(req), valider(pagePubliqueSchema.safeParse(req.body)), req.user!.sub)),
 );
 corridorsRouter.get(
   '/:code/tarifs',
@@ -221,6 +227,24 @@ corridorsRouter.post(
       service.createPaiement(
         code(req),
         req.params.id,
+        valider(paiementCorridorSchema.safeParse(req.body)),
+        req.user!.sub,
+      ),
+    201,
+  ),
+);
+// Règlement d'un colis : situation (facture ou estimation, versements) et acompte avant la facture
+corridorsRouter.get(
+  '/:code/colis/:colisId/reglement',
+  handle((req) => service.getReglementColis(code(req), req.params.colisId)),
+);
+corridorsRouter.post(
+  '/:code/colis/:colisId/acomptes',
+  handle(
+    (req) =>
+      service.createAcompte(
+        code(req),
+        req.params.colisId,
         valider(paiementCorridorSchema.safeParse(req.body)),
         req.user!.sub,
       ),

@@ -15,7 +15,21 @@ type FactureAvecPaiements = Facture & { paiements: Paiement[] };
 type ColisWithClient = Record<string, unknown> & {
   client: Client;
   facture?: FactureAvecPaiements | null;
+  corridor?: string;
+  corridorFacture?: { status: string; totalTtc: unknown; paiements: { montant: unknown }[] } | null;
+  acomptesCorridor?: { montant: unknown }[];
 };
+
+// Statut de paiement d'un colis des corridors Europe, États-Unis, Canada : facture du corridor
+// (émise à l'arrivée du lot) si elle existe, sinon les acomptes versés depuis la réception
+function statutPaiementCorridor(colis: ColisWithClient): StatutPaiementColis {
+  const f = colis.corridorFacture && colis.corridorFacture.status !== 'ANNULEE' ? colis.corridorFacture : null;
+  const paye = f
+    ? f.paiements.reduce((t, p) => t + Number(p.montant), 0)
+    : (colis.acomptesCorridor ?? []).reduce((t, p) => t + Number(p.montant), 0);
+  if (paye <= 0) return 'IMPAYE';
+  return f && paye >= Number(f.totalTtc) - 0.005 ? 'SOLDE' : 'PARTIEL';
+}
 
 // Règle 3.4 GEMINI.md : un colis ne sort de l'entrepôt que si sa facture est payée, ou
 // débloquée manuellement par un admin (tracé à l'audit). Sans facture, la sortie est bloquée.
@@ -87,7 +101,12 @@ export function computePaiementColis(facture: FactureAvecPaiements | null | unde
 // Si `colis.facture` est chargée (avec ses paiements), ajoute les champs dérivés de paiement
 // (montantDuGnf/montantPayeGnf/resteAPayerGnf/statutPaiement) pour les rôles autorisés.
 export function presentColis<T extends ColisWithClient>(colis: T, roleName: string) {
-  const paiementInfo = 'facture' in colis ? computePaiementColis(colis.facture) : null;
+  const enCorridor = !!colis.corridor && colis.corridor !== 'GN' && 'acomptesCorridor' in colis;
+  const paiementInfo = enCorridor
+    ? { ...computePaiementColis(null), statutPaiement: statutPaiementCorridor(colis) }
+    : 'facture' in colis
+      ? computePaiementColis(colis.facture)
+      : null;
 
   if (canReadPricing(roleName)) {
     return {

@@ -62,7 +62,8 @@ export async function getCorridorDocument(
   if (type === 'crecu') {
     const recu = await getPaiement(code, id);
     const p = recu.paiement;
-    const client = p.facture.client;
+    // Acompte (pas encore de facture) : client du colis
+    const client = (p.facture?.client ?? p.colis?.client)!;
     return {
       buffer: withPdf ? await generateCorridorRecuPdf(recu, profil, { documentUrl: url }) : Buffer.alloc(0),
       filename: `recu-${p.numero}.pdf`,
@@ -74,8 +75,9 @@ export async function getCorridorDocument(
         date: p.datePaiement.toISOString(),
         montant: Number(p.montant),
         devise: p.devise,
-        reste: resteApres(p),
-        factureNumero: p.facture.numero,
+        reste: resteApres(p) ?? 0,
+        factureNumero: p.facture?.numero ?? `colis ${p.colis?.trackingId ?? ''}`.trim(),
+        acompte: !p.facture,
         whatsapp: profil.whatsapp,
       },
     };

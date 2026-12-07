@@ -7,6 +7,7 @@ import { Container3D } from './Container3D';
 import { CONTAINERS, MARITIME } from './maritimeConfig';
 import { formatNumber } from '@/lib/format';
 import { maritimeOf, usePublicPricing } from '../publicPricing';
+import { formatMontant, OffreMaritime } from '../corridor/offre';
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
@@ -24,7 +25,9 @@ function formatM3(v: number) {
 // Calculateur de volume maritime : dimensions d'un colis × quantité → m³. Le conteneur 3D se
 // remplit en direct ; au-delà d'un 20 pieds on bascule sur un 40 pieds, puis sur plusieurs.
 // Le devis part sur WhatsApp, déjà rédigé avec les dimensions et le volume.
-export function CbmCalculator({ isDark }: { isDark: boolean }) {
+// Avec `offre` (page d'un corridor) : prix au m³, devise, délai et WhatsApp du corridor, sans
+// l'option de dédouanement à Conakry ; sinon la Guinée.
+export function CbmCalculator({ isDark, offre }: { isDark: boolean; offre?: OffreMaritime }) {
   const [dims, setDims] = useState({ l: 60, w: 40, h: 40 });
   const [qty, setQty] = useState(120);
 
@@ -35,17 +38,20 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
   const count = volume > big.capacity ? Math.ceil(volume / big.capacity) : 1;
   const fill = count > 1 ? 1 : volume / container.capacity;
   const percent = Math.round((volume / (container.capacity * count)) * 100);
-  const prixM3 = maritimeOf(usePublicPricing());
+  const maritimeGn = maritimeOf(usePublicPricing());
+  const prixM3 = offre ? offre.prixM3 : maritimeGn;
+  const deviseM3 = offre?.devise ?? 'USD';
   const estimate = prixM3 ? volume * prixM3 : null;
+  const delai = offre ? offre.delaiMaritime : MARITIME.transitLabel;
   const [withCustoms, setWithCustoms] = useState(false);
   const customsEstimate = MARITIME.customsPerCbmGnf ? volume * MARITIME.customsPerCbmGnf : null;
 
   const message =
-    `Bonjour DSL, je souhaite un devis pour le fret maritime Chine → Conakry :\n` +
+    `Bonjour DSL, je souhaite un devis pour le fret maritime Chine → ${offre?.destination ?? 'Conakry'} :\n` +
     `• ${qty} colis de ${dims.l} × ${dims.w} × ${dims.h} cm\n` +
     `• Volume total : ${formatM3(volume)} m³` +
-    (withCustoms ? `\n• Avec dédouanement à Conakry` : '');
-  const whatsappUrl = `https://wa.me/${MARITIME.whatsappNumber}?text=${encodeURIComponent(message)}`;
+    (withCustoms && !offre ? `\n• Avec dédouanement à Conakry` : '');
+  const whatsappUrl = `https://wa.me/${offre?.whatsapp ?? MARITIME.whatsappNumber}?text=${encodeURIComponent(message)}`;
 
   const muted = isDark ? 'text-slate-400' : 'text-slate-600';
   const strong = isDark ? 'text-white' : 'text-night-900';
@@ -64,12 +70,18 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
       <div className="grid grid-cols-1 lg:grid-cols-2">
         {/* Saisie */}
         <div className="p-6 sm:p-10">
-          <p className={`font-label text-[11px] uppercase tracking-[0.25em] ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`}>
+          <p
+            className={`font-label text-[11px] uppercase tracking-[0.25em] ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`}
+          >
             Calculateur de volume
           </p>
-          <p className={`mt-2 font-editorial text-3xl sm:text-4xl ${strong}`}>Combien de place pour votre marchandise ?</p>
+          <p className={`mt-2 font-editorial text-3xl sm:text-4xl ${strong}`}>
+            Combien de place pour votre marchandise ?
+          </p>
 
-          <p className={`mt-6 text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Partir d’un modèle</p>
+          <p className={`mt-6 text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+            Partir d’un modèle
+          </p>
           <div className="mt-2 grid grid-cols-4 gap-2">
             {PRESETS.map((p) => {
               const Icon = p.icon;
@@ -104,7 +116,9 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
             })}
           </div>
 
-          <p className={`mt-6 text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Dimensions d’un colis (cm)</p>
+          <p className={`mt-6 text-sm font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+            Dimensions d’un colis (cm)
+          </p>
           <div className="mt-2 grid grid-cols-3 gap-2">
             {(
               [
@@ -153,41 +167,51 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
             </div>
           </div>
 
-          {/* Option dédouanement, facturée à part en GNF */}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={withCustoms}
-            onClick={() => setWithCustoms((v) => !v)}
-            className={`mt-6 flex w-full items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-colors ${
-              withCustoms
-                ? isDark
-                  ? 'border-cyan-300/60 bg-cyan-400/10'
-                  : 'border-cyan-600 bg-cyan-50'
-                : isDark
-                  ? 'border-white/10 hover:border-white/25'
-                  : 'border-slate-200 hover:border-slate-300'
-            }`}
-          >
-            <span>
-              <span className={`flex items-center gap-2 text-sm font-medium ${strong}`}>
-                <Stamp size={16} className={isDark ? 'text-cyan-300' : 'text-cyan-700'} />
-                Ajouter le dédouanement à Conakry
-              </span>
-              <span className={`mt-0.5 block text-xs ${muted}`}>
-                {MARITIME.customsPerCbmGnf
-                  ? `${formatNumber(MARITIME.customsPerCbmGnf)} GNF / m³, facturé à part du fret`
-                  : 'Facturé à part du fret, en francs guinéens · tarif sur devis'}
-              </span>
-            </span>
-            <span
-              className={`flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors ${
-                withCustoms ? 'justify-end bg-cyan-400' : isDark ? 'justify-start bg-white/15' : 'justify-start bg-slate-300'
+          {/* Option dédouanement, facturée à part en GNF (Guinée seulement) */}
+          {!offre && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={withCustoms}
+              onClick={() => setWithCustoms((v) => !v)}
+              className={`mt-6 flex w-full items-center justify-between gap-4 rounded-xl border px-4 py-3 text-left transition-colors ${
+                withCustoms
+                  ? isDark
+                    ? 'border-cyan-300/60 bg-cyan-400/10'
+                    : 'border-cyan-600 bg-cyan-50'
+                  : isDark
+                    ? 'border-white/10 hover:border-white/25'
+                    : 'border-slate-200 hover:border-slate-300'
               }`}
             >
-              <motion.span layout transition={{ type: 'spring', stiffness: 500, damping: 34 }} className="h-5 w-5 rounded-full bg-white shadow" />
-            </span>
-          </button>
+              <span>
+                <span className={`flex items-center gap-2 text-sm font-medium ${strong}`}>
+                  <Stamp size={16} className={isDark ? 'text-cyan-300' : 'text-cyan-700'} />
+                  Ajouter le dédouanement à Conakry
+                </span>
+                <span className={`mt-0.5 block text-xs ${muted}`}>
+                  {MARITIME.customsPerCbmGnf
+                    ? `${formatNumber(MARITIME.customsPerCbmGnf)} GNF / m³, facturé à part du fret`
+                    : 'Facturé à part du fret, en francs guinéens · tarif sur devis'}
+                </span>
+              </span>
+              <span
+                className={`flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors ${
+                  withCustoms
+                    ? 'justify-end bg-cyan-400'
+                    : isDark
+                      ? 'justify-start bg-white/15'
+                      : 'justify-start bg-slate-300'
+                }`}
+              >
+                <motion.span
+                  layout
+                  transition={{ type: 'spring', stiffness: 500, damping: 34 }}
+                  className="h-5 w-5 rounded-full bg-white shadow"
+                />
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Résultat */}
@@ -201,7 +225,9 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
           <Container3D fill={fill} isDark={isDark} />
 
           <div className="text-center">
-            <p className={`text-xs font-medium uppercase tracking-[0.2em] ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`}>
+            <p
+              className={`text-xs font-medium uppercase tracking-[0.2em] ${isDark ? 'text-cyan-300' : 'text-cyan-700'}`}
+            >
               Volume total
             </p>
             <p className={`mt-1 font-display text-5xl font-semibold tabular-nums ${strong}`}>
@@ -226,13 +252,21 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
               <p className={`mt-3 text-sm ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                 Fret :{' '}
                 <span className={`font-semibold ${strong}`}>
-                  <StatCounter value={estimate} duration={0.6} /> USD
+                  {offre ? (
+                    formatMontant(estimate, deviseM3)
+                  ) : (
+                    <>
+                      <StatCounter value={estimate} duration={0.6} /> USD
+                    </>
+                  )}
                 </span>{' '}
-                <span className={muted}>({prixM3} USD/m³, indicatif)</span>
+                <span className={muted}>
+                  ({offre && prixM3 ? formatMontant(prixM3, deviseM3) : prixM3} {offre ? '' : 'USD'}/m³, indicatif)
+                </span>
               </p>
             )}
             <AnimatePresence initial={false}>
-              {withCustoms && (
+              {withCustoms && !offre && (
                 <motion.p
                   initial={{ opacity: 0, height: 0 }}
                   animate={{ opacity: 1, height: 'auto' }}
@@ -273,7 +307,7 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
               </motion.a>
             </Magnetic>
             <p className={`mt-3 text-center text-xs ${muted}`}>
-              Délai indicatif ≈ {MARITIME.transitLabel} · message pré-rempli avec vos dimensions
+              {delai ? `Délai indicatif ≈ ${delai} · ` : ''}message pré-rempli avec vos dimensions
             </p>
           </div>
         </div>
@@ -282,7 +316,17 @@ export function CbmCalculator({ isDark }: { isDark: boolean }) {
   );
 }
 
-function Stepper({ onClick, label, isDark, children }: { onClick: () => void; label: string; isDark: boolean; children: ReactNode }) {
+function Stepper({
+  onClick,
+  label,
+  isDark,
+  children,
+}: {
+  onClick: () => void;
+  label: string;
+  isDark: boolean;
+  children: ReactNode;
+}) {
   return (
     <motion.button
       type="button"

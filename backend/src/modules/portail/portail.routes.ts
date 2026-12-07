@@ -95,6 +95,22 @@ portailRouter.get(
         });
       }
     }
+    // Acomptes versés sur des colis pas encore facturés (déduits de la facture à l'arrivée du lot)
+    const acomptes = await prisma.corridorPaiement.findMany({
+      where: { factureId: null, colis: { clientId: user.client.id } },
+      include: { colis: { select: { trackingId: true } } },
+    });
+    for (const p of acomptes) {
+      recus.push({
+        id: p.id,
+        numero: p.numero,
+        date: p.datePaiement,
+        montant: Number(p.montant),
+        devise: p.devise,
+        factureNumero: `Acompte · colis ${p.colis?.trackingId ?? ''}`.trim(),
+        token: signDocumentToken('crecu', p.id),
+      });
+    }
     facturesData.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     recus.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 

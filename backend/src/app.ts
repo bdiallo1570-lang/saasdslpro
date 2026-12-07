@@ -105,6 +105,7 @@ app.use(
     '/api/v1/depenses',
     '/api/v1/alertes',
     '/api/v1/livraisons',
+    '/api/v1/audit',
   ],
   corridorDeLaRequete,
 );
@@ -148,6 +149,16 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (res.headersSent) return;
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({ success: false, data: null, error: err.message });
+  }
+  // Corps de requête illisible (JSON mal formé, trop gros) : erreur du client, pas du serveur
+  const status = (err as { status?: number; type?: string })?.status;
+  if (typeof status === 'number' && status >= 400 && status < 500) {
+    const illisible = (err as { type?: string }).type === 'entity.parse.failed';
+    return res.status(status).json({
+      success: false,
+      data: null,
+      error: illisible ? 'Requête invalide : données mal formées.' : 'Requête refusée.',
+    });
   }
   console.error(err);
   res.status(500).json({

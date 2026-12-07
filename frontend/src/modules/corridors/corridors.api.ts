@@ -185,9 +185,33 @@ export interface Profil {
   // Livraison à domicile : forfait par colis (devise du corridor) et transporteurs proposés
   fraisLivraison: number | null;
   transporteurs: string[];
+  // Page publique du corridor sur le site : pays couverts, délais annoncés, moyens de paiement acceptés
+  couverture: string | null;
+  delaiAerien: string | null;
+  delaiMaritime: string | null;
+  moyensPaiement: Methode[];
 }
 
-export type ProfilSaisie = Omit<Profil, 'code' | 'nom' | 'devise' | 'fuseau' | 'fraisLivraison' | 'transporteurs'>;
+export type ProfilSaisie = Omit<
+  Profil,
+  | 'code'
+  | 'nom'
+  | 'devise'
+  | 'fuseau'
+  | 'fraisLivraison'
+  | 'transporteurs'
+  | 'couverture'
+  | 'delaiAerien'
+  | 'delaiMaritime'
+  | 'moyensPaiement'
+>;
+
+export interface PagePubliqueSaisie {
+  couverture: string;
+  delaiAerien: string;
+  delaiMaritime: string;
+  moyensPaiement: Methode[];
+}
 
 export interface Tarifs {
   standardKg: number | null;
@@ -198,7 +222,23 @@ export interface Tarifs {
 export interface Journal {
   total: number;
   parMethode: Partial<Record<Methode, number>>;
-  paiements: (Paiement & { facture: { id: string; numero: string }; client: ClientResume })[];
+  // facture vide : acompte versé avant la facture (colis concerné)
+  paiements: (Paiement & {
+    facture: { id: string; numero: string } | null;
+    colis: { id: string; trackingId: string } | null;
+    client: ClientResume;
+  })[];
+}
+
+// Règlement d'un colis : facture (si émise à l'arrivée du lot) ou estimation, versements, reste
+export interface ReglementColis {
+  colis: { id: string; trackingId: string; client: ClientResume };
+  devise: string;
+  estimation: { fret: number; livraison: number; taxe: number; tauxTaxe: number; libelleTaxe: string; ttc: number };
+  facture: { id: string; numero: string; status: FactureStatut; totalTtc: number; paye: number; reste: number } | null;
+  versements: (Paiement & { acompte: boolean })[];
+  paye: number;
+  reste: number;
 }
 
 export interface Encours {
@@ -260,6 +300,15 @@ export const encaisser = (
   factureId: string,
   input: { montant: number; methode: Methode; reference?: string; datePaiement?: string; commentaire?: string },
 ) => data<Paiement>(apiClient.post(`${base(c)}/factures/${factureId}/paiements`, input));
+
+// Situation de paiement d'un colis, et acompte avant la facture (dès la réception à Guangzhou)
+export const getReglementColis = (c: CorridorCode, colisId: string) =>
+  data<ReglementColis>(apiClient.get(`${base(c)}/colis/${colisId}/reglement`));
+export const verserAcompte = (
+  c: CorridorCode,
+  colisId: string,
+  input: { montant: number; methode: Methode; reference?: string; datePaiement?: string; commentaire?: string },
+) => data<Paiement>(apiClient.post(`${base(c)}/colis/${colisId}/acomptes`, input));
 
 export const getJournal = (c: CorridorCode, params: { du?: string; au?: string }) =>
   data<Journal>(apiClient.get(`${base(c)}/paiements`, { params }));
@@ -372,6 +421,10 @@ export const saveReglagesLivraison = (
   c: CorridorCode,
   input: { fraisLivraison: number | null; transporteurs: string[] },
 ) => data<Profil>(apiClient.put(`${base(c)}/livraison`, input));
+
+// Page publique du corridor sur le site (dslcargo.com/europe…)
+export const savePagePublique = (c: CorridorCode, input: PagePubliqueSaisie) =>
+  data<Profil>(apiClient.put(`${base(c)}/page-publique`, input));
 
 // Relance WhatsApp d'une facture impayée (reste à payer et lien de la facture)
 export const relancerFacture = (c: CorridorCode, id: string) =>

@@ -39,3 +39,10 @@ export function scrollToId(id: string) {
   if (instance) instance.scrollTo(el, { offset: id === 'suivi' ? 0 : -72, duration: 1.6 });
   else el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+
+// Retour immédiat en haut de page (changement de destination sur la landing : le nouveau contenu
+// s'affiche depuis son accueil)
+export function scrollToTop() {
+  if (instance) instance.scrollTo(0, { immediate: true, force: true });
+  else window.scrollTo(0, 0);
+}

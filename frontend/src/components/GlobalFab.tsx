@@ -15,13 +15,13 @@ import { useEspace } from '@/layout/espaces';
 export function GlobalFab() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  // Dans les espaces Europe, États-Unis et Canada, le colis part vers le corridor ouvert
-  const { espace } = useEspace();
+  // Le colis part vers le corridor de l'espace ouvert ; pas de bouton dans la Vue globale (aucun corridor)
+  const { espace, vueGlobale } = useEspace();
 
   // Ouvrable aussi depuis la palette de commandes (⌘K → « Enregistrer un nouveau colis »)
   useEffect(() => onNewColisOpen(() => setOpen(true)), []);
 
-  if (!user || user.role === ROLE_NAMES.CLIENT) return null;
+  if (!user || user.role === ROLE_NAMES.CLIENT || vueGlobale) return null;
 
   const canCreateColis = user.role === ROLE_NAMES.ADMIN || user.role === ROLE_NAMES.AGENT_CHINE;
 
@@ -45,11 +45,7 @@ export function GlobalFab() {
 
       <Modal open={open} onClose={() => setOpen(false)} title="Nouveau colis" maxWidthClassName="max-w-md">
         {canCreateColis ? (
-          <NouveauColisForm
-            key={espace}
-            destinationFixe={espace === 'GN' ? undefined : espace}
-            onCreated={() => setOpen(false)}
-          />
+          <NouveauColisForm key={espace} destinationFixe={espace} onCreated={() => setOpen(false)} />
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">
             La réception de colis est réservée à l'Agent Chine (et à l'Admin). Contactez l'agent Chine pour enregistrer

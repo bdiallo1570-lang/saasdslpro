@@ -19,6 +19,7 @@ import {
   PaiementCorridorInput,
   LivraisonReglagesInput,
   ProfilInput,
+  PagePubliqueInput,
 } from './corridors.schema';
 
 // Documents financiers des corridors Chine → Europe (EUR), Chine → États-Unis (USD) et Chine →
@@ -71,10 +72,32 @@ export async function setReglagesLivraison(code: CorridorCode, input: LivraisonR
     await tx.auditLog.create({
       data: {
         userId,
+        corridor: code,
         action: 'corridor:livraison',
         entityType: 'CorridorProfil',
         entityId: code,
         metadata: { fraisLivraison: input.fraisLivraison, transporteurs },
+      },
+    });
+    return p;
+  });
+  return serializeProfil(profil);
+}
+
+// Page publique du corridor sur le site : pays couverts, délais et moyens de paiement (Admin)
+export async function setPagePublique(code: CorridorCode, input: PagePubliqueInput, userId: string) {
+  await getProfil(code);
+  const moyensPaiement = [...new Set(input.moyensPaiement)];
+  const profil = await prisma.$transaction(async (tx) => {
+    const p = await tx.corridorProfil.update({ where: { code }, data: { ...input, moyensPaiement } });
+    await tx.auditLog.create({
+      data: {
+        userId,
+        corridor: code,
+        action: 'corridor:page_publique',
+        entityType: 'CorridorProfil',
+        entityId: code,
+        metadata: { ...input, moyensPaiement },
       },
     });
     return p;
@@ -87,7 +110,14 @@ export async function updateProfil(code: CorridorCode, input: ProfilInput, userI
   const profil = await prisma.$transaction(async (tx) => {
     const p = await tx.corridorProfil.update({ where: { code }, data: input });
     await tx.auditLog.create({
-      data: { userId, action: 'corridor:profil', entityType: 'CorridorProfil', entityId: code, metadata: input },
+      data: {
+        userId,
+        corridor: code,
+        action: 'corridor:profil',
+        entityType: 'CorridorProfil',
+        entityId: code,
+        metadata: input,
+      },
     });
     return p;
   });
@@ -152,7 +182,14 @@ export async function setTarif(code: CorridorCode, type: CorridorTarifType, prix
       });
     }
     await tx.auditLog.create({
-      data: { userId, action: 'corridor:tarif', entityType: 'CorridorTarif', entityId: code, metadata: { type, prix } },
+      data: {
+        userId,
+        corridor: code,
+        action: 'corridor:tarif',
+        entityType: 'CorridorTarif',
+        entityId: code,
+        metadata: { type, prix },
+      },
     });
   });
   return getTarifs(code);
@@ -533,10 +570,25 @@ export async function createFacture(
     });
     if (lien?.colisIds.length) {
       await tx.colis.updateMany({ where: { id: { in: lien.colisIds } }, data: { corridorFactureId: f.id } });
+      // Acomptes versés depuis la réception : rattachés à la facture (même numéro de reçu), qui
+      // passe alors à « Partiellement payée » ou « Payée »
+      const acomptes = await tx.corridorPaiement.findMany({
+        where: { colisId: { in: lien.colisIds }, factureId: null, corridor: code },
+        select: { id: true, montant: true },
+      });
+      if (acomptes.length) {
+        await tx.corridorPaiement.updateMany({
+          where: { id: { in: acomptes.map((a) => a.id) } },
+          data: { factureId: f.id },
+        });
+        const verse = acomptes.reduce((t, a) => t + n(a.montant), 0);
+        await tx.corridorFacture.update({ where: { id: f.id }, data: { status: statutFacture(n(f.totalTtc), verse) } });
+      }
     }
     await tx.auditLog.create({
       data: {
         userId,
+        corridor: code,
         action: 'corridor:facture_emise',
         entityType: 'CorridorFacture',
         entityId: f.id,
@@ -652,6 +704,7 @@ export async function modifierFacture(code: CorridorCode, id: string, input: Mod
     await tx.auditLog.create({
       data: {
         userId,
+        corridor: code,
         action: 'corridor:facture_modifiee',
         entityType: 'CorridorFacture',
         entityId: id,
@@ -686,6 +739,7 @@ export async function annulerFacture(code: CorridorCode, id: string, motif: stri
     await tx.auditLog.create({
       data: {
         userId,
+        corridor: code,
         action: 'corridor:facture_annulee',
         entityType: 'CorridorFacture',
         entityId: id,
@@ -752,8 +806,119 @@ export async function createPaiement(
   return paiementDto(paiement);
 }
 
+// ─── Règlement d'un colis : acomptes dès la réception, puis facture à l'arrivée du lot ───
+
+// Estimation de ce que coûtera le colis (fret fixé à la réception, forfait de livraison, taxe) :
+// plafond des acomptes tant que la facture n'est pas émise
+export function estimationColis(montantEstime: number, profil: Profil) {
+  const fret = auCentime(montantEstime);
+  const livraison = profil.fraisLivraison === null ? 0 : auCentime(n(profil.fraisLivraison));
+  const taux = n(profil.tauxTva);
+  const taxe = auCentime(((fret + livraison) * taux) / 100);
+  return {
+    fret,
+    livraison,
+    taxe,
+    tauxTaxe: taux,
+    libelleTaxe: profil.libelleTaxe,
+    ttc: auCentime(fret + livraison + taxe),
+  };
+}
+
+// Situation de paiement d'un colis du corridor : facture (si émise) ou estimation, versements, reste
+export async function getReglementColis(code: CorridorCode, colisId: string) {
+  const [profil, colis] = await Promise.all([
+    getProfil(code),
+    prisma.colis.findFirst({
+      where: { id: colisId, corridor: code, deletedAt: null },
+      include: {
+        client: true,
+        corridorFacture: { include: { paiements: { orderBy: { datePaiement: 'asc' } } } },
+        acomptesCorridor: { orderBy: { datePaiement: 'asc' } },
+      },
+    }),
+  ]);
+  if (!colis) throw new CorridorError('Colis introuvable.', 404);
+  const estimation = estimationColis(n(colis.montantEstime), profil);
+  const f = colis.corridorFacture && colis.corridorFacture.status !== 'ANNULEE' ? colis.corridorFacture : null;
+  const versements = f ? f.paiements : colis.acomptesCorridor.filter((a) => a.factureId === null);
+  const paye = auCentime(versements.reduce((t, v) => t + n(v.montant), 0));
+  const total = f ? n(f.totalTtc) : estimation.ttc;
+  return {
+    colis: { id: colis.id, trackingId: colis.trackingId, client: clientDto(colis.client) },
+    devise: profil.devise,
+    estimation,
+    facture: f
+      ? { id: f.id, numero: f.numero, status: f.status, totalTtc: n(f.totalTtc), paye, reste: resteAPayer(total, paye) }
+      : null,
+    versements: versements.map((v) => ({ ...paiementDto(v), acompte: v.colisId !== null })),
+    paye,
+    reste: resteAPayer(total, paye),
+  };
+}
+
+// Acompte sur un colis pas encore facturé (dès sa réception à Guangzhou) : reçu numéroté comme les
+// autres encaissements, rattaché à la facture émise à l'arrivée du lot. Plafonné à l'estimation.
+export async function createAcompte(code: CorridorCode, colisId: string, input: PaiementCorridorInput, userId: string) {
+  const profil = await getProfil(code);
+  const paiement = await prisma.$transaction(async (tx) => {
+    // Verrou : deux acomptes simultanés passeraient sinon tous deux le contrôle du plafond
+    await tx.$queryRaw`SELECT id FROM colis WHERE id = ${colisId} FOR UPDATE`;
+    const colis = await tx.colis.findFirst({
+      where: { id: colisId, corridor: code, deletedAt: null },
+      include: { corridorFacture: { select: { numero: true, status: true } }, acomptesCorridor: true },
+    });
+    if (!colis) throw new CorridorError('Colis introuvable.', 404);
+    if (colis.corridorFacture && colis.corridorFacture.status !== 'ANNULEE') {
+      throw new CorridorError(
+        `Ce colis est déjà facturé (${colis.corridorFacture.numero}) : encaissez le paiement sur la facture.`,
+        409,
+      );
+    }
+    const estimation = estimationColis(n(colis.montantEstime), profil);
+    const deja = colis.acomptesCorridor.filter((a) => a.factureId === null).reduce((t, a) => t + n(a.montant), 0);
+    const reste = resteAPayer(estimation.ttc, deja);
+    const montant = auCentime(input.montant);
+    if (reste <= 0) throw new CorridorError('Ce colis est déjà entièrement réglé par acompte.', 409);
+    if (montant > reste) {
+      throw new CorridorError(
+        `Le montant dépasse ce qui reste à payer sur ce colis (${reste.toFixed(2).replace('.', ',')} ${profil.devise}).`,
+      );
+    }
+    const numero = await nextSequenceNumber(tx, `RECU_${code}` as SequenceType, `REC-${code}`);
+    const p = await tx.corridorPaiement.create({
+      data: {
+        numero,
+        factureId: null,
+        colisId,
+        corridor: code,
+        devise: profil.devise,
+        montant,
+        methode: input.methode,
+        reference: input.reference || null,
+        datePaiement: input.datePaiement ?? new Date(),
+        commentaire: input.commentaire || null,
+        receivedById: userId,
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        userId,
+        corridor: code,
+        action: 'corridor:acompte',
+        entityType: 'Colis',
+        entityId: colisId,
+        metadata: { numero, montant, trackingId: colis.trackingId },
+      },
+    });
+    return p;
+  }, TRANSACTION_OPTIONS);
+  return paiementDto(paiement);
+}
+
 const paiementInclude = {
   facture: { include: { client: true, paiements: { orderBy: { datePaiement: 'asc' } } } },
+  colis: { include: { client: true } },
 } satisfies Prisma.CorridorPaiementInclude;
 
 export async function getPaiement(code: CorridorCode, id: string) {
@@ -765,8 +930,10 @@ export async function getPaiement(code: CorridorCode, id: string) {
 
 export type PaiementPourRecu = Awaited<ReturnType<typeof getPaiement>>;
 
-// Ce qui restait dû juste après ce paiement (reçu) : paiements antérieurs ou égaux inclus
-export function resteApres(p: PaiementPourRecu['paiement']): number {
+// Ce qui restait dû juste après ce paiement (reçu) : paiements antérieurs ou égaux inclus ; null pour
+// un acompte pas encore rattaché à une facture
+export function resteApres(p: PaiementPourRecu['paiement']): number | null {
+  if (!p.facture) return null;
   const total = n(p.facture.totalTtc);
   const avant = p.facture.paiements
     .filter(
@@ -778,13 +945,18 @@ export function resteApres(p: PaiementPourRecu['paiement']): number {
   return resteAPayer(total, avant);
 }
 
+// Client d'un encaissement : celui de la facture, ou celui du colis pour un acompte
+function clientDuPaiement(p: { facture: { client: ClientEnBase } | null; colis: { client: ClientEnBase } | null }) {
+  return (p.facture?.client ?? p.colis?.client)!;
+}
+
 // Journal des encaissements du corridor : liste et totaux par moyen de paiement
 export async function getJournal(code: CorridorCode, params: { du?: Date; au?: Date }) {
   const where: Prisma.CorridorPaiementWhereInput = { corridor: code };
   if (params.du || params.au) where.datePaiement = { gte: params.du, lte: params.au };
   const paiements = await prisma.corridorPaiement.findMany({
     where,
-    include: { facture: { include: { client: true } } },
+    include: { facture: { include: { client: true } }, colis: { include: { client: true } } },
     orderBy: { datePaiement: 'desc' },
     take: 500,
   });
@@ -795,8 +967,10 @@ export async function getJournal(code: CorridorCode, params: { du?: Date; au?: D
     parMethode,
     paiements: paiements.map((p) => ({
       ...paiementDto(p),
-      facture: { id: p.facture.id, numero: p.facture.numero },
-      client: clientDto(p.facture.client),
+      facture: p.facture ? { id: p.facture.id, numero: p.facture.numero } : null,
+      // Acompte versé avant la facture : colis concerné
+      colis: p.colis ? { id: p.colis.id, trackingId: p.colis.trackingId } : null,
+      client: clientDto(clientDuPaiement(p)),
     })),
   };
 }
@@ -909,7 +1083,7 @@ export async function getBilan(code: CorridorCode, params: { du?: Date; au?: Dat
     }),
     prisma.corridorPaiement.findMany({
       where: { corridor: code },
-      include: { facture: { include: { client: true } } },
+      include: { facture: { include: { client: true } }, colis: { include: { client: true } } },
       orderBy: { datePaiement: 'desc' },
       take: 5,
     }),
@@ -1000,7 +1174,7 @@ export async function getBilan(code: CorridorCode, params: { du?: Date; au?: Dat
       numero: p.numero,
       montant: n(p.montant),
       methode: p.methode,
-      client: p.facture.client.fullName,
+      client: clientDuPaiement(p).fullName,
       datePaiement: p.datePaiement,
     })),
   };

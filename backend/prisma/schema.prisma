@@ -397,9 +397,11 @@ model Colis {
   // Corridor du document (GN pour la Guinée, valeur par défaut des données existantes)
   corridor            CorridorCode        @default(GN)
 
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  deletedAt        DateTime?          @map("deleted_at")
+  // Acomptes versés avant la facture du corridor (rattachés ensuite à cette facture)
+  acomptesCorridor CorridorPaiement[]
 
   @@index([corridor])
   @@index([corridorFactureId])
@@ -526,16 +528,20 @@ model Setting {
 // ─────────────────────────────────────────────────────────────────────────
 
 model AuditLog {
-  id         String   @id @default(uuid())
-  userId     String?  @map("user_id")
-  user       User?    @relation(fields: [userId], references: [id])
+  id         String       @id @default(uuid())
+  userId     String?      @map("user_id")
+  user       User?        @relation(fields: [userId], references: [id])
   action     String
-  entityType String   @map("entity_type")
-  entityId   String?  @map("entity_id")
+  entityType String       @map("entity_type")
+  entityId   String?      @map("entity_id")
   reason     String?
   metadata   Json?
-  createdAt  DateTime @default(now()) @map("created_at")
+  // Corridor de l'action (celui de la requête, ou celui du document pour les corridors) : le fil
+  // d'actualité de chaque espace ne montre que ses actions
+  corridor   CorridorCode @default(GN)
+  createdAt  DateTime     @default(now()) @map("created_at")
 
+  @@index([corridor, createdAt])
   @@map("audit_logs")
 }
 
@@ -829,6 +835,13 @@ model CorridorProfil {
   fraisLivraison Decimal? @map("frais_livraison") @db.Decimal(18, 2)
   transporteurs  String[] @default([])
 
+  // Page publique du corridor sur le site (dslcargo.com/europe…) : pays couverts, délais annoncés et
+  // moyens de paiement acceptés (codes des moyens de paiement des reçus)
+  couverture     String?
+  delaiAerien    String?  @map("delai_aerien")
+  delaiMaritime  String?  @map("delai_maritime")
+  moyensPaiement String[] @default([]) @map("moyens_paiement")
+
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("corridor_profils")
@@ -964,8 +977,13 @@ model CorridorPaiement {
   id           String                  @id @default(uuid())
   // REC-EU-2026-00001
   numero       String                  @unique
-  factureId    String                  @map("facture_id")
-  facture      CorridorFacture         @relation(fields: [factureId], references: [id])
+  // Facture réglée ; vide pour un acompte versé avant la facture (dès la réception du colis),
+  // rattaché à la facture émise à l'arrivée du lot
+  factureId    String?                 @map("facture_id")
+  facture      CorridorFacture?        @relation(fields: [factureId], references: [id])
+  // Colis concerné par un acompte
+  colisId      String?                 @map("colis_id")
+  colis        Colis?                  @relation(fields: [colisId], references: [id])
   corridor     CorridorCode
   devise       Currency
   montant      Decimal                 @db.Decimal(18, 2)
@@ -978,6 +996,7 @@ model CorridorPaiement {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([corridor, datePaiement])
+  @@index([colisId])
   @@map("corridor_paiements")
 }
 

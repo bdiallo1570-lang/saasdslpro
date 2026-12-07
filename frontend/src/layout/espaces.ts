@@ -18,6 +18,16 @@ export const ESPACES: { code: Espace; label: string; devise: string }[] = [
 
 export const espaceInfo = (code: Espace) => ESPACES.find((e) => e.code === code)!;
 
+// Espace « Vue globale » (Admin) : le dashboard de tous les corridors, avec son propre menu
+export const CHEMIN_VUE_GLOBALE = '/vue-globale';
+export type Menu = Espace | 'GLOBAL';
+export const estVueGlobale = (pathname: string) =>
+  pathname === CHEMIN_VUE_GLOBALE || pathname.startsWith(`${CHEMIN_VUE_GLOBALE}/`);
+
+// Accueil de l'espace Guinée : le Dashboard financier pour l'Admin (sa page d'arrivée est la Vue globale)
+const accueilGuinee = (role?: string) =>
+  role === ROLE_NAMES.ADMIN ? '/dashboard/financier' : (ROLE_DASHBOARD_ROUTE[role ?? ''] ?? '/');
+
 // Corridors accessibles au compte (renvoyés par le serveur à la connexion). Une session ouverte avant
 // le multi-corridors ne les a pas : Admin et Agent Chine voient alors tout, les autres la Guinée.
 export function espacesDe(user?: { role?: string; corridors?: Espace[] } | null): Espace[] {
@@ -44,15 +54,22 @@ export function useEspace() {
   // Espace de l'adresse s'il est permis au compte, sinon son premier espace (ex. Agent destination)
   const duChemin = espaceDeChemin(pathname);
   const espace: Espace = espaces.includes(duChemin) ? duChemin : espaces[0];
+  // Vue globale : Admin qui voit les quatre corridors
+  const peutVueGlobale = user?.role === ROLE_NAMES.ADMIN && espaces.length === ESPACES.length;
+  const vueGlobale = peutVueGlobale && estVueGlobale(pathname);
+  // Menu affiché : celui de la Vue globale, sinon celui de l'espace (corridor) ouvert
+  const menu: Menu = vueGlobale ? 'GLOBAL' : espace;
 
   const changer = useCallback(
-    (code: Espace) => {
-      navigate(code === 'GN' ? (ROLE_DASHBOARD_ROUTE[user?.role ?? ''] ?? '/') : accueilCorridor(code));
+    (code: Menu) => {
+      navigate(
+        code === 'GLOBAL' ? CHEMIN_VUE_GLOBALE : code === 'GN' ? accueilGuinee(user?.role) : accueilCorridor(code),
+      );
     },
     [navigate, user?.role],
   );
 
-  return { espace, espaces, multi, changer };
+  return { espace, espaces, multi, changer, menu, vueGlobale, peutVueGlobale };
 }
 
 // Page d'arrivée des corridors pour ce compte : son premier corridor hors Guinée, sinon la page

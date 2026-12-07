@@ -14,7 +14,11 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 // document et téléchargement, sans compte. L'accès repose sur la signature du lien.
 export default function DocumentPage() {
   // Document personnel (facture, reçu, devis) : jamais dans les moteurs de recherche
-  usePageMeta({ titre: 'Votre document', description: 'Votre document DSL Air Cargo à télécharger.', indexable: false });
+  usePageMeta({
+    titre: 'Votre document',
+    description: 'Votre document DSL Air Cargo à télécharger.',
+    indexable: false,
+  });
   const { token = '' } = useParams();
   const [doc, setDoc] = useState<DocumentSummary | null>(null);
   const [failed, setFailed] = useState(false);
@@ -30,7 +34,11 @@ export default function DocumentPage() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.18),transparent_70%)]" />
 
       <Link to="/" className="relative flex items-center gap-3">
-        <img src="/images/backgrounds/dsl-logo-96.webp" alt="" className="h-11 w-11 rounded-full bg-white object-cover" />
+        <img
+          src="/images/backgrounds/dsl-logo-96.webp"
+          alt=""
+          className="h-11 w-11 rounded-full bg-white object-cover"
+        />
         <span className="font-editorial text-2xl">DSL Air Cargo</span>
       </Link>
 
@@ -87,7 +95,13 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
   const isDevis = doc.type === 'devis' || doc.type === 'proforma';
   const Icon = doc.type === 'recu' ? Receipt : FileText;
   const titre =
-    doc.type === 'facture' ? 'Votre facture' : doc.type === 'recu' ? 'Votre reçu de paiement' : doc.type === 'devis' ? 'Votre devis' : 'Votre facture proforma';
+    doc.type === 'facture'
+      ? 'Votre facture'
+      : doc.type === 'recu'
+        ? 'Votre reçu de paiement'
+        : doc.type === 'devis'
+          ? 'Votre devis'
+          : 'Votre facture proforma';
   const validite = doc.validUntil
     ? new Date(doc.validUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
     : null;
@@ -109,21 +123,26 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
             <Icon size={21} />
           </span>
           <div>
-            <h1 className="font-label text-[11px] uppercase tracking-[0.2em] text-ember-400">
-              {titre}
-            </h1>
+            <h1 className="font-label text-[11px] uppercase tracking-[0.2em] text-ember-400">{titre}</h1>
             <p className="text-lg font-semibold">{doc.numero}</p>
           </div>
         </div>
 
         <div className="mt-6 rounded-2xl bg-white/[0.04] p-5">
-          <p className="text-xs text-slate-400">{isFacture ? 'Montant de la facture' : isDevis ? 'Montant total' : 'Montant reçu'}</p>
+          <p className="text-xs text-slate-400">
+            {isFacture ? 'Montant de la facture' : isDevis ? 'Montant total' : 'Montant reçu'}
+          </p>
           <p className="mt-1 text-3xl font-bold tabular-nums">
-            {formatNumber(doc.montant, centimes)} <span className="text-lg font-semibold text-slate-300">{doc.devise}</span>
+            {formatNumber(doc.montant, centimes)}{' '}
+            <span className="text-lg font-semibold text-slate-300">{doc.devise}</span>
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
             <span className="text-slate-400">
-              {isFacture || doc.type === 'proforma' ? `Émise le ${date}` : isDevis ? `Émis le ${date}` : `Payé le ${date}`}
+              {isFacture || doc.type === 'proforma'
+                ? `Émise le ${date}`
+                : isDevis
+                  ? `Émis le ${date}`
+                  : `Payé le ${date}`}
             </span>
             {isDevis ? (
               <span
@@ -136,14 +155,24 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
             ) : (
               <span
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                  solde ? 'bg-emerald-500/15 text-emerald-300' : 'bg-red-500/15 text-red-300'
+                  doc.acompte
+                    ? 'bg-amber-500/15 text-amber-300'
+                    : solde
+                      ? 'bg-emerald-500/15 text-emerald-300'
+                      : 'bg-red-500/15 text-red-300'
                 }`}
               >
-                {solde ? 'Facture soldée' : `Reste ${montantDocument(doc.reste, doc.devise)}`}
+                {doc.acompte ? 'Acompte' : solde ? 'Facture soldée' : `Reste ${montantDocument(doc.reste, doc.devise)}`}
               </span>
             )}
           </div>
-          {doc.type === 'recu' && <p className="mt-2 text-xs text-slate-400">Facture {doc.factureNumero}</p>}
+          {doc.type === 'recu' && (
+            <p className="mt-2 text-xs text-slate-400">
+              {doc.acompte
+                ? `Acompte sur le ${doc.factureNumero}, déduit de la facture à l'arrivée du lot`
+                : `Facture ${doc.factureNumero}`}
+            </p>
+          )}
         </div>
 
         <a

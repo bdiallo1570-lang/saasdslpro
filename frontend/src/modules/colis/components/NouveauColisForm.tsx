@@ -9,8 +9,9 @@ import { Card, Button, Input, Textarea, Select, StatCounter, notify } from '@/ui
 import { formatNumber } from '@/lib/format';
 import { z } from 'zod';
 import { nombrePositif, nombrePositifFacultatif, texteRequis, useValidation } from '@/lib/validation';
-import { useAuth } from '@/context/AuthContext';
-import { ESPACES, Espace, espaceInfo, espacesDe } from '@/layout/espaces';
+import { Espace, espaceInfo } from '@/layout/espaces';
+import { ReglementColis } from '@/modules/corridors/ReglementColis';
+import type { CorridorCode } from '@/modules/corridors/corridors.api';
 import { FlagIcon } from '@/modules/landing/network/FlagIcon';
 
 const DIVISEUR_VOLUMETRIQUE = 6000;
@@ -60,7 +61,7 @@ const schemaColis = z
 
 interface NouveauColisFormProps {
   onCreated?: (colis: Colis) => void;
-  // Destination imposée (espaces Europe, États-Unis, Canada : le colis part vers le corridor ouvert)
+  // Corridor de l'espace ouvert : le colis part vers ce corridor (Guinée par défaut)
   destinationFixe?: Espace;
 }
 
@@ -79,11 +80,9 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
   const [longueurCm, setLongueurCm] = useState('');
   const [largeurCm, setLargeurCm] = useState('');
   const [hauteurCm, setHauteurCm] = useState('');
-  // Destination du colis (Admin et Agent Chine travaillent pour tous les corridors) : elle fixe le
-  // tarif et la devise appliqués (Réglages de chaque corridor). Guinée par défaut.
-  const { user } = useAuth();
-  const destinations = espacesDe(user);
-  const [destination, setDestination] = useState<Espace>(destinationFixe ?? 'GN');
+  // Destination du colis : le corridor de l'espace ouvert (un colis enregistré dans l'espace Europe
+  // part vers l'Europe) ; elle fixe le tarif et la devise appliqués (Réglages de chaque corridor)
+  const destination: Espace = destinationFixe ?? 'GN';
   const devise = espaceInfo(destination).devise;
   const [categorie, setCategorie] = useState<PricingCategory>('STANDARD');
   // Prix au kilo négocié (catégorie Gros volume uniquement)
@@ -95,6 +94,8 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
   const [pricePerKg, setPricePerKg] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
+  // Acompte encaissé juste après l'enregistrement (corridors hors Guinée)
+  const [acompteOuvert, setAcompteOuvert] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdColis, setCreatedColis] = useState<Colis | null>(null);
   const { erreurs, valider, effacer, setErreurs } = useValidation(schemaColis);
@@ -198,6 +199,7 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
   }
 
   function resetForm() {
+    setAcompteOuvert(false);
     setCreatedColis(null);
     setClient(null);
     setDescription('');
@@ -240,53 +242,14 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
                 )}
               </div>
 
-              {destinationFixe && destinationFixe !== 'GN' && (
-                <p className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-night-800 dark:border-night-600 dark:bg-night-800 dark:text-slate-200">
-                  <FlagIcon code={destinationFixe} className="h-3.5 w-5" />
-                  <span>
-                    Destination : <strong>{espaceInfo(destinationFixe).label.replace('Chine → ', '')}</strong>
-                    <span className="text-slate-500 dark:text-slate-400">
-                      {' '}
-                      · tarif et devise ({devise}) du corridor
-                    </span>
-                  </span>
-                </p>
-              )}
-
-              {!destinationFixe && destinations.length > 1 && (
-                <fieldset>
-                  <legend className="block text-sm font-medium text-night-700 dark:text-slate-300 mb-1.5">
-                    Destination
-                  </legend>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {ESPACES.filter((e) => destinations.includes(e.code)).map((e) => {
-                      const choisie = e.code === destination;
-                      return (
-                        <button
-                          key={e.code}
-                          type="button"
-                          aria-pressed={choisie}
-                          onClick={() => {
-                            setDestination(e.code);
-                            setPrixNegocie('');
-                          }}
-                          className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors ${
-                            choisie
-                              ? 'border-cargo-400 bg-cargo-50 font-medium text-night-900 dark:border-cargo-500/60 dark:bg-cargo-500/10 dark:text-slate-100'
-                              : 'border-slate-300 text-slate-700 hover:border-slate-400 dark:border-night-600 dark:text-slate-300'
-                          }`}
-                        >
-                          <FlagIcon code={e.code} className="h-3.5 w-5" />
-                          {e.label.replace('Chine → ', '')}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Le tarif et la devise ({devise}) sont ceux de la destination.
-                  </p>
-                </fieldset>
-              )}
+              {/* Destination : le corridor de l'espace ouvert */}
+              <p className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-night-800 dark:border-night-600 dark:bg-night-800 dark:text-slate-200">
+                <FlagIcon code={destination} className="h-3.5 w-5" />
+                <span>
+                  Destination : <strong>{espaceInfo(destination).label.replace('Chine → ', '')}</strong>
+                  <span className="text-slate-500 dark:text-slate-400"> · tarif et devise ({devise}) du corridor</span>
+                </span>
+              </p>
 
               <Textarea
                 label="Description des marchandises"
@@ -514,6 +477,23 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
               Nouveau colis
             </Button>
           </div>
+
+          {/* Corridors Europe, États-Unis, Canada : le client peut payer dès le dépôt (acompte déduit
+              de la facture émise à l'arrivée du lot) */}
+          {destination !== 'GN' && (
+            <div className="print:hidden">
+              {acompteOuvert ? (
+                <Card className="p-4">
+                  <p className="mb-3 text-sm font-semibold text-night-900 dark:text-white">Acompte du client</p>
+                  <ReglementColis corridor={destination as CorridorCode} colisId={createdColis.id} />
+                </Card>
+              ) : (
+                <Button variant="secondary" fullWidth onClick={() => setAcompteOuvert(true)}>
+                  Encaisser un acompte
+                </Button>
+              )}
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

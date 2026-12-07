@@ -4,13 +4,19 @@ import { Spotlight, Tilt } from '@/ui';
 import { MARITIME } from './maritimeConfig';
 import { formatNumber } from '@/lib/format';
 import { maritimeOf, usePublicPricing } from '../publicPricing';
+import { formatMontant, OffreMaritime } from '../corridor/offre';
 
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 const ROWS = [
   { icon: Clock, label: 'Délai', air: 'Le plus rapide', sea: `≈ ${MARITIME.transitLabel}` },
   { icon: Scale, label: 'Facturation', air: 'Au kilo (poids réel)', sea: 'Au mètre cube (CBM)' },
-  { icon: Boxes, label: 'Idéal pour', air: 'Petits colis, urgences, e-commerce', sea: 'Meubles, machines, stock, gros volumes' },
+  {
+    icon: Boxes,
+    label: 'Idéal pour',
+    air: 'Petits colis, urgences, e-commerce',
+    sea: 'Meubles, machines, stock, gros volumes',
+  },
   {
     icon: Receipt,
     label: 'Tarif',
@@ -23,12 +29,48 @@ const ROWS = [
 
 // Deux cartes côte à côte. La carte « Bateau » porte une bordure lumineuse qui tourne en
 // continu (dégradé conique animé en CSS via @property, voir index.css).
-export function AirVsSea({ isDark }: { isDark: boolean }) {
-  const maritime = maritimeOf(usePublicPricing());
-  const prixMer = maritime ? `${formatNumber(maritime)} USD / m³ (fret)` : 'Sur devis, réponse rapide';
+// Avec `offre` (page d'un corridor) : délais, prix et devise du corridor ; sinon la Guinée.
+export function AirVsSea({ isDark, offre }: { isDark: boolean; offre?: OffreMaritime }) {
+  const maritimeGn = maritimeOf(usePublicPricing());
+  const prixMer = offre
+    ? offre.prixM3
+      ? `${formatMontant(offre.prixM3, offre.devise)} / m³ (fret)`
+      : 'Sur devis, réponse rapide'
+    : maritimeGn
+      ? `${formatNumber(maritimeGn)} USD / m³ (fret)`
+      : 'Sur devis, réponse rapide';
+  const lignes = offre
+    ? ROWS.map((row) =>
+        row.label === 'Délai'
+          ? {
+              ...row,
+              air: offre.delaiAerien ? `≈ ${offre.delaiAerien}` : row.air,
+              sea: offre.delaiMaritime ? `≈ ${offre.delaiMaritime}` : 'Sur devis',
+            }
+          : row.label === 'Dédouanement'
+            ? { ...row, sea: 'Sur devis' }
+            : row,
+      )
+    : ROWS;
   const cards = [
-    { key: 'air', title: 'Avion', icon: Plane, tagline: 'Quand chaque jour compte', featured: false, photo: '/images/freight/hold.webp', alt: 'Soute d’un avion cargo chargée de palettes de marchandises' },
-    { key: 'sea', title: 'Bateau', icon: Ship, tagline: 'Quand le volume compte', featured: true, photo: '/images/freight/port.webp', alt: 'Porte-conteneurs à quai de nuit, sous les grues de chargement' },
+    {
+      key: 'air',
+      title: 'Avion',
+      icon: Plane,
+      tagline: 'Quand chaque jour compte',
+      featured: false,
+      photo: '/images/freight/hold.webp',
+      alt: 'Soute d’un avion cargo chargée de palettes de marchandises',
+    },
+    {
+      key: 'sea',
+      title: 'Bateau',
+      icon: Ship,
+      tagline: 'Quand le volume compte',
+      featured: true,
+      photo: '/images/freight/port.webp',
+      alt: 'Porte-conteneurs à quai de nuit, sous les grues de chargement',
+    },
   ] as const;
 
   return (
@@ -71,14 +113,16 @@ export function AirVsSea({ isDark }: { isDark: boolean }) {
                 </div>
               </div>
               {card.featured && (
-                <span className={`rounded-full px-2.5 py-1 font-label text-[11px] uppercase tracking-[0.15em] ${isDark ? 'bg-cyan-400/15 text-cyan-300' : 'bg-cyan-100 text-cyan-800'}`}>
+                <span
+                  className={`rounded-full px-2.5 py-1 font-label text-[11px] uppercase tracking-[0.15em] ${isDark ? 'bg-cyan-400/15 text-cyan-300' : 'bg-cyan-100 text-cyan-800'}`}
+                >
                   Nouveau
                 </span>
               )}
             </div>
 
             <dl className="relative mt-7 space-y-1">
-              {ROWS.map((row, r) => {
+              {lignes.map((row, r) => {
                 const RowIcon = row.icon;
                 return (
                   <motion.div
@@ -89,8 +133,13 @@ export function AirVsSea({ isDark }: { isDark: boolean }) {
                     transition={{ duration: 0.6, delay: 0.15 + r * 0.08, ease: EASE_OUT }}
                     className={`flex items-start gap-3 border-t py-3.5 ${isDark ? 'border-white/[0.07]' : 'border-slate-100'}`}
                   >
-                    <dt className={`flex w-[8.75rem] shrink-0 items-start gap-3 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                      <RowIcon size={16} className={`mt-0.5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`} />
+                    <dt
+                      className={`flex w-[8.75rem] shrink-0 items-start gap-3 text-sm ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+                    >
+                      <RowIcon
+                        size={16}
+                        className={`mt-0.5 shrink-0 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
+                      />
                       {row.label}
                     </dt>
                     <dd className={`text-sm font-medium ${isDark ? 'text-slate-100' : 'text-night-900'}`}>

@@ -2,6 +2,17 @@ import { z } from 'zod';
 
 // Validation des entrées des corridors Europe, États-Unis et Canada (montants au centime)
 
+export const METHODES_PAIEMENT = [
+  'ESPECES',
+  'VIREMENT',
+  'CARTE',
+  'CHEQUE',
+  'INTERAC',
+  'ZELLE',
+  'MOBILE_MONEY',
+  'AUTRE',
+] as const;
+
 export const corridorCodeSchema = z
   .string()
   .transform((v) => v.toUpperCase())
@@ -56,7 +67,7 @@ export const annulationSchema = z.object({
 
 export const paiementCorridorSchema = z.object({
   montant: z.coerce.number().positive('Le montant doit être supérieur à 0.'),
-  methode: z.enum(['ESPECES', 'VIREMENT', 'CARTE', 'CHEQUE', 'INTERAC', 'ZELLE', 'MOBILE_MONEY', 'AUTRE']),
+  methode: z.enum(METHODES_PAIEMENT),
   reference: z.string().trim().max(100).optional(),
   // Pas de date future (contrôle à chaque requête, pas figé au démarrage du serveur ; un jour de
   // marge pour les fuseaux horaires de l'Europe et de l'Amérique du Nord)
@@ -113,3 +124,12 @@ export const livraisonReglagesSchema = z.object({
   transporteurs: z.array(z.string().trim().min(2, 'Nom de transporteur trop court.').max(80)).max(30),
 });
 export type LivraisonReglagesInput = z.infer<typeof livraisonReglagesSchema>;
+
+// Page publique du corridor : pays couverts, délais annoncés, moyens de paiement acceptés
+export const pagePubliqueSchema = z.object({
+  couverture: texte(120),
+  delaiAerien: texte(60),
+  delaiMaritime: texte(60),
+  moyensPaiement: z.array(z.enum(METHODES_PAIEMENT)).max(METHODES_PAIEMENT.length),
+});
+export type PagePubliqueInput = z.infer<typeof pagePubliqueSchema>;

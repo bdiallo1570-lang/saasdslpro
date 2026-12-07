@@ -142,6 +142,9 @@ export async function getColisByTrackingId(trackingId: string) {
       client: true,
       lot: true,
       facture: { include: { paiements: { where: { deletedAt: null } } } },
+      // Corridors Europe, États-Unis, Canada : facture du corridor et acomptes (statut de paiement)
+      corridorFacture: { select: { status: true, totalTtc: true, paiements: { select: { montant: true } } } },
+      acomptesCorridor: { where: { factureId: null }, select: { montant: true } },
     },
   });
 }
@@ -163,6 +166,9 @@ export async function listColis(params: { lotId?: string; clientId?: string; sta
     include: {
       client: true,
       facture: { include: { paiements: { where: { deletedAt: null } } } },
+      // Corridors Europe, États-Unis, Canada : facture du corridor et acomptes (statut de paiement)
+      corridorFacture: { select: { status: true, totalTtc: true, paiements: { select: { montant: true } } } },
+      acomptesCorridor: { where: { factureId: null }, select: { montant: true } },
     },
   });
 
@@ -253,13 +259,19 @@ export async function updateColisStatus(trackingId: string, status: string, user
 export async function updateColisPrice(trackingId: string, nouveauMontant: number, motif: string, userId: string) {
   const colis = await prisma.colis.findFirst({
     where: { trackingId, deletedAt: null },
-    include: { facture: { include: { paiements: { where: { deletedAt: null } } } } },
+    include: {
+      facture: { include: { paiements: { where: { deletedAt: null } } } },
+      corridorFacture: { select: { paiements: { select: { id: true } } } },
+      acomptesCorridor: { select: { id: true } },
+    },
   });
   if (!colis) {
     throw new PricingError('Colis introuvable.', 404);
   }
 
-  if (colis.facture && colis.facture.paiements.length > 0) {
+  // Corridors : un acompte ou un paiement de la facture du corridor verrouille aussi le prix
+  const payeCorridor = colis.acomptesCorridor.length > 0 || (colis.corridorFacture?.paiements.length ?? 0) > 0;
+  if ((colis.facture && colis.facture.paiements.length > 0) || payeCorridor) {
     throw new PricingError('Impossible de modifier le prix : un paiement a déjà été enregistré sur ce colis.', 409);
   }
 

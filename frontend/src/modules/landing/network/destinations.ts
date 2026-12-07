@@ -13,6 +13,8 @@ export type DestinationCode = 'GN' | 'EU' | 'US' | 'CA';
 export interface Destination {
   code: DestinationCode;
   nom: string;
+  // Adresse de la page du corridor sur le site (« / » : l'accueil, qui présente la Guinée)
+  chemin: string;
   // Pays ou villes couverts, affichés sous le nom
   couverture: string;
   // Étiquette et position [longitude, latitude] sur le globe
@@ -26,13 +28,35 @@ export const DESTINATIONS: Destination[] = [
   {
     code: 'GN',
     nom: 'Guinée',
+    chemin: '/',
     couverture: 'Conakry · entrepôt de Madina',
     repere: 'Conakry',
     position: [-13.68, 9.64],
   },
-  { code: 'EU', nom: 'Europe', couverture: 'France · Belgique', repere: 'Europe', position: [3.2, 49.4] },
-  { code: 'US', nom: 'États-Unis', couverture: 'Amérique du Nord', repere: 'États-Unis', position: [-86, 38.5] },
-  { code: 'CA', nom: 'Canada', couverture: 'Amérique du Nord', repere: 'Canada', position: [-73.6, 47] },
+  {
+    code: 'EU',
+    nom: 'Europe',
+    chemin: '/europe',
+    couverture: 'France · Belgique',
+    repere: 'Europe',
+    position: [3.2, 49.4],
+  },
+  {
+    code: 'US',
+    nom: 'États-Unis',
+    chemin: '/etats-unis',
+    couverture: 'Amérique du Nord',
+    repere: 'États-Unis',
+    position: [-86, 38.5],
+  },
+  {
+    code: 'CA',
+    nom: 'Canada',
+    chemin: '/canada',
+    couverture: 'Amérique du Nord',
+    repere: 'Canada',
+    position: [-73.6, 47],
+  },
 ];
 
 // Numéro WhatsApp principal (Conakry) : contact par défaut quand un corridor n'a pas le sien
@@ -45,9 +69,20 @@ export interface CorridorPublic {
   nom: string;
   devise: string;
   whatsapp: string | null;
+  email: string | null;
   standardKg: number | null;
   sensibleKg: number | null;
   maritimeM3: number | null;
+  // Taxe appliquée aux factures du corridor (0 = aucune) et forfait de livraison à domicile par colis
+  tauxTva: number;
+  libelleTaxe: string;
+  fraisLivraison: number | null;
+  transporteurs: string[];
+  // Saisis dans les Réglages du corridor (« Page publique du site ») ; null = non renseigné
+  couverture: string | null;
+  delaiAerien: string | null;
+  delaiMaritime: string | null;
+  moyensPaiement: string[];
 }
 
 type CorridorsState = { status: 'loading' } | { status: 'ready'; corridors: CorridorPublic[] } | { status: 'error' };
@@ -124,15 +159,45 @@ export function prixDestination(
   }
   if (corridors.status === 'loading') return { aerien: undefined, maritime: undefined, whatsapp: WHATSAPP_PRINCIPAL };
   const c = corridors.status === 'ready' ? corridors.corridors.find((x) => x.code === code) : undefined;
-  const chiffres = c?.whatsapp?.replace(/\D/g, '');
   return {
     aerien: c?.standardKg ? `${formatPrixDevise(c.standardKg, c.devise)}/kg` : null,
     maritime: c?.maritimeM3 ? `${formatPrixDevise(c.maritimeM3, c.devise)}/m³` : null,
-    whatsapp: chiffres && chiffres.length >= 8 ? chiffres : WHATSAPP_PRINCIPAL,
+    whatsapp: whatsappDe(c),
   };
 }
 
 export function lienContactWhatsApp(numero: string, destination: string) {
   const message = `Bonjour DSL Air Cargo, je souhaite des informations sur un envoi Chine → ${destination}.`;
   return `https://wa.me/${numero}?text=${encodeURIComponent(message)}`;
+}
+
+// Numéro WhatsApp d'un corridor (chiffres seuls), le numéro principal s'il n'en a pas de valable
+export function whatsappDe(c: Pick<CorridorPublic, 'whatsapp'> | undefined) {
+  const chiffres = c?.whatsapp?.replace(/\D/g, '');
+  return chiffres && chiffres.length >= 8 ? chiffres : WHATSAPP_PRINCIPAL;
+}
+
+// Destination affichée par la landing selon l'adresse (« / » et les liens courts : la Guinée)
+export function destinationDuChemin(pathname: string): DestinationCode {
+  return DESTINATIONS.find((d) => d.chemin !== '/' && d.chemin === pathname.replace(/\/+$/, ''))?.code ?? 'GN';
+}
+
+// Destination choisie par le visiteur, retenue pour sa prochaine visite (navigateur seulement)
+const CLE_DESTINATION = 'dsl_destination';
+
+export function destinationRetenue(): DestinationCode | null {
+  try {
+    const v = localStorage.getItem(CLE_DESTINATION);
+    return DESTINATIONS.some((d) => d.code === v) ? (v as DestinationCode) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function retenirDestination(code: DestinationCode) {
+  try {
+    localStorage.setItem(CLE_DESTINATION, code);
+  } catch {
+    // Navigation privée : le choix n'est simplement pas retenu
+  }
 }

@@ -1,6 +1,6 @@
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 
-export type ForeignCurrency = 'USD' | 'EUR' | 'CNY';
+export type ForeignCurrency = 'USD' | 'EUR' | 'CNY' | 'CAD';
 
 export interface ExchangeRate {
   id: string;

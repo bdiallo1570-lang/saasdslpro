@@ -88,6 +88,8 @@ export default function ExchangeRatesPage() {
             <option value="USD">USD</option>
             <option value="EUR">EUR</option>
             <option value="CNY">CNY</option>
+            {/* Corridor Chine → Canada (dashboard global : conversion des montants en CAD) */}
+            <option value="CAD">CAD</option>
           </Select>
           <Input
             label="Taux vers GNF"

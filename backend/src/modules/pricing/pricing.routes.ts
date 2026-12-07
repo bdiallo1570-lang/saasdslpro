@@ -38,19 +38,41 @@ pricingRouter.get(
   }),
 );
 
-// Public : destinations Europe, États-Unis et Canada présentées sur la landing, avec leurs prix
-// « à partir de » lus dans les tarifs actifs de chaque corridor (null tant que l'Admin ne les a pas
-// saisis : le site affiche alors « Sur devis »). Seuls le nom, la devise, le WhatsApp de contact
-// et les prix sont publiés ; l'identité légale et les coordonnées bancaires restent privées.
+// Public : destinations Europe, États-Unis et Canada présentées sur le site (cartes de l'accueil et
+// page de chaque corridor), avec leurs prix lus dans les tarifs actifs de chaque corridor (null tant
+// que l'Admin ne les a pas saisis : le site affiche alors « Sur devis »). Sont publiés : nom, devise,
+// contacts, prix, taxe, forfait et transporteurs de livraison, pays couverts, délais et moyens de
+// paiement ; l'identité légale et les coordonnées bancaires restent privées.
 pricingRouter.get(
   '/corridors',
   consultationPubliqueLimiter,
   asyncHandler(async (_req, res) => {
     const profils = await prisma.corridorProfil.findMany({
-      select: { code: true, nom: true, devise: true, whatsapp: true },
+      select: {
+        code: true,
+        nom: true,
+        devise: true,
+        whatsapp: true,
+        email: true,
+        tauxTva: true,
+        libelleTaxe: true,
+        fraisLivraison: true,
+        transporteurs: true,
+        couverture: true,
+        delaiAerien: true,
+        delaiMaritime: true,
+        moyensPaiement: true,
+      },
       orderBy: { code: 'asc' },
     });
-    const data = await Promise.all(profils.map(async (p) => ({ ...p, ...(await getTarifs(p.code)) })));
+    const data = await Promise.all(
+      profils.map(async (p) => ({
+        ...p,
+        tauxTva: Number(p.tauxTva),
+        fraisLivraison: p.fraisLivraison === null ? null : Number(p.fraisLivraison),
+        ...(await getTarifs(p.code)),
+      })),
+    );
     return res.status(200).json({ success: true, data, error: null });
   }),
 );

@@ -12,7 +12,8 @@ export const ROLE_NAMES = {
 export type RoleName = (typeof ROLE_NAMES)[keyof typeof ROLE_NAMES];
 
 export const ROLE_DASHBOARD_ROUTE: Record<string, string> = {
-  [ROLE_NAMES.ADMIN]: '/dashboard/financier',
+  // Admin : la Vue globale (tous les corridors) ; le Dashboard financier est l'accueil de l'espace Guinée
+  [ROLE_NAMES.ADMIN]: '/vue-globale',
   [ROLE_NAMES.AGENT_CHINE]: '/reception',
   [ROLE_NAMES.AGENT_GUINEE]: '/caisse',
   [ROLE_NAMES.AGENT_DESTINATION]: '/corridors',
