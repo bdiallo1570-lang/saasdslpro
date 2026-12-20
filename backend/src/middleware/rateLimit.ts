@@ -19,11 +19,14 @@ export const otpVerifyRateLimiter = rateLimit({
   handler: jsonRateLimitResponse('Trop de tentatives. Réessayez dans quelques minutes.'),
 });
 
-// Connexion par mot de passe — 10 tentatives/15 min par IP, pour freiner le brute-force sans
+// Connexion par mot de passe — 10 échecs/15 min par IP, pour freiner le brute-force sans
 // bloquer un utilisateur qui enchaîne quelques essais légitimes (clavier, mauvais champ...).
+// Seuls les échecs comptent : plusieurs agents derrière la même box (agence de Madina) peuvent
+// se connecter normalement le matin sans se bloquer les uns les autres.
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, data: null, error: 'Trop de tentatives de connexion. Réessayez dans quelques minutes.' },
