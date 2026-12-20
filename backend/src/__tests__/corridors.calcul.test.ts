@@ -7,6 +7,7 @@ import {
   resteAPayer,
   statutFacture,
   TarifsCorridor,
+  verifierTransport,
 } from '@/modules/corridors/corridors.calcul';
 import { montantEnLettresCentimes } from '@/lib/montantEnLettres';
 
@@ -106,5 +107,30 @@ describe('corridors : totaux, taxe et statut', () => {
     expect(montantEnLettresCentimes(200, 'EUR')).toBe('Deux cents euros');
     expect(montantEnLettresCentimes(1.01, 'CAD')).toBe('Un dollar canadien et un cent');
     expect(montantEnLettresCentimes(45.5, 'USD')).toBe('Quarante-cinq dollars américains et cinquante cents');
+  });
+});
+
+describe('corridors : voie maritime', () => {
+  it('chiffre le dédouanement au m³ et refuse sans tarif', () => {
+    const [fret, dedouanement] = calc(
+      [
+        { type: 'MARITIME', quantite: 2 },
+        { type: 'DEDOUANEMENT', quantite: 2 },
+      ],
+      { ...TARIFS, dedouanementM3: 45.25 },
+    );
+    expect(fret.montant).toBe(620);
+    expect(dedouanement).toMatchObject({ unite: 'm³', prixUnitaire: 45.25, montant: 90.5 });
+    expect(dedouanement.libelle).toContain('Dédouanement');
+    expect(() => calc([{ type: 'DEDOUANEMENT', quantite: 1 }])).toThrow(CorridorCalculError);
+  });
+
+  it('sépare les lignes aériennes et maritimes selon la voie du document', () => {
+    expect(() =>
+      verifierTransport([{ type: 'MARITIME' }, { type: 'DEDOUANEMENT' }, { type: 'LIBRE' }], 'MARITIME'),
+    ).not.toThrow();
+    expect(() => verifierTransport([{ type: 'AERIEN_STANDARD' }, { type: 'LIBRE' }], 'AERIEN')).not.toThrow();
+    expect(() => verifierTransport([{ type: 'AERIEN_STANDARD' }], 'MARITIME')).toThrow(CorridorCalculError);
+    expect(() => verifierTransport([{ type: 'MARITIME' }], 'AERIEN')).toThrow(/section Maritime/);
   });
 });

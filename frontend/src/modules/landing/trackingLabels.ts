@@ -16,9 +16,17 @@ const LIBELLES_AUTRES_CORRIDORS: Record<string, string> = {
   DISPONIBLE_ENTREPOT: 'Prêt à livrer',
 };
 
-// Libellé du statut d'un colis selon sa destination (Guinée par défaut)
-export function libelleStatutColis(status: string, corridor?: string | null) {
+// Libellés de la voie maritime (le lot est un conteneur, le voyage se fait en mer)
+const LIBELLES_MARITIMES: Record<string, string> = {
+  ASSIGNE_LOT: 'Mis en conteneur',
+  ENVOLE: 'En mer',
+  ARRIVE: 'Arrivé au port',
+};
+
+// Libellé du statut d'un colis selon sa destination (Guinée par défaut) et sa voie
+export function libelleStatutColis(status: string, corridor?: string | null, transport?: string | null) {
   return (
+    (transport === 'MARITIME' ? LIBELLES_MARITIMES[status] : undefined) ??
     (corridor && corridor !== 'GN' ? LIBELLES_AUTRES_CORRIDORS[status] : undefined) ??
     COLIS_STATUS_LABELS[status] ??
     status

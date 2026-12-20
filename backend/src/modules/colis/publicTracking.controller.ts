@@ -31,6 +31,9 @@ export async function publicTrackColisHandler(req: Request, res: Response) {
       status: colis.status,
       // Destination (corridor) et, hors Guinée, livraison à domicile (transporteur, suivi)
       destination: ({ GN: 'Guinée', EU: 'Europe', US: 'États-Unis', CA: 'Canada' } as const)[colis.corridor],
+      // Voie : par avion ou par bateau (libellés « En mer », « Arrivé au port »…)
+      transport: colis.transport,
+      corridor: colis.corridor,
       livraison: colis.livraison,
       createdAt: colis.createdAt,
       lot: colis.lot

@@ -39,6 +39,13 @@ describe('synthese (résultat et marge)', () => {
     expect(s.marge).toBeCloseTo(0.6);
   });
 
+  it('les dépenses maritimes entrent dans les dépenses et le résultat', () => {
+    const s = synthese({ ...vide(), encaisseHt: 1000, depensesLots: 200, depensesMaritimes: 300 });
+    expect(s.depensesMaritimes).toBe(300);
+    expect(s.depenses).toBe(500);
+    expect(s.resultat).toBe(500);
+  });
+
   it('sans encaissement : pas de marge (évite la division par zéro)', () => {
     const s = synthese({ ...vide(), depensesLots: 50 });
     expect(s.resultat).toBe(-50);

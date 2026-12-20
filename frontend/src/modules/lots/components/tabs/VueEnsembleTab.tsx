@@ -1,15 +1,25 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Wallet, PackageCheck, Receipt, TrendingUp, FileDown } from 'lucide-react';
-import { Lot, LotStatus, LOT_STATUS_LABELS, setLotFlightInfo, updateLotStatus, assignColisToLot } from '../../lots.api';
+import {
+  Lot,
+  LotStatus,
+  libelleStatutLot,
+  setLotFlightInfo,
+  setEmbarquementMaritime,
+  updateLotStatus,
+  assignColisToLot,
+} from '../../lots.api';
 import { RentabiliteLot, downloadBilanPdf, formatMontantLot } from '../../rentabilite.api';
 import { useEspace } from '@/layout/espaces';
 import { Colis, dateReceptionEffective } from '@/modules/colis/colis.api';
+import { LienColis } from '@/modules/colis/components/LienColis';
 import { useAuth } from '@/context/AuthContext';
 import { Card, Button, Badge, Input, StatCard, notify } from '@/ui';
 import { formatNumber } from '@/lib/format';
 import { z } from 'zod';
 import { useValidation } from '@/lib/validation';
+import { extractErrorMessage } from '@/lib/apiClient';
 
 const STATUS_ORDER: LotStatus[] = [
   'EN_RECEPTION',
@@ -40,15 +50,25 @@ export function VueEnsembleTab({
 }: VueEnsembleTabProps) {
   const { espace } = useEspace();
   const enGuinee = espace === 'GN';
+  // Conteneur de l'onglet Maritime : embarquement (navire, BL…) au lieu du vol, volumes au lieu des poids
+  const maritime = lot.transport === 'MARITIME';
+  const mesure = (c: Colis) =>
+    maritime
+      ? `${Number(c.volumeFactureM3 ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m³`
+      : `${c.poidsReelKg} kg`;
   // Chiffres du lot dans sa devise (GNF en Guinée, devise du corridor ailleurs)
   const formatGnf = (value: number) => formatMontantLot(value, rentabilite?.devise);
-  // Hors Guinée, « En entrepôt » devient « Prêt à livrer » (livraison à domicile)
-  const libelleLot = (s: LotStatus) => (!enGuinee && s === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[s]);
+  // Hors Guinée, « En entrepôt » devient « Prêt à livrer » (livraison à domicile) ; en mer pour un conteneur
+  const libelleLot = (s: LotStatus) => libelleStatutLot(s, espace, lot.transport);
   const etapes = STATUS_ORDER;
   const { user } = useAuth();
   const [selectedColisIds, setSelectedColisIds] = useState<string[]>([]);
   const [flightNumber, setFlightNumber] = useState(lot.flightNumber ?? '');
   const [departureDate, setDepartureDate] = useState('');
+  const [navire, setNavire] = useState(lot.navire ?? '');
+  const [numeroConteneur, setNumeroConteneur] = useState(lot.numeroConteneur ?? '');
+  const [numeroBl, setNumeroBl] = useState(lot.numeroBl ?? '');
+  const [transitJours, setTransitJours] = useState('45');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [exportingRapport, setExportingRapport] = useState(false);
@@ -64,7 +84,7 @@ export function VueEnsembleTab({
       await assignColisToLot(lot.id, selectedColisIds);
       setSelectedColisIds([]);
       await onRefresh();
-      notify.success('Colis assignés au lot avec succès.');
+      notify.success(maritime ? 'Colis mis dans le conteneur.' : 'Colis assignés au lot avec succès.');
     } finally {
       setSaving(false);
     }
@@ -93,6 +113,41 @@ export function VueEnsembleTab({
     }
   }
 
+  const vMer = useValidation(
+    z.object({
+      navire: z.string().trim().min(2, 'Le nom du navire est requis.'),
+      numeroConteneur: z.string().trim().min(4, 'Le numéro de conteneur est requis.'),
+      departureDate: z.string().min(1, 'La date de départ est requise.'),
+      transitJours: z.string().refine((v) => {
+        const n = Number(v);
+        return Number.isInteger(n) && n > 0 && n <= 120;
+      }, 'Durée en jours, de 1 à 120.'),
+    }),
+  );
+
+  async function handleEmbarquement() {
+    if (!vMer.valider({ navire, numeroConteneur, departureDate, transitJours })) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await setEmbarquementMaritime(lot.id, {
+        navire: navire.trim(),
+        numeroConteneur: numeroConteneur.trim(),
+        numeroBl: numeroBl.trim() || undefined,
+        departureDate: new Date(departureDate).toISOString(),
+        transitJours: Number(transitJours),
+      });
+      await onRefresh();
+      notify.success('Embarquement enregistré : le conteneur est en mer.');
+    } catch (err) {
+      const message = extractErrorMessage(err);
+      setError(message);
+      notify.error(message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleAdvanceStatus(next: LotStatus) {
     setSaving(true);
     try {
@@ -115,7 +170,7 @@ export function VueEnsembleTab({
 
   return (
     <div className="space-y-6">
-      {(user?.role === 'Admin' || user?.role === (enGuinee ? 'Agent Guinée' : 'Agent destination')) && (
+      {!maritime && (user?.role === 'Admin' || user?.role === (enGuinee ? 'Agent Guinée' : 'Agent destination')) && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
@@ -166,56 +221,138 @@ export function VueEnsembleTab({
         </motion.div>
       )}
 
-      <Card className="p-5">
-        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Informations de vol</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Input
-            label="Numéro de vol"
-            type="text"
-            value={flightNumber}
-            error={vVol.erreurs.flightNumber}
-            onChange={(e) => {
-              setFlightNumber(e.target.value);
-              vVol.effacer('flightNumber');
-            }}
-          />
-          <Input
-            label="Date d'embarquement"
-            type="datetime-local"
-            value={departureDate}
-            error={vVol.erreurs.departureDate}
-            onChange={(e) => {
-              setDepartureDate(e.target.value);
-              vVol.effacer('departureDate');
-            }}
-          />
-          <div className="flex items-end">
-            <Button variant="primary" loading={saving} disabled={saving} onClick={handleSetFlightInfo} fullWidth>
-              Enregistrer
-            </Button>
+      {maritime ? (
+        <Card className="p-5">
+          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Embarquement</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Input
+              label="Navire"
+              type="text"
+              value={navire}
+              error={vMer.erreurs.navire}
+              placeholder="Ex : MSC Aurora"
+              onChange={(e) => {
+                setNavire(e.target.value);
+                vMer.effacer('navire');
+              }}
+            />
+            <Input
+              label="N° de conteneur"
+              type="text"
+              value={numeroConteneur}
+              error={vMer.erreurs.numeroConteneur}
+              placeholder="Ex : MSCU1234567"
+              onChange={(e) => {
+                setNumeroConteneur(e.target.value.toUpperCase());
+                vMer.effacer('numeroConteneur');
+              }}
+            />
+            <Input
+              label="N° de connaissement (BL, optionnel)"
+              type="text"
+              value={numeroBl}
+              onChange={(e) => setNumeroBl(e.target.value.toUpperCase())}
+            />
+            <Input
+              label="Date de départ"
+              type="datetime-local"
+              value={departureDate}
+              error={vMer.erreurs.departureDate}
+              onChange={(e) => {
+                setDepartureDate(e.target.value);
+                vMer.effacer('departureDate');
+              }}
+            />
+            <Input
+              label="Durée de traversée (jours)"
+              type="number"
+              min="1"
+              max="120"
+              value={transitJours}
+              error={vMer.erreurs.transitJours}
+              onChange={(e) => {
+                setTransitJours(e.target.value);
+                vMer.effacer('transitJours');
+              }}
+            />
+            <div className="flex items-end">
+              <Button variant="primary" loading={saving} disabled={saving} onClick={handleEmbarquement} fullWidth>
+                Enregistrer
+              </Button>
+            </div>
           </div>
-        </div>
-        {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
-        {lot.estimatedArrival && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">
-            ETA Conakry estimée :{' '}
-            <span className="font-medium text-night-700 dark:text-slate-200">
-              {new Date(lot.estimatedArrival).toLocaleString('fr-FR')}
-            </span>
+          {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
+          {lot.estimatedArrival && (
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">
+              Arrivée estimée au port :{' '}
+              <span className="font-medium text-night-700 dark:text-slate-200">
+                {new Date(lot.estimatedArrival).toLocaleDateString('fr-FR', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </span>
+            </p>
+          )}
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+            À l'étape « {libelleLot('EN_ENTREPOT')} », chaque client reçoit sa facture maritime (fret au m³
+            {enGuinee ? ', dédouanement compris' : ''}).
           </p>
-        )}
-        {user?.role === 'Admin' && lot.tauxVersGnfFige && (
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Taux figé de ce lot :{' '}
-            <span className="font-medium text-night-700 dark:text-slate-200">
-              1 {lot.tauxDeviseOrigine} = {formatNumber(Number(lot.tauxVersGnfFige))} GNF
-            </span>
-          </p>
-        )}
-      </Card>
+        </Card>
+      ) : (
+        <Card className="p-5">
+          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Informations de vol</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              label="Numéro de vol"
+              type="text"
+              value={flightNumber}
+              error={vVol.erreurs.flightNumber}
+              onChange={(e) => {
+                setFlightNumber(e.target.value);
+                vVol.effacer('flightNumber');
+              }}
+            />
+            <Input
+              label="Date d'embarquement"
+              type="datetime-local"
+              value={departureDate}
+              error={vVol.erreurs.departureDate}
+              onChange={(e) => {
+                setDepartureDate(e.target.value);
+                vVol.effacer('departureDate');
+              }}
+            />
+            <div className="flex items-end">
+              <Button variant="primary" loading={saving} disabled={saving} onClick={handleSetFlightInfo} fullWidth>
+                Enregistrer
+              </Button>
+            </div>
+          </div>
+          {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
+          {lot.estimatedArrival && (
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">
+              ETA Conakry estimée :{' '}
+              <span className="font-medium text-night-700 dark:text-slate-200">
+                {new Date(lot.estimatedArrival).toLocaleString('fr-FR')}
+              </span>
+            </p>
+          )}
+          {user?.role === 'Admin' && lot.tauxVersGnfFige && (
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              Taux figé de ce lot :{' '}
+              <span className="font-medium text-night-700 dark:text-slate-200">
+                1 {lot.tauxDeviseOrigine} = {formatNumber(Number(lot.tauxVersGnfFige))} GNF
+              </span>
+            </p>
+          )}
+        </Card>
+      )}
 
       <Card className="p-5">
-        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Statut du lot</h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
+          {maritime ? 'Statut du conteneur' : 'Statut du lot'}
+        </h2>
         <div className="flex flex-wrap gap-2">
           {etapes.map((s, idx) => (
             <motion.div key={s} layout transition={{ duration: 0.25 }}>
@@ -238,17 +375,17 @@ export function VueEnsembleTab({
 
       <Card className="p-5">
         <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
-          Colis du manifeste ({lot.colis?.length ?? 0})
+          {maritime ? 'Colis du conteneur' : 'Colis du manifeste'} ({lot.colis?.length ?? 0})
         </h2>
         {lot.colis && lot.colis.length > 0 ? (
           <div className="divide-y divide-slate-100 dark:divide-night-700">
             {lot.colis.map((c) => (
               <div key={c.id} className="py-2 flex justify-between text-sm">
                 <span className="text-night-800 dark:text-slate-200">
-                  {c.trackingId} — {c.client.fullName}
+                  <LienColis trackingId={c.trackingId} /> — {c.client.fullName}
                 </span>
                 <span className="text-slate-500 dark:text-slate-400">
-                  {c.poidsReelKg} kg ·{' '}
+                  {mesure(c)} ·{' '}
                   {new Date(dateReceptionEffective(c)).toLocaleDateString('fr-FR', {
                     day: '2-digit',
                     month: '2-digit',
@@ -259,12 +396,16 @@ export function VueEnsembleTab({
             ))}
           </div>
         ) : (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Aucun colis assigné à ce lot.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {maritime ? 'Aucun colis dans ce conteneur.' : 'Aucun colis assigné à ce lot.'}
+          </p>
         )}
       </Card>
 
       <Card className="p-5">
-        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Assigner des colis en attente</h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
+          {maritime ? 'Mettre des colis maritimes en conteneur' : 'Assigner des colis en attente'}
+        </h2>
         {unassignedColis.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400">Aucun colis en attente d'assignation.</p>
         ) : (
@@ -286,7 +427,7 @@ export function VueEnsembleTab({
                     className="rounded border-slate-300 text-sky-500 focus:ring-sky-400 dark:border-night-600 dark:bg-night-700"
                   />
                   <span className="text-night-800 dark:text-slate-200">
-                    {c.trackingId} — {c.client.fullName} ({c.poidsReelKg} kg)
+                    <LienColis trackingId={c.trackingId} /> — {c.client.fullName} ({mesure(c)})
                   </span>
                 </label>
               ))}
@@ -297,7 +438,7 @@ export function VueEnsembleTab({
               disabled={saving || selectedColisIds.length === 0}
               onClick={handleAssign}
             >
-              Assigner au lot ({selectedColisIds.length})
+              {maritime ? 'Mettre en conteneur' : 'Assigner au lot'} ({selectedColisIds.length})
             </Button>
           </>
         )}

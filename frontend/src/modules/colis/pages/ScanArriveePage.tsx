@@ -2,22 +2,19 @@ import { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Keyboard, QrCode } from 'lucide-react';
 import { QrScanner } from '../components/QrScanner';
-import {
-  scanColis,
-  marquerColisLivre,
-  reportWeightDiscrepancy,
-  updateColisStatus,
-  ScanResult,
-} from '../colis.api';
+import { LienColis } from '../components/LienColis';
+import { scanColis, marquerColisLivre, reportWeightDiscrepancy, updateColisStatus, ScanResult } from '../colis.api';
 import { relancerClient } from '@/modules/paiements/paiements.api';
 import { debloquerLivraison } from '@/modules/factures/factures.api';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { useAuth } from '@/context/AuthContext';
-import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
+import { libelleStatutColis } from '@/modules/landing/trackingLabels';
+import { relancerFacture } from '@/modules/corridors/corridors.api';
 import { Button, Card, Input, notify } from '@/ui';
 import { formatNumber } from '@/lib/format';
 import { z } from 'zod';
 import { numeroSuivi, useValidation } from '@/lib/validation';
+import { estCheminMaritime } from '@/lib/voie';
 
 // Progression de statut côté Guinée : arrivée → dédouanement → disponible entrepôt (Conakry).
 // Chaque étape n'affiche que le passage suivant, jamais de retour en arrière ni de saut.
@@ -90,7 +87,9 @@ export default function ScanArriveePage() {
     if (!result) return;
     setLoading(true);
     try {
-      await relancerClient(result.client.id);
+      // Colis maritime : relance de sa facture maritime (reste à payer en USD), sinon solde GNF du client
+      if (maritime && result.facture) await relancerFacture(result.colis.corridor ?? 'GN', result.facture.id);
+      else await relancerClient(result.client.id);
       notify.success('Message de relance envoyé sur WhatsApp.');
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -123,7 +122,9 @@ export default function ScanArriveePage() {
     setUpdatingStatus(true);
     try {
       await updateColisStatus(result.colis.trackingId, nextStatus);
-      notify.success(`Statut mis à jour : « ${COLIS_STATUS_LABELS[nextStatus] ?? nextStatus} ».`);
+      notify.success(
+        `Statut mis à jour : « ${libelleStatutColis(nextStatus, result.colis.corridor, result.colis.transport)} ».`,
+      );
       const refreshed = await scanColis(result.colis.trackingId);
       setResult(refreshed);
     } catch (err) {
@@ -148,6 +149,9 @@ export default function ScanArriveePage() {
       setLoading(false);
     }
   }
+
+  const maritime = result?.colis.transport === 'MARITIME';
+  const libelleStatut = (status: string) => libelleStatutColis(status, result?.colis.corridor, result?.colis.transport);
 
   return (
     <div className="space-y-4">
@@ -197,7 +201,7 @@ export default function ScanArriveePage() {
             type="text"
             autoFocus
             label="Numéro de suivi du colis"
-            placeholder="Ex : DSL-2026-00042"
+            placeholder={estCheminMaritime(window.location.pathname) ? 'Ex : MAR-2026-00042' : 'Ex : DSL-2026-00042'}
             value={manualTrackingId}
             error={vScan.erreurs.trackingId}
             onChange={(e) => {
@@ -206,12 +210,7 @@ export default function ScanArriveePage() {
             }}
           />
           <div className="flex gap-2">
-            <Button
-              type="submit"
-              variant="cargo"
-              fullWidth
-              loading={loading}
-            >
+            <Button type="submit" variant="cargo" fullWidth loading={loading}>
               Rechercher le colis
             </Button>
             <Button
@@ -249,10 +248,15 @@ export default function ScanArriveePage() {
             <Card className="p-5 space-y-4">
               <div className="text-center">
                 <p className="text-xs text-slate-400">Colis</p>
-                <p className="text-xl font-bold text-night-900 dark:text-slate-100">
-                  {result.colis.trackingId}
-                </p>
+                <p className="text-xl font-bold text-night-900 dark:text-slate-100">{result.colis.trackingId}</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">{result.colis.description}</p>
+                {/* Fiche complète : paiement, reçus, documents, message au client… */}
+                <LienColis
+                  trackingId={result.colis.trackingId}
+                  className="mt-2 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
+                >
+                  Ouvrir la fiche du colis (paiement, reçus, documents)
+                </LienColis>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
@@ -261,50 +265,57 @@ export default function ScanArriveePage() {
                   <p className="font-medium text-night-900 dark:text-slate-100">{result.client.fullName}</p>
                   <p className="text-xs text-slate-400">{result.client.clientCode}</p>
                 </div>
-                <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3">
-                  <p className="text-xs text-slate-400">Poids saisi en Chine (lecture seule)</p>
-                  <p className="font-medium text-night-900 dark:text-slate-100">
-                    {result.colis.poidsReelKg} kg
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3 space-y-2">
-                <p className="text-xs text-slate-400">Poids constaté à Conakry (contrôle)</p>
-                {weightSignaled ? (
-                  <p className="text-sm text-green-700 dark:text-emerald-300">
-                    Écart signalé et journalisé.
-                  </p>
+                {maritime ? (
+                  <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3">
+                    <p className="text-xs text-slate-400">Colis maritime · volume facturé</p>
+                    <p className="font-medium text-night-900 dark:text-slate-100">
+                      {Number(result.colis.volumeFactureM3 ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}{' '}
+                      m³
+                    </p>
+                  </div>
                 ) : (
-                  <div className="flex gap-2">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      placeholder="Poids constaté (kg)"
-                      value={poidsGuinee}
-                      onChange={(e) => setPoidsGuinee(e.target.value)}
-                      className="flex-1"
-                    />
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={!poidsGuinee}
-                      loading={signalingWeight}
-                      onClick={handleSignalerEcart}
-                    >
-                      Signaler l'écart
-                    </Button>
+                  <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3">
+                    <p className="text-xs text-slate-400">Poids saisi en Chine (lecture seule)</p>
+                    <p className="font-medium text-night-900 dark:text-slate-100">{result.colis.poidsReelKg} kg</p>
                   </div>
                 )}
               </div>
 
+              {/* Contrôle du poids : aérien seulement (un colis maritime est facturé au volume) */}
+              {!maritime && (
+                <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3 space-y-2">
+                  <p className="text-xs text-slate-400">Poids constaté à Conakry (contrôle)</p>
+                  {weightSignaled ? (
+                    <p className="text-sm text-green-700 dark:text-emerald-300">Écart signalé et journalisé.</p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        placeholder="Poids constaté (kg)"
+                        value={poidsGuinee}
+                        onChange={(e) => setPoidsGuinee(e.target.value)}
+                        className="flex-1"
+                      />
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!poidsGuinee}
+                        loading={signalingWeight}
+                        onClick={handleSignalerEcart}
+                      >
+                        Signaler l'écart
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-xs text-slate-400">Statut du colis</p>
-                  <p className="font-medium text-night-900 dark:text-slate-100">
-                    {COLIS_STATUS_LABELS[result.colis.status] ?? result.colis.status}
-                  </p>
+                  <p className="font-medium text-night-900 dark:text-slate-100">{libelleStatut(result.colis.status)}</p>
                 </div>
                 {user?.role !== 'Caissier' && STATUT_SUIVANT_GUINEE[result.colis.status] && (
                   <Button
@@ -313,26 +324,32 @@ export default function ScanArriveePage() {
                     loading={updatingStatus}
                     onClick={() => handleAvancerStatut(STATUT_SUIVANT_GUINEE[result.colis.status]!)}
                   >
-                    Passer à « {COLIS_STATUS_LABELS[STATUT_SUIVANT_GUINEE[result.colis.status]!]} »
+                    Passer à « {libelleStatut(STATUT_SUIVANT_GUINEE[result.colis.status]!)} »
                   </Button>
                 )}
               </div>
 
               {!result.livraisonAutorisee ? (
                 <div className="rounded-lg p-4 text-center bg-red-50 border-2 border-red-400 dark:bg-red-500/10 dark:border-red-500/50">
-                  <p className="font-bold text-red-700 dark:text-red-300 text-base">
-                    ⚠️ IMPAYÉ — LIVRAISON BLOQUÉE
-                  </p>
-                  {result.client.outstandingBalance !== undefined && (
+                  <p className="font-bold text-red-700 dark:text-red-300 text-base">⚠️ IMPAYÉ — LIVRAISON BLOQUÉE</p>
+                  {!maritime && result.client.outstandingBalance !== undefined && (
                     <p className="text-sm text-red-600 dark:text-red-400 mt-1">
                       Solde restant : {formatNumber(Number(result.client.outstandingBalance))} GNF
                     </p>
                   )}
-                  {result.facture && (
+                  {result.facture ? (
                     <p className="text-xs text-red-500 dark:text-red-400 mt-1">
-                      Facture {result.facture.factureNumber} —{' '}
+                      Facture {maritime ? 'maritime ' : ''}
+                      {result.facture.factureNumber} —{' '}
                       {result.facture.status === 'PARTIEL' ? 'paiement partiel' : 'impayée'}
                     </p>
+                  ) : (
+                    maritime && (
+                      <p className="text-xs text-red-500 dark:text-red-400 mt-1">
+                        Pas encore facturé : la facture est émise à l'arrivée du conteneur. Le client peut verser un
+                        acompte depuis la fiche du colis.
+                      </p>
+                    )
                   )}
 
                   <div className="flex gap-2 mt-3">
@@ -344,7 +361,7 @@ export default function ScanArriveePage() {
                     >
                       Relancer sur WhatsApp
                     </Button>
-                    {user?.role === 'Admin' && (
+                    {user?.role === 'Admin' && !maritime && (
                       <Button
                         variant="danger"
                         size="sm"
@@ -383,9 +400,7 @@ export default function ScanArriveePage() {
                   <p className="font-semibold text-green-700 dark:text-emerald-300">
                     ✅ {result.paymentStatus === 'NON_FACTURE' ? 'Pas encore facturé' : 'Payé intégralement'}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                    Sortie / livraison autorisée.
-                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Sortie / livraison autorisée.</p>
                   {result.colis.status !== 'LIVRE' && (
                     <Button
                       variant="cargo"

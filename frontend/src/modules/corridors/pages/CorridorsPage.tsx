@@ -22,6 +22,7 @@ import { extractErrorMessage } from '@/lib/apiClient';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_NAMES } from '@/lib/roles';
 import { accueilCorridorsDuCompte, espacesDe } from '@/layout/espaces';
+import { itemsDeLEspace } from '@/layout/navConfig';
 import { SendToClientButton } from '@/modules/documents/SendToClientButton';
 import { DocumentEditor } from '../DocumentEditor';
 import { AnnulationModal, EncaissementModal } from '../CorridorModals';
@@ -30,9 +31,10 @@ import { HistoriqueFacture } from '../HistoriqueFacture';
 import { BilanPanel } from '../BilanPanel';
 import { ClientsPanel } from '../ClientsPanel';
 import { NouveauClientModal } from '../NouveauClientModal';
+import { RentabiliteMaritimePanel } from '../RentabiliteMaritime';
 import {
-  CORRIDORS,
-  CorridorCode,
+  CORRIDORS_FINANCE,
+  CodeFinance,
   DEVIS_STATUS_LABELS,
   DevisCorridor,
   DevisStatus,
@@ -55,26 +57,43 @@ import {
   setDevisStatus,
   Tarifs,
   telechargerPdf,
+  Transport,
   voirPdf,
   relancerFacture,
 } from '../corridors.api';
+import { LienColis } from '@/modules/colis/components/LienColis';
 
-// Espaces Chine → Europe, Chine → États-Unis et Chine → Canada (/corridors/:code/:page) :
-// uniquement les documents financiers. Chaque page est une entrée du menu de l'espace (voir
-// layout/navConfig.ts). Totalement séparés de la Guinée : ni la caisse de Madina, ni les soldes
-// GNF, ni les créances Guinée ne sont concernés.
+// Documents financiers des corridors, en deux sections :
+// - Finance aérienne (/corridors/:code/:page) : Europe, États-Unis, Canada, au kilo ;
+// - Finance maritime (/corridors/:code/maritime/:page) : les quatre corridors, au m³ (la Guinée y
+//   facture en USD, dédouanement compris).
+// Chaque page est une entrée du menu de l'espace (layout/navConfig.ts), qui dit aussi quels rôles
+// la voient. Rien ici ne touche la caisse de Madina, les soldes GNF ni les créances Guinée.
 
-type Onglet = 'bilan' | 'clients' | 'devis' | 'factures' | 'recus' | 'encours' | 'reglages';
-const ONGLETS: Onglet[] = ['bilan', 'clients', 'devis', 'factures', 'recus', 'encours', 'reglages'];
+type Onglet = 'bilan' | 'clients' | 'devis' | 'factures' | 'recus' | 'encours' | 'depenses' | 'reglages';
+const ONGLETS: Onglet[] = ['bilan', 'clients', 'devis', 'factures', 'recus', 'encours', 'depenses', 'reglages'];
 
-const TITRES: Record<Onglet, string> = {
-  bilan: 'Bilan financier',
-  clients: 'Clients',
-  devis: 'Devis et proformas',
-  factures: 'Factures',
-  recus: 'Reçus et encaissements',
-  encours: 'Encours clients',
-  reglages: 'Réglages',
+const TITRES: Record<Transport, Record<Onglet, string>> = {
+  AERIEN: {
+    bilan: 'Bilan financier',
+    clients: 'Clients',
+    devis: 'Devis et proformas',
+    factures: 'Factures',
+    recus: 'Reçus et encaissements',
+    encours: 'Encours clients',
+    depenses: 'Dépenses',
+    reglages: 'Réglages',
+  },
+  MARITIME: {
+    bilan: 'Bilan maritime',
+    clients: 'Clients',
+    devis: 'Devis maritimes',
+    factures: 'Factures maritimes',
+    recus: 'Reçus maritimes',
+    encours: 'Encours maritimes',
+    depenses: 'Dépenses et rentabilité',
+    reglages: 'Réglages maritimes',
+  },
 };
 
 const TON_DEVIS: Record<DevisStatus, 'slate' | 'sky' | 'green' | 'red'> = {
@@ -117,24 +136,27 @@ function useChargement<T>(fn: () => Promise<T>, cle: string) {
   return { data, loading, charger };
 }
 
-export default function CorridorsPage() {
+export default function CorridorsPage({ voie = 'AERIEN' }: { voie?: Transport }) {
   const { user } = useAuth();
   const estAdmin = user?.role === ROLE_NAMES.ADMIN;
   const navigate = useNavigate();
   const params = useParams();
+  const maritime = voie === 'MARITIME';
   const code = params.code?.toLowerCase();
-  const corridor: CorridorCode = code === 'us' ? 'US' : code === 'ca' ? 'CA' : 'EU';
+  // La Guinée n'a ici que sa section maritime (son aérien a ses propres écrans, en GNF)
+  const codesPermis = maritime ? ['gn', 'eu', 'us', 'ca'] : ['eu', 'us', 'ca'];
+  const corridor: CodeFinance = code === 'us' ? 'US' : code === 'ca' ? 'CA' : code === 'gn' && maritime ? 'GN' : 'EU';
+  const prefixe = `/corridors/${corridor.toLowerCase()}${maritime ? '/maritime' : ''}`;
   const page = params.page as Onglet | undefined;
+  // Pages de la section que le menu propose à ce rôle (ex. Réglages : Admin seulement)
+  const menu = itemsDeLEspace(user?.role, corridor, voie);
+  const pagesPermises = ONGLETS.filter((o) => menu.some((i) => i.to === `${prefixe}/${o}`));
   // Corridor non permis au compte (ex. agent rattaché à l'Europe qui tape /corridors/us) : retour à son
-  // propre corridor. Adresse inconnue, ou Réglages sans être Admin : première page de l'espace.
+  // propre corridor. Adresse inconnue ou page non permise au rôle : première page de la section.
   const permis = espacesDe(user).includes(corridor);
-  const adresseValide =
-    (code === 'eu' || code === 'us' || code === 'ca') &&
-    permis &&
-    !!page &&
-    ONGLETS.includes(page) &&
-    (page !== 'reglages' || estAdmin);
+  const adresseValide = !!code && codesPermis.includes(code) && permis && !!page && pagesPermises.includes(page);
   const onglet: Onglet = adresseValide ? page! : 'devis';
+  const titres = TITRES[voie];
 
   const [profil, setProfil] = useState<Profil | null>(null);
   const [tarifs, setTarifs] = useState<Tarifs | null>(null);
@@ -149,12 +171,16 @@ export default function CorridorsPage() {
   }, [corridor]);
   useEffect(() => {
     setProfil(null);
-    chargerConfig();
-  }, [chargerConfig]);
+    // Adresse non permise : redirection ci-dessous, sans interroger un corridor refusé par le serveur
+    if (adresseValide) chargerConfig();
+  }, [chargerConfig, adresseValide]);
 
-  const info = CORRIDORS.find((x) => x.code === corridor)!;
+  const info = CORRIDORS_FINANCE.find((x) => x.code === corridor)!;
   const devise = profil?.devise ?? info.devise;
-  const sansTarif = tarifs && !tarifs.standardKg && !tarifs.sensibleKg && !tarifs.maritimeM3;
+  const sansTarif =
+    tarifs && (maritime ? !tarifs.maritimeM3 : !tarifs.standardKg && !tarifs.sensibleKg && !tarifs.maritimeM3);
+  // Les tarifs maritimes de la Guinée se règlent dans sa section maritime ; ailleurs, dans « Réglages »
+  const cheminReglages = corridor === 'GN' ? `${prefixe}/reglages` : `/corridors/${corridor.toLowerCase()}/reglages`;
 
   // Éditeur : devis (création / modification) ou facture (directe / depuis un devis)
   const [editeur, setEditeur] = useState<{
@@ -176,9 +202,7 @@ export default function CorridorsPage() {
   if (!adresseValide) {
     return (
       <Navigate
-        to={
-          permis ? `/corridors/${code === 'us' || code === 'ca' ? code : 'eu'}/bilan` : accueilCorridorsDuCompte(user)
-        }
+        to={permis && pagesPermises.length ? `${prefixe}/${pagesPermises[0]}` : accueilCorridorsDuCompte(user)}
         replace
       />
     );
@@ -187,8 +211,12 @@ export default function CorridorsPage() {
   return (
     <AppShell>
       <PageHeader
-        title={TITRES[onglet]}
-        description={`${info.label} · ${devise}. Documents de ce corridor uniquement, séparés de la Guinée et des autres corridors.`}
+        title={titres[onglet]}
+        description={
+          maritime
+            ? `${info.label} · voie maritime · ${devise}. Documents au m³ de ce corridor uniquement, séparés de l’aérien.`
+            : `${info.label} · ${devise}. Documents de ce corridor uniquement, séparés de la Guinée et des autres corridors.`
+        }
         actions={
           onglet === 'clients' ? (
             <Button onClick={() => setNouveauClient(true)}>
@@ -210,14 +238,11 @@ export default function CorridorsPage() {
         <p className="mb-5 flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span>
-            Aucun tarif n’est encore saisi pour ce corridor : seules les lignes libres et Gros volume peuvent être
-            chiffrées.{' '}
+            {maritime
+              ? 'Aucun tarif maritime (au m³) n’est encore saisi pour ce corridor : seules les lignes libres peuvent être chiffrées.'
+              : 'Aucun tarif n’est encore saisi pour ce corridor : seules les lignes libres et Gros volume peuvent être chiffrées.'}{' '}
             {estAdmin ? (
-              <button
-                type="button"
-                className="font-semibold underline"
-                onClick={() => navigate(`/corridors/${corridor.toLowerCase()}/reglages`)}
-              >
+              <button type="button" className="font-semibold underline" onClick={() => navigate(cheminReglages)}>
                 Saisir les tarifs
               </button>
             ) : (
@@ -227,29 +252,48 @@ export default function CorridorsPage() {
         </p>
       )}
 
-      {onglet === 'bilan' && <BilanPanel corridor={corridor} />}
-      {onglet === 'clients' && <ClientsPanel corridor={corridor} devise={devise} version={rafraichir} />}
+      {onglet === 'bilan' && <BilanPanel key={voie} corridor={corridor} transport={voie} />}
+      {onglet === 'clients' && corridor !== 'GN' && (
+        <ClientsPanel corridor={corridor} devise={devise} version={rafraichir} />
+      )}
       {onglet === 'devis' && (
         <ListeDevis
-          key={`${corridor}-${rafraichir}`}
+          key={`${corridor}-${voie}-${rafraichir}`}
           corridor={corridor}
+          transport={voie}
           onModifier={(d) => setEditeur({ mode: 'devis', devis: d })}
           onFacturer={(d) => setEditeur({ mode: 'facture', devis: d })}
         />
       )}
       {onglet === 'factures' && (
         <ListeFactures
-          key={`${corridor}-${rafraichir}`}
+          key={`${corridor}-${voie}-${rafraichir}`}
           corridor={corridor}
+          transport={voie}
           onEncaisser={setAEncaisser}
           onModifier={(f) => setEditeur({ mode: 'modification', devis: null, facture: f })}
           onAnnuler={setAAnnuler}
         />
       )}
       {onglet === 'recus' && (
-        <JournalEncaissements key={`${corridor}-${rafraichir}`} corridor={corridor} devise={devise} />
+        <JournalEncaissements
+          key={`${corridor}-${voie}-${rafraichir}`}
+          corridor={corridor}
+          transport={voie}
+          devise={devise}
+        />
       )}
-      {onglet === 'encours' && <EncoursClients key={`${corridor}-${rafraichir}`} corridor={corridor} devise={devise} />}
+      {onglet === 'encours' && (
+        <EncoursClients
+          key={`${corridor}-${voie}-${rafraichir}`}
+          corridor={corridor}
+          transport={voie}
+          devise={devise}
+        />
+      )}
+      {onglet === 'depenses' && maritime && (
+        <RentabiliteMaritimePanel key={corridor} corridor={corridor} devise={devise} peutSupprimer={estAdmin} />
+      )}
       {onglet === 'reglages' && estAdmin && profil && (
         <ReglagesPanel corridor={corridor} profil={profil} tarifs={tarifs} onChange={chargerConfig} />
       )}
@@ -268,6 +312,7 @@ export default function CorridorsPage() {
           open={editeur !== null}
           mode={editeur?.mode ?? 'devis'}
           corridor={corridor}
+          transport={voie}
           devise={devise}
           tauxTva={profil.tauxTva}
           libelleTaxe={profil.libelleTaxe}
@@ -361,18 +406,19 @@ function Squelette() {
 }
 
 interface ListeDevisProps {
-  corridor: CorridorCode;
+  corridor: CodeFinance;
+  transport: Transport;
   onModifier: (d: DevisCorridor) => void;
   onFacturer: (d: DevisCorridor) => void;
 }
 
-function ListeDevis({ corridor, onModifier, onFacturer }: ListeDevisProps) {
+function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisProps) {
   const [q, setQ] = useState('');
   const [statut, setStatut] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const { data, loading, charger } = useChargement(
-    () => listDevis(corridor, { q: q || undefined, statut: statut || undefined }),
-    `${corridor}|${q}|${statut}`,
+    () => listDevis(corridor, { q: q || undefined, statut: statut || undefined, transport }),
+    `${corridor}|${transport}|${q}|${statut}`,
   );
 
   async function action(id: string, fn: () => Promise<unknown>, ok?: string, recharger = true) {
@@ -548,19 +594,20 @@ function ListeDevis({ corridor, onModifier, onFacturer }: ListeDevisProps) {
 }
 
 interface ListeFacturesProps {
-  corridor: CorridorCode;
+  corridor: CodeFinance;
+  transport: Transport;
   onEncaisser: (f: FactureCorridor) => void;
   onAnnuler: (f: FactureCorridor) => void;
   onModifier: (f: FactureCorridor) => void;
 }
 
-function ListeFactures({ corridor, onEncaisser, onAnnuler, onModifier }: ListeFacturesProps) {
+function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier }: ListeFacturesProps) {
   const [q, setQ] = useState('');
   const [statut, setStatut] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const { data, loading } = useChargement(
-    () => listFactures(corridor, { q: q || undefined, statut: statut || undefined }),
-    `${corridor}|${q}|${statut}`,
+    () => listFactures(corridor, { q: q || undefined, statut: statut || undefined, transport }),
+    `${corridor}|${transport}|${q}|${statut}`,
   );
 
   async function pdf(id: string, chemin: string, nom: string) {
@@ -623,6 +670,15 @@ function ListeFactures({ corridor, onEncaisser, onAnnuler, onModifier }: ListeFa
                       {f.dateEcheance ? ` · échéance ${dateCourte(f.dateEcheance)}` : ''}
                       {f.status === 'ANNULEE' && f.motifAnnulation ? ` · motif : ${f.motifAnnulation}` : ''}
                     </p>
+                    {/* Colis de la facture (lot) : chaque numéro ouvre la fiche du colis */}
+                    {f.colis && f.colis.length > 0 && (
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                        Colis :
+                        {f.colis.map((c) => (
+                          <LienColis key={c.id} trackingId={c.trackingId} />
+                        ))}
+                      </p>
+                    )}
                   </div>
                   <div className="lg:text-right">
                     <p className="text-xl font-bold tabular-nums text-night-900 dark:text-white">
@@ -745,13 +801,21 @@ function ListeFactures({ corridor, onEncaisser, onAnnuler, onModifier }: ListeFa
   );
 }
 
-function JournalEncaissements({ corridor, devise }: { corridor: CorridorCode; devise: string }) {
+function JournalEncaissements({
+  corridor,
+  transport,
+  devise,
+}: {
+  corridor: CodeFinance;
+  transport: Transport;
+  devise: string;
+}) {
   const maintenant = new Date();
   const [du, setDu] = useState(jourLocal(new Date(maintenant.getFullYear(), maintenant.getMonth(), 1)));
   const [au, setAu] = useState(jourLocal(maintenant));
   const { data, loading } = useChargement<Journal>(
-    () => getJournal(corridor, { du: du || undefined, au: au || undefined }),
-    `${corridor}|${du}|${au}`,
+    () => getJournal(corridor, { du: du || undefined, au: au || undefined, transport }),
+    `${corridor}|${transport}|${du}|${au}`,
   );
   const [enTelechargement, setEnTelechargement] = useState<string | null>(null);
 
@@ -820,7 +884,7 @@ function JournalEncaissements({ corridor, devise }: { corridor: CorridorCode; de
                       p.facture.numero
                     ) : (
                       <span title="Versé avant la facture, déduit de la facture à l'arrivée du lot">
-                        Acompte · {p.colis?.trackingId}
+                        Acompte · {p.colis ? <LienColis trackingId={p.colis.trackingId} /> : null}
                       </span>
                     )}
                   </td>
@@ -871,11 +935,28 @@ function JournalEncaissements({ corridor, devise }: { corridor: CorridorCode; de
   );
 }
 
-function EncoursClients({ corridor, devise }: { corridor: CorridorCode; devise: string }) {
-  const { data, loading } = useChargement<Encours>(() => getEncours(corridor), corridor);
+function EncoursClients({
+  corridor,
+  transport,
+  devise,
+}: {
+  corridor: CodeFinance;
+  transport: Transport;
+  devise: string;
+}) {
+  const { data, loading } = useChargement<Encours>(() => getEncours(corridor, transport), `${corridor}|${transport}`);
   if (loading && !data) return <Squelette />;
   if (!data || data.clients.length === 0) {
-    return <Vide texte="Aucun impayé" sous="Toutes les factures de ce corridor sont réglées." />;
+    return (
+      <Vide
+        texte="Aucun impayé"
+        sous={
+          transport === 'MARITIME'
+            ? 'Toutes les factures maritimes de ce corridor sont réglées.'
+            : 'Toutes les factures de ce corridor sont réglées.'
+        }
+      />
+    );
   }
   return (
     <div className="space-y-4">

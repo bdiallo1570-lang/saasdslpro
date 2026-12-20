@@ -3,6 +3,7 @@ import { Globe, Plus, Save, Truck, X } from 'lucide-react';
 import { Button, Card, Input, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import {
+  CodeFinance,
   CorridorCode,
   METHODE_LABELS,
   Methode,
@@ -12,6 +13,7 @@ import {
   saveProfil,
   savePagePublique,
   saveReglagesLivraison,
+  setMinimumM3,
   setTarif,
   TARIF_LABELS,
   TarifType,
@@ -24,17 +26,21 @@ const CHAMPS_TARIFS: { type: TarifType; cle: keyof Tarifs }[] = [
   { type: 'AERIEN_STANDARD', cle: 'standardKg' },
   { type: 'AERIEN_SENSIBLE', cle: 'sensibleKg' },
   { type: 'MARITIME', cle: 'maritimeM3' },
+  { type: 'DEDOUANEMENT', cle: 'dedouanementM3' },
 ];
+// Guinée : ici seulement la voie maritime (ses tarifs aériens, en GNF, sont dans « Tarifs »)
+const TARIFS_GUINEE: TarifType[] = ['MARITIME', 'DEDOUANEMENT'];
 
 // Rappel affiché selon le pays (aide à la saisie, aucune valeur imposée)
-const AIDE_LEGALE: Record<CorridorCode, string> = {
+const AIDE_LEGALE: Record<CodeFinance, string> = {
+  GN: 'Ces informations sont imprimées sur les devis, factures et reçus maritimes de la Guinée (en USD).',
   EU: 'En France et en Belgique, une facture doit porter le nom et l’adresse de l’entreprise, son numéro (SIRET ou BCE) et son numéro de TVA.',
   US: 'Aux États-Unis, la sales tax dépend de l’État : indiquez le taux qui s’applique à vos ventes, ou 0.',
   CA: 'Au Canada, indiquez votre numéro d’entreprise et le taux de TPS/TVH (ou TPS + TVQ au Québec) qui s’applique, ou 0.',
 };
 
 interface ReglagesPanelProps {
-  corridor: CorridorCode;
+  corridor: CodeFinance;
   profil: Profil;
   tarifs: Tarifs | null;
   onChange: () => void;
@@ -47,8 +53,14 @@ export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPa
     AERIEN_STANDARD: '',
     AERIEN_SENSIBLE: '',
     MARITIME: '',
+    DEDOUANEMENT: '',
   });
+  const guinee = corridor === 'GN';
+  const champs = guinee ? CHAMPS_TARIFS.filter((c) => TARIFS_GUINEE.includes(c.type)) : CHAMPS_TARIFS;
+  // Dédouanement de la Guinée : saisi en GNF, converti en USD au taux du jour sur les documents
+  const enGnf = (type: TarifType) => guinee && type === 'DEDOUANEMENT';
   const [enCours, setEnCours] = useState<string | null>(null);
+  const [minimum, setMinimum] = useState('');
   const [form, setForm] = useState<Record<keyof ProfilSaisie, string>>(() => versForm(profil));
 
   useEffect(() => setForm(versForm(profil)), [profil]);
@@ -61,6 +73,24 @@ export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPa
       await setTarif(corridor, type, p);
       notify.success('Tarif enregistré. Les documents déjà émis gardent leur prix.');
       setPrix((x) => ({ ...x, [type]: '' }));
+      onChange();
+    } catch (err) {
+      notify.error(extractErrorMessage(err));
+    } finally {
+      setEnCours(null);
+    }
+  }
+
+  // Volume minimum facturé par colis maritime (vide = retirer le minimum)
+  async function enregistrerMinimum(valeur: number | null) {
+    if (valeur !== null && !(valeur > 0 && valeur <= 10)) return notify.error('Indiquez un volume entre 0 et 10 m³.');
+    setEnCours('minimum');
+    try {
+      await setMinimumM3(corridor, valeur);
+      notify.success(
+        valeur === null ? 'Minimum retiré.' : 'Minimum enregistré. Il s’applique aux prochains colis maritimes.',
+      );
+      setMinimum('');
       onChange();
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -92,25 +122,35 @@ export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPa
       <Card className="p-5">
         <h2 className="font-semibold text-night-900 dark:text-white">Tarifs {profil.nom}</h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          En {profil.devise}, hors taxes. Un nouveau prix remplace l’ancien pour les prochains devis et factures ;
-          l’ancien reste dans l’historique.
+          En {profil.devise}, hors taxes
+          {guinee ? ' (le dédouanement se saisit en GNF et se facture en USD au taux du jour)' : ''}. Un nouveau prix
+          remplace l’ancien pour les prochains devis et factures ; l’ancien reste dans l’historique.
         </p>
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {CHAMPS_TARIFS.map(({ type, cle }) => (
+        <div className={`mt-4 grid grid-cols-1 gap-4 ${guinee ? 'md:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-4'}`}>
+          {champs.map(({ type, cle }) => (
             <div key={type} className="rounded-xl border border-slate-200 p-3 dark:border-night-700">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{TARIF_LABELS[type]}</p>
               <p className="mt-1 text-lg font-bold tabular-nums text-night-900 dark:text-white">
-                {tarifs?.[cle] ? (
+                {enGnf(type) && tarifs?.dedouanementGnf ? (
+                  montant(tarifs.dedouanementGnf, 'GNF').replace(',00 ', ' ')
+                ) : tarifs?.[cle] ? (
                   montant(tarifs[cle]!, profil.devise)
                 ) : (
                   <span className="text-amber-700 dark:text-amber-400">Non saisi</span>
                 )}
               </p>
+              {enGnf(type) && tarifs?.dedouanementGnf ? (
+                <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  {tarifs.dedouanementM3
+                    ? `≈ ${montant(tarifs.dedouanementM3, profil.devise)} au taux du jour`
+                    : 'Taux USD → GNF manquant : saisissez-le dans « Taux de change »'}
+                </p>
+              ) : null}
               <div className="mt-2 flex gap-2">
                 <Input
                   aria-label={`Nouveau prix ${TARIF_LABELS[type]}`}
                   inputMode="decimal"
-                  placeholder="Nouveau prix"
+                  placeholder={enGnf(type) ? 'Nouveau prix (GNF)' : 'Nouveau prix'}
                   value={prix[type]}
                   onChange={(e) => setPrix((x) => ({ ...x, [type]: e.target.value }))}
                 />
@@ -121,11 +161,43 @@ export function ReglagesPanel({ corridor, profil, tarifs, onChange }: ReglagesPa
             </div>
           ))}
         </div>
+
+        {/* Voie maritime : volume minimum facturé par colis (petit colis = au moins ce volume) */}
+        <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-3 dark:border-night-700">
+          <div className="min-w-[12rem] flex-1">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Minimum facturé par colis maritime</p>
+            <p className="mt-1 text-lg font-bold tabular-nums text-night-900 dark:text-white">
+              {profil.minimumM3 ? (
+                `${profil.minimumM3.toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m³`
+              ) : (
+                <span className="text-slate-500 dark:text-slate-400">Aucun minimum</span>
+              )}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Input
+              aria-label="Nouveau minimum (m³)"
+              inputMode="decimal"
+              placeholder="Ex. 0,1 m³"
+              value={minimum}
+              onChange={(e) => setMinimum(e.target.value)}
+            />
+            <Button size="sm" loading={enCours === 'minimum'} onClick={() => enregistrerMinimum(nombre(minimum))}>
+              OK
+            </Button>
+            {profil.minimumM3 !== null && (
+              <Button size="sm" variant="secondary" onClick={() => enregistrerMinimum(null)}>
+                Retirer
+              </Button>
+            )}
+          </div>
+        </div>
       </Card>
 
-      <ReglagesLivraison corridor={corridor} profil={profil} onChange={onChange} />
+      {/* Livraison à domicile et page publique : corridors Europe, États-Unis, Canada seulement */}
+      {corridor !== 'GN' && <ReglagesLivraison corridor={corridor} profil={profil} onChange={onChange} />}
 
-      <ReglagesPagePublique corridor={corridor} profil={profil} onChange={onChange} />
+      {corridor !== 'GN' && <ReglagesPagePublique corridor={corridor} profil={profil} onChange={onChange} />}
 
       <Card className="p-5">
         <h2 className="font-semibold text-night-900 dark:text-white">Informations imprimées sur les documents</h2>

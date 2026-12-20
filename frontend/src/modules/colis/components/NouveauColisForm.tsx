@@ -84,7 +84,7 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
   // part vers l'Europe) ; elle fixe le tarif et la devise appliqués (Réglages de chaque corridor)
   const destination: Espace = destinationFixe ?? 'GN';
   const devise = espaceInfo(destination).devise;
-  const [categorie, setCategorie] = useState<PricingCategory>('STANDARD');
+  const [categorie, setCategorie] = useState<Exclude<PricingCategory, 'MARITIME'>>('STANDARD');
   // Prix au kilo négocié (catégorie Gros volume uniquement)
   const [prixNegocie, setPrixNegocie] = useState('');
   const [dateReceptionManuelle, setDateReceptionManuelle] = useState('');
@@ -282,7 +282,7 @@ export function NouveauColisForm({ onCreated, destinationFixe }: NouveauColisFor
                   label="Catégorie"
                   value={categorie}
                   onChange={(e) => {
-                    setCategorie(e.target.value as PricingCategory);
+                    setCategorie(e.target.value as Exclude<PricingCategory, 'MARITIME'>);
                     effacer('prixNegocie');
                   }}
                 >

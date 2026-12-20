@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_DASHBOARD_ROUTE, ROLE_NAMES } from '@/lib/roles';
+import { CLE_VOIE, estCheminCommun, voieDeChemin } from '@/lib/voie';
 
 // Espaces de travail : un par corridor (Guinée, Europe, États-Unis, Canada). Chaque espace a son
 // propre menu : rien d'un corridor n'apparaît dans le menu d'un autre. Chaque compte ne voit que les
@@ -42,6 +43,13 @@ export function espaceDeChemin(pathname: string): Espace {
   return m ? (m[1].toUpperCase() as Espace) : 'GN';
 }
 
+// Voie de transport (onglets Aérien / Maritime) : règles d'adresse dans lib/voie.ts
+export type { Voie } from '@/lib/voie';
+export { estCheminCommun, estCheminMaritime } from '@/lib/voie';
+
+// Préfixe des pages maritimes d'un espace
+export const prefixeMaritime = (code: Espace) => `/corridors/${code.toLowerCase()}/maritime`;
+
 // Page d'accueil d'un corridor : son bilan financier
 export const accueilCorridor = (code: Exclude<Espace, 'GN'>) => `/corridors/${code.toLowerCase()}/bilan`;
 
@@ -59,6 +67,16 @@ export function useEspace() {
   const vueGlobale = peutVueGlobale && estVueGlobale(pathname);
   // Menu affiché : celui de la Vue globale, sinon celui de l'espace (corridor) ouvert
   const menu: Menu = vueGlobale ? 'GLOBAL' : espace;
+  // Onglet Aérien ou Maritime ; retenu pour les pages communes aux deux voies
+  const voie = voieDeChemin(pathname);
+  useEffect(() => {
+    if (estCheminCommun(pathname)) return;
+    try {
+      sessionStorage.setItem(CLE_VOIE, voie);
+    } catch {
+      // Stockage indisponible : l'onglet des pages communes reviendra simplement à l'aérien
+    }
+  }, [pathname, voie]);
 
   const changer = useCallback(
     (code: Menu) => {
@@ -69,7 +87,7 @@ export function useEspace() {
     [navigate, user?.role],
   );
 
-  return { espace, espaces, multi, changer, menu, vueGlobale, peutVueGlobale };
+  return { espace, espaces, multi, changer, menu, vueGlobale, peutVueGlobale, voie };
 }
 
 // Page d'arrivée des corridors pour ce compte : son premier corridor hors Guinée, sinon la page

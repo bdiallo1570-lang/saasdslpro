@@ -80,6 +80,11 @@ export async function ensureFactureForColis(colisId: string, tx: TxClient) {
   const colis = await tx.colis.findFirst({ where: { id: colisId, deletedAt: null } });
   if (!colis) throw new FactureError('Colis introuvable.', 404);
   if (colis.factureId) return tx.facture.findUniqueOrThrow({ where: { id: colis.factureId } });
+  // Un colis maritime est facturé avec son conteneur (facture maritime du corridor, en USD pour la
+  // Guinée), jamais par la facture GNF de l'aérien
+  if (colis.transport === 'MARITIME') {
+    throw new FactureError('Ce colis est maritime : il est facturé à l’arrivée de son conteneur.');
+  }
 
   const factureNumber = await nextSequenceNumber(tx, 'FACTURE', 'FAC');
 

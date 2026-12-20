@@ -70,7 +70,7 @@ export function ColisTab({ colis }: ColisTabProps) {
                   </td>
                   <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{c.client.fullName}</td>
                   <td className="px-3 py-3">
-                    <Badge tone="slate">{libelleStatutColis(c.status, c.corridor)}</Badge>
+                    <Badge tone="slate">{libelleStatutColis(c.status, c.corridor, c.transport)}</Badge>
                   </td>
                   <td className="px-3 py-3 text-right tabular-nums">
                     {c.montantDuGnf !== undefined ? formatNumber(Math.round(c.montantDuGnf)) : '—'}

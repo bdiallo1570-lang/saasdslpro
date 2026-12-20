@@ -1,12 +1,9 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
-import {
-  listUnresolvedWeightDiscrepancies,
-  resolveWeightDiscrepancy,
-  WeightDiscrepancy,
-} from '../colis.api';
+import { listUnresolvedWeightDiscrepancies, resolveWeightDiscrepancy, WeightDiscrepancy } from '../colis.api';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { AppShell } from '@/layout/AppShell';
+import { LienColis } from '../components/LienColis';
 import { PageHeader, Card, Badge, Button, Input, notify } from '@/ui';
 
 const listContainer = {
@@ -85,7 +82,8 @@ export default function EcartsPoidsPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-night-800 dark:text-slate-100 truncate">
-                      {d.colis?.trackingId ?? d.colisId} {d.colis?.client ? `· ${d.colis.client.fullName}` : ''}
+                      {d.colis?.trackingId ? <LienColis trackingId={d.colis.trackingId} /> : d.colisId}{' '}
+                      {d.colis?.client ? `· ${d.colis.client.fullName}` : ''}
                     </p>
                     <p className="text-xs text-slate-400 dark:text-slate-500">
                       Chine : {d.poidsChineKg} kg · Guinée : {d.poidsGuineeKg} kg ·{' '}

@@ -8,6 +8,7 @@ import { ROLE_NAMES } from '@/lib/roles';
 import { formatNumber } from '@/lib/format';
 import { useEspace } from '@/layout/espaces';
 import { ReglementColis } from '@/modules/corridors/ReglementColis';
+import { LienColis } from '@/modules/colis/components/LienColis';
 import type { CorridorCode } from '@/modules/corridors/corridors.api';
 import {
   ColisALivrer,
@@ -105,7 +106,7 @@ export default function LivraisonsPage() {
               <div key={c.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
                 <div className="min-w-0 space-y-1">
                   <p className="font-medium text-night-900 dark:text-slate-100">
-                    {c.trackingId} · {c.client.fullName}
+                    <LienColis trackingId={c.trackingId} onUpdated={() => charger()} /> · {c.client.fullName}
                     <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
                       ({c.client.clientCode})
                     </span>

@@ -21,8 +21,10 @@ pricingRouter.get(
   asyncHandler(async (_req, res) => {
     const rules = await Promise.all(
       PUBLIC_CATEGORIES.map((categoryName) =>
+        // Tarifs de la Guinée (en GNF) : les tarifs des autres corridors vivent dans la même table
+        // et sont publiés par GET /pricing/corridors
         prisma.pricingRule.findFirst({
-          where: { categoryName, isActive: true },
+          where: { categoryName, isActive: true, corridor: 'GN' },
           orderBy: { effectiveFrom: 'desc' },
           select: { categoryName: true, label: true, pricePerKg: true, currency: true, effectiveFrom: true },
         }),
@@ -47,7 +49,9 @@ pricingRouter.get(
   '/corridors',
   consultationPubliqueLimiter,
   asyncHandler(async (_req, res) => {
+    // La Guinée a son propre profil (documents maritimes en USD) mais sa page publique reste GET /pricing
     const profils = await prisma.corridorProfil.findMany({
+      where: { code: { not: 'GN' } },
       select: {
         code: true,
         nom: true,

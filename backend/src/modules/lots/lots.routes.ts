@@ -18,6 +18,12 @@ lotsRouter.patch(
   requirePermission('lots:write'),
   asyncHandler(lotsController.setFlightInfoHandler),
 );
+// Conteneur (voie maritime) : navire, conteneur, BL, départ et durée de traversée
+lotsRouter.patch(
+  '/:id/embarquement',
+  requirePermission('lots:write'),
+  asyncHandler(lotsController.setEmbarquementHandler),
+);
 lotsRouter.patch(
   '/:id/status',
   requirePermission('lots:update_status'),

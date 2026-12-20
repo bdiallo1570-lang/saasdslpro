@@ -23,8 +23,8 @@ export function AppShell({ children }: AppShellProps) {
   // enregistrés » pour /reception/consultation, « Lots / Manifeste » pour /lots/:id)
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const { espace, menu } = useEspace();
-  const entree = itemsDeLEspace(user?.role, menu)
+  const { espace, menu, voie } = useEspace();
+  const entree = itemsDeLEspace(user?.role, menu, voie)
     .filter((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
     .sort((a, b) => b.to.length - a.to.length)[0];
   // Corridors autres que la Guinée : le nom du corridor suit le titre (« Factures · Chine → Europe »)

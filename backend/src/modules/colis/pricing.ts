@@ -12,8 +12,10 @@ export async function getActivePricingRule(
   categoryName: Exclude<PricingCategory, 'PERSONNALISE' | 'GROS_VOLUME'>,
   client: TxClient | typeof prisma = prisma,
 ) {
+  // Corridor de la requête ; sans contexte (simulation publique du site), la Guinée — jamais le
+  // dernier tarif saisi tous corridors confondus (11 EUR affichés comme 11 GNF)
   const rule = await client.pricingRule.findFirst({
-    where: { categoryName, isActive: true },
+    where: { categoryName, isActive: true, corridor: corridorCourant() ?? 'GN' },
     orderBy: { effectiveFrom: 'desc' },
   });
 

@@ -1,8 +1,9 @@
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { Client } from '@/modules/clients/clients.api';
 
-// GROS_VOLUME : prix au kilo négocié pour un gros client, saisi par l'agent à chaque colis
-export type PricingCategory = 'STANDARD' | 'RISQUE' | 'PERSONNALISE' | 'GROS_VOLUME';
+// GROS_VOLUME : prix au kilo négocié pour un gros client, saisi par l'agent à chaque colis ;
+// MARITIME : colis de l'onglet Maritime, facturé au m³
+export type PricingCategory = 'STANDARD' | 'RISQUE' | 'PERSONNALISE' | 'GROS_VOLUME' | 'MARITIME';
 export type StatutPaiementColis = 'IMPAYE' | 'PARTIEL' | 'SOLDE' | 'TROP_PERCU';
 
 // montantEstime/currency/pricingRuleId sont optionnels ici pour refléter fidèlement le typage
@@ -29,6 +30,10 @@ export interface Colis {
   status: string;
   // Destination du colis (GN Guinée, EU Europe, US États-Unis, CA Canada)
   corridor?: 'GN' | 'EU' | 'US' | 'CA';
+  // Voie : aérien (au kilo) ou maritime (au m³ : volume mesuré et volume facturé, minimum compris)
+  transport?: 'AERIEN' | 'MARITIME';
+  volumeM3?: string | null;
+  volumeFactureM3?: string | null;
   createdAt: string;
   dateReception: string | null;
   client: Partial<Client> & Pick<Client, 'id' | 'clientCode' | 'fullName'>;
@@ -67,10 +72,13 @@ export interface CreateColisInput {
 }
 
 // `corridor` : destination du colis (tarif et devise de ce corridor) ; par défaut l'espace ouvert
+// Destination (corridor) et voie donnés explicitement : un colis maritime peut être créé depuis une
+// page commune aux deux onglets (bouton « Nouveau colis »), où l'adresse ne dit pas la voie
 export async function createColis(input: CreateColisInput, corridor?: string): Promise<Colis> {
-  const res = await apiClient.post<ApiResponse<Colis>>('/colis', input, {
-    ...(corridor ? { headers: { 'X-Corridor': corridor } } : {}),
-  });
+  const headers: Record<string, string> = {};
+  if (corridor) headers['X-Corridor'] = corridor;
+  headers['X-Transport'] = input.categorieTarif === 'MARITIME' ? 'MARITIME' : 'AERIEN';
+  const res = await apiClient.post<ApiResponse<Colis>>('/colis', input, { headers });
   return res.data.data!;
 }
 
@@ -134,6 +142,11 @@ export async function simulatePrice(
 // backend scan.controller.ts) — optionnels pour refléter fidèlement la réponse selon le rôle.
 export interface ScanResult {
   colis: {
+    id?: string;
+    corridor?: 'GN' | 'EU' | 'US' | 'CA';
+    // Colis maritime : sa facture est la facture maritime de son conteneur (en USD pour la Guinée)
+    transport?: 'AERIEN' | 'MARITIME';
+    volumeFactureM3?: string | null;
     trackingId: string;
     description: string;
     poidsReelKg: string;
@@ -209,6 +222,9 @@ export async function resolveWeightDiscrepancy(id: string, resolutionNote?: stri
 export interface PublicTrackingResult {
   trackingId: string;
   status: string;
+  // Destination et voie (par avion ou par bateau)
+  corridor?: 'GN' | 'EU' | 'US' | 'CA';
+  transport?: 'AERIEN' | 'MARITIME';
   createdAt: string;
   lot: {
     lotNumber: string;

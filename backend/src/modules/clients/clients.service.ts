@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma, TxClient } from '@/lib/prisma';
-import { corridorCourant } from '@/lib/corridorContexte';
+import { corridorCourant, transportCourant } from '@/lib/corridorContexte';
 import { CreateClientInput, UpdateClientInput } from './clients.schema';
 import { AppError } from '@/lib/errors';
 
@@ -119,11 +119,15 @@ const LIBELLES_CORRIDOR = {
 } as const;
 
 export async function listAllClients() {
-  // Colis du corridor de la requête seulement (l'espace Guinée ne compte que les colis de la Guinée)
+  // Colis du corridor et de l'onglet (Aérien ou Maritime) de la requête seulement : l'espace Guinée
+  // ne compte que les colis de la Guinée, l'onglet Maritime que les colis maritimes
   const corridor = corridorCourant() ?? 'GN';
+  const transport = transportCourant();
   const clients = await prisma.client.findMany({
     where: { deletedAt: null },
-    include: { _count: { select: { colis: { where: { corridor, deletedAt: null } } } } },
+    include: {
+      _count: { select: { colis: { where: { corridor, deletedAt: null, ...(transport ? { transport } : {}) } } } },
+    },
     orderBy: { fullName: 'asc' },
   });
 

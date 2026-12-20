@@ -7,10 +7,25 @@ import { getActivePricingRule, PricingError } from './pricing';
 import { CreateColisInput } from './colis.schema';
 import { sendConfirmationReception } from '@/lib/whatsapp/notifications';
 import { ensureFactureForColis } from '@/modules/factures/factures.service';
+import { corridorCourant, transportCourant } from '@/lib/corridorContexte';
+import { getProfil, getTarifs } from '@/modules/corridors/corridors.service';
+import { prixMaritime, volumeM3 } from './volumeMaritime';
 
 export { PricingError };
 
 export async function createColis(input: CreateColisInput, createdByUserId: string) {
+  // Voie de l'onglet ouvert : un colis reçu dans l'onglet Maritime est un colis maritime
+  const maritime = transportCourant() === 'MARITIME';
+  if (maritime !== (input.categorieTarif === 'MARITIME')) {
+    throw new PricingError(
+      maritime
+        ? 'Un colis de l’onglet Maritime est facturé au m³ : catégorie « Maritime » attendue.'
+        : 'La catégorie « Maritime » est réservée à l’onglet Maritime.',
+    );
+  }
+  if (maritime && !(input.longueurCm && input.largeurCm && input.hauteurCm)) {
+    throw new PricingError('Indiquez la longueur, la largeur et la hauteur du colis : il est facturé au m³.');
+  }
   const [divisor, billingMode] = await Promise.all([getVolumetricDivisor(), getBillingMode()]);
 
   const poidsVolumetriqueKg =
@@ -27,12 +42,23 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
       throw new PricingError('Client introuvable.', 404);
     }
 
-    let pricePerKg: number;
-    let pricingRuleId: string;
+    let pricePerKg = 0;
+    let pricingRuleId: string | null = null;
     // Devise du tarif appliqué (GNF pour la Guinée) : type de la base, pas une liste recopiée
     let currency: Currency;
+    let maritimePrix: { volume: number; volumeFacture: number; montant: number } | null = null;
 
-    if (input.categorieTarif === 'PERSONNALISE') {
+    if (maritime) {
+      const corridor = corridorCourant() ?? 'GN';
+      const [profil, tarifs] = await Promise.all([getProfil(corridor), getTarifs(corridor)]);
+      if (!tarifs.maritimeM3) {
+        throw new PricingError('Aucun tarif maritime pour cette destination : renseignez-le dans les Réglages.');
+      }
+      const volume = volumeM3(input.longueurCm!, input.largeurCm!, input.hauteurCm!);
+      const minimum = profil.minimumM3 === null ? null : Number(profil.minimumM3);
+      maritimePrix = { volume, ...prixMaritime(volume, minimum, tarifs.maritimeM3) };
+      currency = profil.devise;
+    } else if (input.categorieTarif === 'PERSONNALISE') {
       if (!input.tarifManuelParKg || !input.motifTarifManuel) {
         throw new PricingError('Un tarif manuel et un motif sont requis pour la catégorie personnalisée.');
       }
@@ -74,10 +100,14 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
       currency = rule.currency;
     }
 
-    // Règle 3.1 : facturation selon mode_facturation (par défaut POIDS RÉEL, ou POIDS TAXABLE)
-    const montantEstime = poidsFactureKg * pricePerKg;
+    // Règle 3.1 : facturation selon mode_facturation (par défaut POIDS RÉEL, ou POIDS TAXABLE) ;
+    // colis maritime : au m³
+    const montantEstime = maritimePrix ? maritimePrix.montant : poidsFactureKg * pricePerKg;
 
-    const trackingId = await nextSequenceNumber(tx, 'COLIS', 'DSL');
+    // Numérotation propre à chaque voie : DSL-… pour l'aérien, MAR-… pour le maritime
+    const trackingId = maritime
+      ? await nextSequenceNumber(tx, 'COLIS_MARITIME', 'MAR')
+      : await nextSequenceNumber(tx, 'COLIS', 'DSL');
 
     const created = await tx.colis.create({
       data: {
@@ -92,6 +122,13 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
         poidsTaxableKg,
         categorieTarif: input.categorieTarif,
         pricingRuleId,
+        ...(maritimePrix
+          ? {
+              transport: 'MARITIME' as const,
+              volumeM3: maritimePrix.volume,
+              volumeFactureM3: maritimePrix.volumeFacture,
+            }
+          : {}),
         montantEstime,
         currency,
         photos: input.photos ?? undefined,
@@ -241,7 +278,7 @@ export async function updateColisStatus(trackingId: string, status: string, user
     // Facturation automatique 1 colis = 1 facture (module Agent Guinée) — dès que le colis
     // arrive à Conakry, il devient facturable/payable, indépendamment du dédouanement.
     // Guinée seulement : les factures des autres corridors (TVA, mentions légales) viennent ensuite.
-    if (status === 'ARRIVE' && colis.corridor === 'GN') {
+    if (status === 'ARRIVE' && colis.corridor === 'GN' && colis.transport === 'AERIEN') {
       await ensureFactureForColis(colis.id, tx);
     }
 

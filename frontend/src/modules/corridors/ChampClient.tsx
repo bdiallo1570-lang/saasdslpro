@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { Button, Input, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { telephoneFacultatif, texteRequis, useValidation } from '@/lib/validation';
-import { ClientCorridor, CorridorCode, createClientCorridor, listClientsCorridor } from './corridors.api';
+import { ClientCorridor, CodeFinance, createClientCorridor, listClientsCorridor } from './corridors.api';
 
 // Champ « Client » des devis et factures des corridors : on tape le nom, les clients
 // correspondants s'affichent ; s'il n'existe pas, « Créer le client » ouvre sur place un petit
@@ -22,14 +22,15 @@ const schema = z.object({
   phoneWhatsapp: telephoneFacultatif,
 });
 
-const EXEMPLES: Record<CorridorCode, string> = {
+const EXEMPLES: Record<CodeFinance, string> = {
+  GN: '+224 620 00 00 00',
   EU: '+33 6 12 34 56 78',
   US: '+1 212 555 0123',
   CA: '+1 514 555 0123',
 };
 
 interface ChampClientProps {
-  corridor: CorridorCode;
+  corridor: CodeFinance;
   value: ClientChoisi | null;
   onChange: (client: ClientChoisi | null) => void;
   erreur?: string;

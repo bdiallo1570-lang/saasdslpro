@@ -5,44 +5,21 @@ import { Badge, Card, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import {
   Bilan,
-  CorridorCode,
+  CodeFinance,
   FACTURE_STATUT_LABELS,
   FactureStatut,
   getBilan,
   METHODE_LABELS,
   Methode,
   montant,
+  Transport,
 } from './corridors.api';
+import { bornes, Periode, PERIODES } from './periodes';
 
 // Bilan financier d'un corridor : page d'accueil de son espace. Pour la période choisie :
 // facturé, encaissé, taxes, devis ; à date : ce qui reste à encaisser. Plus l'évolution sur 6
 // mois (facturé et encaissé), les moyens de paiement, les plus gros encours et la dernière
 // activité. Montants dans la devise du corridor uniquement, jamais convertis.
-
-type Periode = 'mois' | 'moisDernier' | 'annee' | 'tout';
-
-const PERIODES: { key: Periode; label: string }[] = [
-  { key: 'mois', label: 'Ce mois' },
-  { key: 'moisDernier', label: 'Mois dernier' },
-  { key: 'annee', label: 'Cette année' },
-  { key: 'tout', label: 'Depuis le début' },
-];
-
-const jour = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-function bornes(p: Periode): { du?: string; au?: string } {
-  const n = new Date();
-  if (p === 'mois') return { du: jour(new Date(n.getFullYear(), n.getMonth(), 1)), au: jour(n) };
-  if (p === 'moisDernier') {
-    return {
-      du: jour(new Date(n.getFullYear(), n.getMonth() - 1, 1)),
-      au: jour(new Date(n.getFullYear(), n.getMonth(), 0)),
-    };
-  }
-  if (p === 'annee') return { du: jour(new Date(n.getFullYear(), 0, 1)), au: jour(n) };
-  return {};
-}
 
 const TON: Record<FactureStatut, 'red' | 'amber' | 'green' | 'slate'> = {
   IMPAYEE: 'red',
@@ -63,22 +40,23 @@ const SERIES = [
   { cle: 'encaisse' as const, label: 'Encaissé', classe: 'bg-[#d97706] dark:bg-[#d97706]' },
 ];
 
-export function BilanPanel({ corridor }: { corridor: CorridorCode }) {
+// `transport` : bilan de la section Aérien ou Maritime ; ses liens restent dans la même section
+export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; transport: Transport }) {
   const [periode, setPeriode] = useState<Periode>('mois');
   const [bilan, setBilan] = useState<Bilan | null>(null);
   const [survol, setSurvol] = useState<number | null>(null);
-  const base = `/corridors/${corridor.toLowerCase()}`;
+  const base = `/corridors/${corridor.toLowerCase()}${transport === 'MARITIME' ? '/maritime' : ''}`;
 
   useEffect(() => {
     let actif = true;
     setBilan(null);
-    getBilan(corridor, bornes(periode))
+    getBilan(corridor, { ...bornes(periode), transport })
       .then((b) => actif && setBilan(b))
       .catch((err) => notify.error(extractErrorMessage(err)));
     return () => {
       actif = false;
     };
-  }, [corridor, periode]);
+  }, [corridor, periode, transport]);
 
   const d = bilan?.devise ?? '';
   const m = (v: number) => montant(v, d);
@@ -252,7 +230,7 @@ export function BilanPanel({ corridor }: { corridor: CorridorCode }) {
   );
 }
 
-function Tuile({
+export function Tuile({
   icone,
   titre,
   valeur,

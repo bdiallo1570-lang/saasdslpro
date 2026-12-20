@@ -2,13 +2,13 @@ import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
-import { getLot, Lot, LOT_STATUS_LABELS } from '../lots.api';
+import { getLot, Lot, cheminLot, libelleStatutLot } from '../lots.api';
 import { getRentabiliteLot, RentabiliteLot } from '../rentabilite.api';
 import { Colis } from '@/modules/colis/colis.api';
 import { listAlertes, Alerte } from '@/modules/alertes/alertes.api';
 import { useAuth } from '@/context/AuthContext';
 import { AppShell } from '@/layout/AppShell';
-import { espaceInfo, useCheminEspace, useEspace } from '@/layout/espaces';
+import { espaceInfo, useEspace } from '@/layout/espaces';
 import { Badge, PageHeader, Tabs, TabItem } from '@/ui';
 import { VueEnsembleTab } from '../components/tabs/VueEnsembleTab';
 import { ColisTab } from '../components/tabs/ColisTab';
@@ -37,15 +37,18 @@ export default function LotDetailPage() {
   const [alertesCritiques, setAlertesCritiques] = useState<Alerte[]>([]);
   const [activeTab, setActiveTab] = useState('vue-ensemble');
 
-  const chemin = useCheminEspace();
-  const { espace } = useEspace();
+  const { espace, voie } = useEspace();
+  // Conteneur (onglet Maritime) : ses colis se règlent par la facture maritime émise à son arrivée, et
+  // ses dépenses comptent dans « Dépenses et rentabilité » de la voie (pas de finance par conteneur)
+  const maritime = voie === 'MARITIME';
   // Finance du lot : Admin et agent de la destination (Agent Guinée à Madina, Agent destination
   // ailleurs). Hors Guinée, dépenses et rentabilité sont dans la devise du corridor ; les paiements
   // passent par les factures du corridor (pas d'onglet « Paiements clients » ni d'alertes Madina).
   const enGuinee = espace === 'GN';
   const devise = espaceInfo(espace).devise;
   const canSeeFinance =
-    user?.role === 'Admin' || (enGuinee ? user?.role === 'Agent Guinée' : user?.role === 'Agent destination');
+    !maritime &&
+    (user?.role === 'Admin' || (enGuinee ? user?.role === 'Agent Guinée' : user?.role === 'Agent destination'));
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -102,17 +105,18 @@ export default function LotDetailPage() {
   return (
     <AppShell>
       <div className="mb-2">
-        <Link to={chemin('/lots')} className="text-xs text-sky-600 dark:text-sky-400 hover:underline">
-          ← Retour aux lots
+        <Link to={cheminLot(espace, voie)} className="text-xs text-sky-600 dark:text-sky-400 hover:underline">
+          {maritime ? '← Retour aux conteneurs' : '← Retour aux lots'}
         </Link>
       </div>
       <PageHeader
         title={lot.lotNumber}
-        actions={
-          <Badge tone={STATUS_TONE[lot.status]}>
-            {espace !== 'GN' && lot.status === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[lot.status]}
-          </Badge>
+        description={
+          maritime
+            ? [lot.numeroConteneur, lot.navire, lot.numeroBl && `BL ${lot.numeroBl}`].filter(Boolean).join(' · ')
+            : undefined
         }
+        actions={<Badge tone={STATUS_TONE[lot.status]}>{libelleStatutLot(lot.status, espace, lot.transport)}</Badge>}
       />
 
       {canSeeFinance && alertesCritiques.length > 0 && (

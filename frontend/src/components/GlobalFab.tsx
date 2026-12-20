@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { ROLE_NAMES } from '@/lib/roles';
 import { NouveauColisForm } from '@/modules/colis/components/NouveauColisForm';
+import { NouveauColisMaritimeForm } from '@/modules/colis/components/NouveauColisMaritimeForm';
 import { Modal } from '@/ui';
 import { onNewColisOpen } from '@/layout/commandEvents';
 import { useEspace } from '@/layout/espaces';
@@ -16,7 +17,7 @@ export function GlobalFab() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   // Le colis part vers le corridor de l'espace ouvert ; pas de bouton dans la Vue globale (aucun corridor)
-  const { espace, vueGlobale } = useEspace();
+  const { espace, vueGlobale, voie } = useEspace();
 
   // Ouvrable aussi depuis la palette de commandes (⌘K → « Enregistrer un nouveau colis »)
   useEffect(() => onNewColisOpen(() => setOpen(true)), []);
@@ -43,9 +44,19 @@ export function GlobalFab() {
         <span className="hidden sm:inline">Nouveau Colis</span>
       </motion.button>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Nouveau colis" maxWidthClassName="max-w-md">
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title={voie === 'MARITIME' ? 'Nouveau colis maritime' : 'Nouveau colis'}
+        maxWidthClassName="max-w-md"
+      >
         {canCreateColis ? (
-          <NouveauColisForm key={espace} destinationFixe={espace} onCreated={() => setOpen(false)} />
+          // Onglet Maritime : colis au m³ (sa voie vient de l'onglet ouvert)
+          voie === 'MARITIME' ? (
+            <NouveauColisMaritimeForm key={espace} destination={espace} onCreated={() => setOpen(false)} />
+          ) : (
+            <NouveauColisForm key={espace} destinationFixe={espace} onCreated={() => setOpen(false)} />
+          )
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">
             La réception de colis est réservée à l'Agent Chine (et à l'Admin). Contactez l'agent Chine pour enregistrer

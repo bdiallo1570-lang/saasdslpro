@@ -62,8 +62,9 @@ portailRouter.get(
       )
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-    // Factures et reçus des corridors Europe, États-Unis, Canada (fichier client commun)
-    const DESTINATIONS: Record<string, string> = { EU: 'Europe', US: 'États-Unis', CA: 'Canada' };
+    // Factures et reçus des corridors Europe, États-Unis, Canada, et factures maritimes de la Guinée
+    // (en USD) — fichier client commun
+    const DESTINATIONS: Record<string, string> = { GN: 'Guinée', EU: 'Europe', US: 'États-Unis', CA: 'Canada' };
     const facturesCorridor = await prisma.corridorFacture.findMany({
       where: { clientId: user.client.id, status: { not: 'ANNULEE' } },
       include: { paiements: { orderBy: { datePaiement: 'asc' } }, _count: { select: { lignes: true, colis: true } } },
@@ -81,7 +82,7 @@ portailRouter.get(
         reste: Math.max(0, Number(f.totalTtc) - paye),
         colis: f._count.colis,
         token: signDocumentToken('cfacture', f.id),
-        destination: DESTINATIONS[f.corridor],
+        destination: `${DESTINATIONS[f.corridor]}${f.transport === 'MARITIME' ? ' · maritime' : ''}`,
       } as (typeof facturesData)[number]);
       for (const p of f.paiements) {
         recus.push({

@@ -1,6 +1,12 @@
 import { Request, Response } from 'express';
 import * as lotsService from './lots.service';
-import { createLotSchema, updateLotFlightSchema, assignColisToLotSchema, updateLotStatusSchema } from './lots.schema';
+import {
+  createLotSchema,
+  updateLotFlightSchema,
+  assignColisToLotSchema,
+  updateLotStatusSchema,
+  embarquementMaritimeSchema,
+} from './lots.schema';
 import { presentColis, canReadPricing } from '@/modules/colis/colis.presenter';
 import { handleError } from '@/lib/errors';
 
@@ -21,7 +27,7 @@ export async function createLotHandler(req: Request, res: Response) {
   if (!parsed.success) {
     return res.status(400).json({ success: false, data: null, error: parsed.error.issues[0].message });
   }
-  const lot = await lotsService.createLot(parsed.data.flightNumber);
+  const lot = await lotsService.createLot(parsed.data);
   return res.status(201).json({ success: true, data: lot, error: null });
 }
 
@@ -66,6 +72,19 @@ export async function setFlightInfoHandler(req: Request, res: Response) {
       parsed.data.departureDate,
       parsed.data.transitDurationHours,
     );
+    return res.status(200).json({ success: true, data: lot, error: null });
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+export async function setEmbarquementHandler(req: Request, res: Response) {
+  const parsed = embarquementMaritimeSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ success: false, data: null, error: parsed.error.issues[0].message });
+  }
+  try {
+    const lot = await lotsService.setEmbarquementMaritime(req.params.id, parsed.data);
     return res.status(200).json({ success: true, data: lot, error: null });
   } catch (error) {
     return handleError(res, error);

@@ -34,6 +34,8 @@ enum PricingCategory {
   PERSONNALISE
   // Gros client : prix au kilo négocié, saisi par l'agent à chaque colis (Admin, Agent Chine)
   GROS_VOLUME
+  // Colis maritime : facturé au m³ (tarif maritime du corridor, minimum des Réglages), sans tarif au kilo
+  MARITIME
 }
 
 enum BillingMode {
@@ -68,6 +70,8 @@ enum SequenceType {
   FACTURE
   DEVIS
   COLIS
+  // Colis maritimes : numérotation à part (MAR-AAAA-NNNNN), indépendante des colis aériens (DSL-…)
+  COLIS_MARITIME
   // Corridors Europe et États-Unis : numérotation propre à chaque corridor (voir CorridorProfil)
   DEVIS_EU
   DEVIS_US
@@ -78,6 +82,19 @@ enum SequenceType {
   DEVIS_CA
   FACTURE_CA
   RECU_CA
+  // Guinée : documents maritimes (en USD) du même système que les corridors
+  DEVIS_GN
+  FACTURE_GN
+  RECU_GN
+  // Conteneurs maritimes (lots de la voie maritime), tous corridors
+  CONTENEUR
+}
+
+// Voie de transport d'un document des corridors : l'aérien (au kilo) et le maritime (au m³) ont
+// chacun leur section, leurs bilans et leurs encours
+enum ModeTransport {
+  AERIEN
+  MARITIME
 }
 
 enum FactureStatus {
@@ -277,6 +294,11 @@ model Lot {
   // LTA / AWB, format DSL-YYYY-XXXXX
   lotNumber        String    @unique @map("lot_number")
   flightNumber     String?   @map("flight_number")
+  // Voie maritime : le lot est un conteneur groupé (n° de conteneur, connaissement, navire)
+  transport        ModeTransport @default(AERIEN)
+  numeroConteneur  String?   @map("numero_conteneur")
+  numeroBl         String?   @map("numero_bl")
+  navire           String?
   departureDate    DateTime? @map("departure_date")
   estimatedArrival DateTime? @map("estimated_arrival")
   customsCost      Decimal?  @map("customs_cost") @db.Decimal(18, 2)
@@ -299,7 +321,7 @@ model Lot {
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
 
-  @@index([corridor])
+  @@index([corridor, transport])
   @@map("lots")
 }
 
@@ -369,11 +391,16 @@ model Colis {
   poidsVolumetriqueKg Decimal  @map("poids_volumetrique_kg") @db.Decimal(10, 2)
   // Calculé et stocké : MAX(poids_réel, poids_volumétrique) — non utilisé pour la facturation actuellement
   poidsTaxableKg      Decimal  @map("poids_taxable_kg") @db.Decimal(10, 2)
+  // Voie maritime : volume mesuré (L×l×h, m³) et volume facturé (au moins le minimum des Réglages)
+  transport           ModeTransport @default(AERIEN)
+  volumeM3            Decimal? @map("volume_m3") @db.Decimal(10, 4)
+  volumeFactureM3     Decimal? @map("volume_facture_m3") @db.Decimal(10, 4)
 
   categorieTarif PricingCategory @map("categorie_tarif")
   // Tarif en vigueur au moment de la saisie — figé pour cette pièce (traçabilité)
-  pricingRuleId  String          @map("pricing_rule_id")
-  pricingRule    PricingRule     @relation(fields: [pricingRuleId], references: [id])
+  // Absent pour un colis maritime (prix au m³ du corridor, voir volumeM3)
+  pricingRuleId  String?         @map("pricing_rule_id")
+  pricingRule    PricingRule?    @relation(fields: [pricingRuleId], references: [id])
   // Montant = poids_réel × prix_par_kg de la catégorie (règle 3.1 : facturation au poids réel)
   montantEstime  Decimal         @map("montant_estime") @db.Decimal(18, 2)
   currency       Currency        @default(GNF)
@@ -403,7 +430,7 @@ model Colis {
   // Acomptes versés avant la facture du corridor (rattachés ensuite à cette facture)
   acomptesCorridor CorridorPaiement[]
 
-  @@index([corridor])
+  @@index([corridor, transport])
   @@index([corridorFactureId])
   @@map("colis")
 }
@@ -711,6 +738,8 @@ enum DevisLigneType {
   AERIEN_GROS_VOLUME
   MARITIME
   LIBRE
+  // Maritime : dédouanement au m³ (tarif des Réglages du corridor)
+  DEDOUANEMENT
 }
 
 model Devis {
@@ -780,6 +809,18 @@ enum CorridorTarifType {
   AERIEN_STANDARD
   AERIEN_SENSIBLE
   MARITIME
+  // Dédouanement au m³ : dans la devise du corridor (Guinée : en GNF, converti en USD sur les documents)
+  DEDOUANEMENT
+}
+
+enum CategorieDepenseMaritime {
+  FRET_MARITIME
+  DEDOUANEMENT
+  TRANSPORT_PORT
+  MANUTENTION
+  STOCKAGE
+  DOCUMENTATION
+  DIVERS
 }
 
 enum CorridorFactureStatut {
@@ -842,6 +883,9 @@ model CorridorProfil {
   delaiMaritime  String?  @map("delai_maritime")
   moyensPaiement String[] @default([]) @map("moyens_paiement")
 
+  // Voie maritime : volume minimum facturé par colis (m³), ex. 0,1 ; vide = pas de minimum
+  minimumM3 Decimal? @map("minimum_m3") @db.Decimal(10, 3)
+
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("corridor_profils")
@@ -864,16 +908,42 @@ model CorridorTarif {
   @@map("corridor_tarifs")
 }
 
+// Dépenses de la voie maritime d'un corridor, par période (pas de conteneur suivi) : fret payé au
+// transitaire, dédouanement, transport depuis le port… Base de la rentabilité maritime.
+model CorridorDepenseMaritime {
+  id            String                   @id @default(uuid())
+  corridor      CorridorCode
+  categorie     CategorieDepenseMaritime
+  libelle       String
+  // Dans la devise des documents du corridor (Guinée : USD)
+  montant       Decimal                  @db.Decimal(18, 2)
+  devise        String
+  // Montant tel que saisi quand il l'a été dans une autre devise (Guinée : dédouanement payé en GNF)
+  montantSaisi  Decimal?                 @map("montant_saisi") @db.Decimal(18, 2)
+  deviseSaisie  String?                  @map("devise_saisie")
+  dateDepense   DateTime                 @map("date_depense")
+  beneficiaire  String?
+  referenceRecu String?                  @map("reference_recu")
+  createdById   String                   @map("created_by_id")
+  createdAt     DateTime                 @default(now()) @map("created_at")
+  deletedAt     DateTime?                @map("deleted_at")
+
+  @@index([corridor, dateDepense])
+  @@map("corridor_depenses_maritimes")
+}
+
 model CorridorDevis {
-  id         String       @id @default(uuid())
+  id         String        @id @default(uuid())
   // DEV-EU-2026-00001 ; la proforma reprend le même numéro avec PF
-  numero     String       @unique
+  numero     String        @unique
   corridor   CorridorCode
   devise     Currency
-  clientId   String       @map("client_id")
-  client     Client       @relation(fields: [clientId], references: [id])
-  status     DevisStatus  @default(BROUILLON)
-  validUntil DateTime     @map("valid_until")
+  clientId   String        @map("client_id")
+  client     Client        @relation(fields: [clientId], references: [id])
+  status     DevisStatus   @default(BROUILLON)
+  validUntil DateTime      @map("valid_until")
+  // Aérien (au kilo) ou maritime (au m³) : chaque voie a sa section dans l'espace du corridor
+  transport  ModeTransport @default(AERIEN)
 
   tauxTva     Decimal @map("taux_tva") @db.Decimal(5, 2)
   sousTotal   Decimal @map("sous_total") @db.Decimal(18, 2)
@@ -924,6 +994,8 @@ model CorridorFacture {
   devis        CorridorDevis?        @relation(fields: [devisId], references: [id])
   status       CorridorFactureStatut @default(IMPAYEE)
   dateEcheance DateTime?             @map("date_echeance")
+  // Aérien (au kilo) ou maritime (au m³) ; reçus et encaissements suivent leur facture
+  transport    ModeTransport         @default(AERIEN)
 
   tauxTva    Decimal @map("taux_tva") @db.Decimal(5, 2)
   sousTotal  Decimal @map("sous_total") @db.Decimal(18, 2)

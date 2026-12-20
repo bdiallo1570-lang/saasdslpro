@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { Button, Input, Modal, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { telephoneFacultatif, texteRequis, useValidation } from '@/lib/validation';
-import { CorridorCode, createClientCorridor } from './corridors.api';
+import { CodeFinance, createClientCorridor } from './corridors.api';
 
 // Enregistrement d'un client depuis l'espace d'un corridor. Le client rejoint le fichier commun
 // (même code DSL-… que la Guinée) ; les champs sont ceux utiles aux documents de ce corridor :
@@ -14,7 +14,8 @@ const schema = z.object({
   phoneCn: telephoneFacultatif,
 });
 
-const EXEMPLES: Record<CorridorCode, string> = {
+const EXEMPLES: Record<CodeFinance, string> = {
+  GN: '+224 620 00 00 00',
   EU: '+33 6 12 34 56 78 ou +32 470 12 34 56',
   US: '+1 212 555 0123',
   CA: '+1 514 555 0123',
@@ -22,7 +23,7 @@ const EXEMPLES: Record<CorridorCode, string> = {
 
 interface NouveauClientModalProps {
   open: boolean;
-  corridor: CorridorCode;
+  corridor: CodeFinance;
   onClose: () => void;
   onCreated: (client: { id: string; code: string; nom: string }) => void;
 }

@@ -1,5 +1,5 @@
 import { lazy, ReactNode, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { MesureAudience } from '@/lib/MesureAudience';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from '@/context/AuthContext';
@@ -8,6 +8,7 @@ import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { ROLE_NAMES } from '@/lib/roles';
 import { useAuth } from '@/context/AuthContext';
 import { accueilCorridorsDuCompte, espacesDe, Espace } from '@/layout/espaces';
+import { itemsDeLEspace } from '@/layout/navConfig';
 import { CursorAura } from '@/ui/CursorAura';
 import HomePage from '@/modules/auth/pages/HomePage';
 import { LIENS_RESEAUX } from '@/modules/landing/liensReseaux';
@@ -133,6 +134,77 @@ export default function App() {
                 <Route path="/corridors/:code/:page" element={<CorridorsPage />} />
               </Route>
 
+              {/* Onglet Maritime : réception au m³ à Guangzhou (Admin, Agent Chine) */}
+              <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE]} />}>
+                <Route
+                  path="/corridors/:code/maritime/reception"
+                  element={
+                    <GardeMaritime>
+                      <ReceptionPage />
+                    </GardeMaritime>
+                  }
+                />
+              </Route>
+              {/* Onglet Maritime : colis maritimes et conteneurs (mêmes écrans que les colis et les lots de
+                l'aérien, limités à la voie maritime par le serveur) */}
+              <Route
+                element={
+                  <ProtectedRoute
+                    allowedRoles={[
+                      ROLE_NAMES.ADMIN,
+                      ROLE_NAMES.AGENT_CHINE,
+                      ROLE_NAMES.AGENT_DESTINATION,
+                      ROLE_NAMES.AGENT_GUINEE,
+                    ]}
+                  />
+                }
+              >
+                <Route
+                  path="/corridors/:code/maritime/colis"
+                  element={
+                    <GardeMaritime>
+                      <ReceptionConsultationPage />
+                    </GardeMaritime>
+                  }
+                />
+                <Route
+                  path="/corridors/:code/maritime/conteneurs"
+                  element={
+                    <GardeMaritime>
+                      <LotsListPage />
+                    </GardeMaritime>
+                  }
+                />
+                <Route
+                  path="/corridors/:code/maritime/conteneurs/:id"
+                  element={
+                    <GardeMaritime>
+                      <LotDetailPage />
+                    </GardeMaritime>
+                  }
+                />
+              </Route>
+
+              {/* Finance maritime de chaque espace (/corridors/eu/maritime/factures…), Guinée comprise
+                (/corridors/gn/maritime/… : documents en USD, ouverts aussi à l'Agent Guinée et au Caissier).
+                Les pages permises à chaque rôle suivent le menu (layout/navConfig.ts). */}
+              <Route
+                element={
+                  <ProtectedRoute
+                    allowedRoles={[
+                      ROLE_NAMES.ADMIN,
+                      ROLE_NAMES.AGENT_CHINE,
+                      ROLE_NAMES.AGENT_DESTINATION,
+                      ROLE_NAMES.AGENT_GUINEE,
+                      ROLE_NAMES.CAISSIER,
+                    ]}
+                  />
+                }
+              >
+                <Route path="/corridors/:code/maritime" element={<CorridorsPage voie="MARITIME" />} />
+                <Route path="/corridors/:code/maritime/:page" element={<CorridorsPage voie="MARITIME" />} />
+              </Route>
+
               <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE]} />}>
                 <Route path="/creances" element={<CreancesDashboardPage />} />
                 <Route path="/alertes" element={<AlertesPage />} />
@@ -220,6 +292,22 @@ function RouteFallback() {
 function VersMonCorridor() {
   const { user } = useAuth();
   return <Navigate to={accueilCorridorsDuCompte(user)} replace />;
+}
+
+// Page de l'onglet Maritime d'un espace (/corridors/:code/maritime/…, Guinée comprise) : seulement si
+// le compte a ce corridor ; la page elle-même doit figurer dans le menu de son rôle
+function GardeMaritime({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const { code } = useParams();
+  const corridor = code?.toUpperCase() as Espace | undefined;
+  const page = pathname.replace(/\/conteneurs\/[^/]+$/, '/conteneurs');
+  const permise =
+    !!corridor && itemsDeLEspace(user?.role, corridor, 'MARITIME').some((i) => i.to === page.toLowerCase());
+  if (!corridor || !espacesDe(user).includes(corridor) || !permise) {
+    return <Navigate to="/acces-refuse" replace />;
+  }
+  return <>{children}</>;
 }
 
 // Page d'un corridor (/corridors/:code/…) : seulement si le compte a ce corridor, sinon retour à

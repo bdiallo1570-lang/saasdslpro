@@ -74,10 +74,12 @@ export function CommandPalette() {
         item.roles.includes(user.role) && !(item.espace && item.espace !== 'GN' && item.to === '/clients'),
     ).map<Command>((item) => ({
       id: `${item.espace ?? 'GN'}-${item.to}`,
-      label:
-        item.espace && item.espace !== 'GN' && item.espace !== 'GLOBAL'
-          ? `${item.label} · ${espaceInfo(item.espace).label}`
-          : item.label,
+      // Pages de l'onglet Maritime : « · Maritime » (la Guinée a aussi une « Réception (Chine) » aérienne)
+      label: [
+        item.label,
+        ...(item.voie === 'MARITIME' && !/maritime/i.test(item.label) ? ['Maritime'] : []),
+        ...(item.espace && item.espace !== 'GN' && item.espace !== 'GLOBAL' ? [espaceInfo(item.espace).label] : []),
+      ].join(' · '),
       section: 'Aller à',
       hint: item.group,
       keywords: item.keywords,

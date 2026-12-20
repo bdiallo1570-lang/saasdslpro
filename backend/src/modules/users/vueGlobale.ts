@@ -1,4 +1,4 @@
-import type { CorridorCode, Currency } from '@prisma/client';
+import type { CorridorCode, Currency, ModeTransport } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
 // Dashboard global (Admin, espace « Vue globale ») : états financiers et activité des quatre
@@ -9,7 +9,9 @@ import { prisma } from '@/lib/prisma';
 // Définitions (sur la période choisie, sauf le reste à encaisser, toujours à date) :
 // - facturé : chiffre d'affaires hors taxe des factures émises (Guinée : montant des factures) ;
 // - encaissé : paiements reçus, taxe comprise ; le résultat retient la part hors taxe ;
-// - dépenses : dépenses des lots (fret, douane, livraison…) et sorties de caisse ;
+// - dépenses : dépenses des lots (fret, douane, livraison…), dépenses maritimes et sorties de caisse ;
+// - voies : la même lecture séparée entre aérien et maritime (les sorties de caisse, frais généraux,
+//   ne sont rattachées à aucune voie). Les documents maritimes de la Guinée sont en USD : convertis en GNF.
 // - résultat : encaissé hors taxe − dépenses ; marge : résultat / encaissé hors taxe.
 
 export type Periode = 'mois' | 'trimestre' | 'annee';
@@ -50,6 +52,8 @@ export interface Etats {
   reste: number;
   depensesLots: number;
   depensesCaisse: number;
+  // Dépenses de la voie maritime (par période, sans lot)
+  depensesMaritimes: number;
 }
 
 export const vide = (): Etats => ({
@@ -59,13 +63,14 @@ export const vide = (): Etats => ({
   reste: 0,
   depensesLots: 0,
   depensesCaisse: 0,
+  depensesMaritimes: 0,
 });
 
 // Montants arrondis au centime (les conversions de devises laissent des décimales parasites)
 const centime = (v: number) => Math.round(v * 100) / 100;
 
 export function synthese(e: Etats) {
-  const depenses = e.depensesLots + e.depensesCaisse;
+  const depenses = e.depensesLots + e.depensesCaisse + e.depensesMaritimes;
   const resultat = e.encaisseHt - depenses;
   return {
     facture: centime(e.facture),
@@ -73,6 +78,7 @@ export function synthese(e: Etats) {
     reste: centime(e.reste),
     depensesLots: centime(e.depensesLots),
     depensesCaisse: centime(e.depensesCaisse),
+    depensesMaritimes: centime(e.depensesMaritimes),
     depenses: centime(depenses),
     resultat: centime(resultat),
     marge: e.encaisseHt > 0 ? resultat / e.encaisseHt : null,
@@ -110,6 +116,7 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
     paiementsCorridors,
     depensesLots,
     sortiesCaisse,
+    depensesMaritimes,
     colisRecus,
     colisEnRoute,
     lotsEnCours,
@@ -137,6 +144,8 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
       where: { status: { not: 'ANNULEE' } },
       select: {
         corridor: true,
+        transport: true,
+        devise: true,
         totalHt: true,
         totalTtc: true,
         createdAt: true,
@@ -151,9 +160,11 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
       },
       select: {
         corridor: true,
+        devise: true,
         montant: true,
         datePaiement: true,
-        facture: { select: { totalHt: true, totalTtc: true } },
+        facture: { select: { totalHt: true, totalTtc: true, transport: true } },
+        colis: { select: { transport: true } },
       },
     }),
     prisma.depenseLot.findMany({
@@ -163,6 +174,10 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
     prisma.cashTransaction.findMany({
       where: { deletedAt: null, type: 'DEPENSE', createdAt: { gte: debut12 } },
       select: { corridor: true, montant: true, currency: true, createdAt: true },
+    }),
+    prisma.corridorDepenseMaritime.findMany({
+      where: { deletedAt: null, dateDepense: { gte: debut12 } },
+      select: { corridor: true, montant: true, devise: true, dateDepense: true },
     }),
     prisma.colis.findMany({
       where: { deletedAt: null, createdAt: { gte: debut } },
@@ -192,32 +207,55 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
     Record<string, Etats>
   >;
 
-  const ajouter = (corridor: CorridorCode, date: Date, cle: keyof Etats, montant: number) => {
-    if (date >= debut) periodeParCorridor[corridor][cle] += montant;
+  // Même lecture séparée par voie, sur la période (devise du corridor)
+  const parVoie = Object.fromEntries(ORDRE.map((c) => [c, { AERIEN: vide(), MARITIME: vide() }])) as Record<
+    CorridorCode,
+    Record<ModeTransport, Etats>
+  >;
+
+  // `voie` absente : montant rattaché à aucune voie (sorties de caisse, frais généraux)
+  const ajouter = (corridor: CorridorCode, date: Date, cle: keyof Etats, montant: number, voie?: ModeTransport) => {
+    if (date >= debut) {
+      periodeParCorridor[corridor][cle] += montant;
+      if (voie) parVoie[corridor][voie][cle] += montant;
+    }
     const m = parMois[corridor][cleMois(date)];
     if (m) m[cle] += montant;
   };
+  // Reste à encaisser : toujours à date
+  const ajouterReste = (corridor: CorridorCode, montant: number, voie: ModeTransport) => {
+    periodeParCorridor[corridor].reste += montant;
+    parVoie[corridor][voie].reste += montant;
+  };
+  // Document d'un corridor dans la devise de ses états (Guinée maritime : USD → GNF ; null si le taux manque)
+  const versCorridor = (montant: number, devise: string, corridor: CorridorCode) =>
+    convertir(montant, devise as Currency, DEVISES[corridor]);
 
   for (const f of facturesGn) {
     const total = convertir(Number(f.montantTotal), f.currency, 'GNF') ?? 0;
     const paye = f.paiements.reduce((s, p) => s + Number(p.montant) * Number(p.tauxVersGnf), 0);
-    periodeParCorridor.GN.reste += Math.max(0, total - paye);
-    if (f.createdAt >= debut12) ajouter('GN', f.createdAt, 'facture', total);
+    ajouterReste('GN', Math.max(0, total - paye), 'AERIEN');
+    if (f.createdAt >= debut12) ajouter('GN', f.createdAt, 'facture', total, 'AERIEN');
   }
   for (const p of paiementsGn) {
     const montant = Number(p.montant) * Number(p.tauxVersGnf);
     const date = p.datePaiement ?? p.createdAt;
-    ajouter('GN', date, 'encaisse', montant);
-    ajouter('GN', date, 'encaisseHt', montant);
+    ajouter('GN', date, 'encaisse', montant, 'AERIEN');
+    ajouter('GN', date, 'encaisseHt', montant, 'AERIEN');
   }
   for (const f of facturesCorridors) {
     const paye = f.paiements.reduce((s, p) => s + Number(p.montant), 0);
-    periodeParCorridor[f.corridor].reste += Math.max(0, Number(f.totalTtc) - paye);
-    if (f.createdAt >= debut12) ajouter(f.corridor, f.createdAt, 'facture', Number(f.totalHt));
+    const reste = versCorridor(Math.max(0, Number(f.totalTtc) - paye), f.devise, f.corridor);
+    if (reste !== null) ajouterReste(f.corridor, reste, f.transport);
+    const ht = versCorridor(Number(f.totalHt), f.devise, f.corridor);
+    if (f.createdAt >= debut12 && ht !== null) ajouter(f.corridor, f.createdAt, 'facture', ht, f.transport);
   }
   for (const p of paiementsCorridors) {
-    const montant = Number(p.montant);
-    ajouter(p.corridor, p.datePaiement, 'encaisse', montant);
+    const montant = versCorridor(Number(p.montant), p.devise, p.corridor);
+    if (montant === null) continue;
+    // Un acompte (avant facture) suit la voie de son colis
+    const voie = p.facture?.transport ?? p.colis?.transport ?? 'AERIEN';
+    ajouter(p.corridor, p.datePaiement, 'encaisse', montant, voie);
     // Part hors taxe : celle de la facture ; pour un acompte, au taux de taxe du corridor
     const ttc = p.facture ? Number(p.facture.totalTtc) : 0;
     const ht = p.facture
@@ -225,10 +263,14 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
         ? (montant * Number(p.facture.totalHt)) / ttc
         : montant
       : montant / (1 + (tauxTaxe.get(p.corridor) ?? 0) / 100);
-    ajouter(p.corridor, p.datePaiement, 'encaisseHt', ht);
+    ajouter(p.corridor, p.datePaiement, 'encaisseHt', ht, voie);
   }
-  // Dépenses des lots : en GNF pour la Guinée, dans la devise du corridor ailleurs (taux 1)
-  for (const d of depensesLots) ajouter(d.corridor, d.dateDepense, 'depensesLots', Number(d.montantGnf));
+  // Dépenses des lots (aériens) : en GNF pour la Guinée, dans la devise du corridor ailleurs (taux 1)
+  for (const d of depensesLots) ajouter(d.corridor, d.dateDepense, 'depensesLots', Number(d.montantGnf), 'AERIEN');
+  for (const d of depensesMaritimes) {
+    const montant = versCorridor(Number(d.montant), d.devise, d.corridor);
+    if (montant !== null) ajouter(d.corridor, d.dateDepense, 'depensesMaritimes', montant, 'MARITIME');
+  }
   for (const t of sortiesCaisse) {
     const montant = convertir(Number(t.montant), t.currency, DEVISES[t.corridor]);
     if (montant !== null) ajouter(t.corridor, t.createdAt, 'depensesCaisse', montant);
@@ -248,6 +290,7 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
       reste: k(e.reste),
       depensesLots: k(e.depensesLots),
       depensesCaisse: k(e.depensesCaisse),
+      depensesMaritimes: k(e.depensesMaritimes),
     };
   };
   const additionner = (liste: Etats[]) =>
@@ -271,6 +314,12 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
       devise: DEVISES[code],
       etats: synthese(local),
       converti: converti ? synthese(converti) : null,
+      // Aérien et maritime (sans les sorties de caisse), dans la devise du corridor et convertis
+      voies: (['AERIEN', 'MARITIME'] as ModeTransport[]).map((voie) => {
+        const e = parVoie[code][voie];
+        const c = enAffichage(e, DEVISES[code]);
+        return { voie, etats: synthese(e), converti: c ? synthese(c) : null };
+      }),
       activite: {
         colisRecus: poids.get(code)?.nb ?? 0,
         poidsKg: Math.round((poids.get(code)?.kg ?? 0) * 10) / 10,
@@ -291,6 +340,13 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
     tauxManquants,
     // Total : corridors convertibles seulement (incomplet si un taux manque)
     total: { ...synthese(additionner(convertis)), complet: convertis.length === ORDRE.length },
+    // Total par voie, dans la devise d'affichage (corridors convertibles seulement)
+    totalParVoie: (['AERIEN', 'MARITIME'] as ModeTransport[]).map((voie) => ({
+      voie,
+      ...synthese(
+        additionner(ORDRE.map((c) => enAffichage(parVoie[c][voie], DEVISES[c])).filter((e): e is Etats => e !== null)),
+      ),
+    })),
     activiteTotale: corridors.reduce(
       (t, c) => ({
         colisRecus: t.colisRecus + c.activite.colisRecus,

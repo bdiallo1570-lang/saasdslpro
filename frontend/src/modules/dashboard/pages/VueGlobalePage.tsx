@@ -25,6 +25,7 @@ import {
   Etats,
   getVueGlobale,
   Periode,
+  Voie,
   VueGlobale,
 } from '../vueGlobale.api';
 
@@ -203,12 +204,14 @@ export default function VueGlobalePage() {
       {vue && (
         <>
           <TableauEtats vue={vue} />
+          <TableauVoies vue={vue} />
           <Evolution vue={vue} />
           <TableauActivite vue={vue} />
           <p className="mt-6 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
             Chiffre d’affaires : factures émises sur la période, hors taxe. Encaissé : paiements reçus, taxe comprise.
-            Dépenses : dépenses des lots et sorties de caisse. Résultat : encaissé hors taxe moins les dépenses. Reste à
-            encaisser : soldes impayés à ce jour. Conversion aux derniers taux saisis dans « Taux de change ».
+            Dépenses : dépenses des lots, dépenses maritimes et sorties de caisse. Résultat : encaissé hors taxe moins
+            les dépenses. Reste à encaisser : soldes impayés à ce jour. Aérien et maritime : mêmes calculs par voie,
+            sans les sorties de caisse (frais généraux). Conversion aux derniers taux saisis dans « Taux de change ».
           </p>
         </>
       )}
@@ -265,21 +268,22 @@ const COLONNES: { cle: keyof Etats; label: string }[] = [
   { cle: 'resultat', label: 'Résultat' },
 ];
 
+// Montant d'un corridor dans SA devise (Guinée en GNF, Europe en EUR, États-Unis en USD, Canada en
+// CAD) ; en dessous, son équivalent dans la devise des totaux, pour comparer les corridors
 function Cellule({ c, cle, devise }: { c: CorridorGlobal; cle: keyof Etats; devise: string }) {
   const local = c.etats[cle] as number;
   const converti = c.converti ? (c.converti[cle] as number) : undefined;
   const memeDevise = c.devise === devise;
-  const negatif = (converti ?? local) < 0;
   return (
     <td className="px-4 py-3 text-right tabular-nums">
       <span
-        className={`block font-medium ${negatif ? 'text-red-600 dark:text-red-400' : 'text-night-900 dark:text-slate-100'}`}
+        className={`block font-medium ${local < 0 ? 'text-red-600 dark:text-red-400' : 'text-night-900 dark:text-slate-100'}`}
       >
-        {converti !== undefined ? formatMontant(converti, devise) : formatMontant(local, c.devise)}
+        {formatMontant(local, c.devise)}
       </span>
       {!memeDevise && (
         <span className="block text-xs text-slate-500 dark:text-slate-400">
-          {converti !== undefined ? formatMontant(local, c.devise) : 'taux manquant'}
+          {converti !== undefined ? `≈ ${formatMontant(converti, devise)}` : 'taux manquant'}
         </span>
       )}
     </td>
@@ -292,7 +296,7 @@ function TableauEtats({ vue }: { vue: VueGlobale }) {
       <div className="border-b border-slate-100 px-5 py-4 dark:border-night-700">
         <h2 className="font-semibold text-night-900 dark:text-white">États financiers par corridor</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          En {vue.devise} ; montant dans la devise du corridor en dessous.
+          Chaque corridor dans sa devise ; en dessous, l’équivalent en {vue.devise}, la devise du total.
         </p>
       </div>
       <div className="relative overflow-x-auto">
@@ -362,6 +366,123 @@ function TableauEtats({ vue }: { vue: VueGlobale }) {
                 {formatMarge(vue.total.marge)}
               </td>
               <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+// ─── Aérien et maritime ────────────────────────────────────────────────────
+
+const VOIES: { voie: Voie; label: string }[] = [
+  { voie: 'AERIEN', label: 'Aérien' },
+  { voie: 'MARITIME', label: 'Maritime' },
+];
+const COLONNES_VOIE: { cle: 'facture' | 'depenses' | 'resultat'; label: string }[] = [
+  { cle: 'facture', label: 'CA (HT)' },
+  { cle: 'depenses', label: 'Dépenses' },
+  { cle: 'resultat', label: 'Résultat' },
+];
+
+// Chaque corridor séparé entre sa voie aérienne et sa voie maritime, dans sa devise (équivalent en
+// dessous) ; le total par voie dans la devise d'affichage
+function TableauVoies({ vue }: { vue: VueGlobale }) {
+  return (
+    <Card className="mt-6 overflow-hidden">
+      <div className="border-b border-slate-100 px-5 py-4 dark:border-night-700">
+        <h2 className="font-semibold text-night-900 dark:text-white">Aérien et maritime</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Les mêmes états séparés par voie, sans les sorties de caisse. Guinée maritime : documents en USD, convertis en
+          GNF.
+        </p>
+      </div>
+      <div className="relative overflow-x-auto">
+        <table className="w-full min-w-[880px] text-sm">
+          <thead>
+            <tr className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <th rowSpan={2} className="px-5 py-3 text-left font-medium">
+                Corridor
+              </th>
+              {VOIES.map((v) => (
+                <th
+                  key={v.voie}
+                  colSpan={COLONNES_VOIE.length}
+                  className="border-l border-slate-100 px-4 pt-3 text-center font-semibold text-night-800 dark:border-night-700 dark:text-slate-200"
+                >
+                  {v.label}
+                </th>
+              ))}
+            </tr>
+            <tr className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              {VOIES.flatMap((v) =>
+                COLONNES_VOIE.map((col, i) => (
+                  <th
+                    key={`${v.voie}-${col.cle}`}
+                    className={`px-4 pb-3 pt-1 text-right font-medium ${i === 0 ? 'border-l border-slate-100 dark:border-night-700' : ''}`}
+                  >
+                    {col.label}
+                  </th>
+                )),
+              )}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-night-700">
+            {vue.corridors.map((c) => (
+              <tr key={c.code}>
+                <td className="px-5 py-3">
+                  <span className="flex items-center gap-2.5">
+                    <FlagIcon code={c.code} className="h-3.5 w-5 rounded-[2px]" />
+                    <span className="font-medium text-night-900 dark:text-slate-100">{c.nom}</span>
+                  </span>
+                </td>
+                {VOIES.flatMap((v) => {
+                  const ligne = c.voies.find((x) => x.voie === v.voie);
+                  return COLONNES_VOIE.map((col, i) => {
+                    const local = ligne?.etats[col.cle] ?? 0;
+                    const converti = ligne?.converti?.[col.cle];
+                    return (
+                      <td
+                        key={`${v.voie}-${col.cle}`}
+                        className={`px-4 py-3 text-right tabular-nums ${i === 0 ? 'border-l border-slate-100 dark:border-night-700' : ''}`}
+                      >
+                        <span
+                          className={`block font-medium ${local < 0 ? 'text-red-600 dark:text-red-400' : 'text-night-900 dark:text-slate-100'}`}
+                        >
+                          {formatMontant(local, c.devise)}
+                        </span>
+                        {c.devise !== vue.devise && (
+                          <span className="block text-xs text-slate-500 dark:text-slate-400">
+                            {converti !== undefined ? `≈ ${formatMontant(converti, vue.devise)}` : 'taux manquant'}
+                          </span>
+                        )}
+                      </td>
+                    );
+                  });
+                })}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold dark:border-night-600 dark:bg-night-800/60">
+              <td className="px-5 py-3 text-night-900 dark:text-white">Total {vue.devise}</td>
+              {VOIES.flatMap((v) => {
+                const t = vue.totalParVoie.find((x) => x.voie === v.voie);
+                return COLONNES_VOIE.map((col, i) => {
+                  const valeur = t?.[col.cle] ?? 0;
+                  return (
+                    <td
+                      key={`${v.voie}-${col.cle}`}
+                      className={`px-4 py-3 text-right tabular-nums ${i === 0 ? 'border-l border-slate-200 dark:border-night-600' : ''} ${
+                        valeur < 0 ? 'text-red-600 dark:text-red-400' : 'text-night-900 dark:text-white'
+                      }`}
+                    >
+                      {formatMontant(valeur, vue.devise)}
+                    </td>
+                  );
+                });
+              })}
             </tr>
           </tfoot>
         </table>

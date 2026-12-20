@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { voieDeChemin } from './voie';
 
 const LAN_HOST = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/;
@@ -44,6 +45,14 @@ apiClient.interceptors.request.use((config) => {
   if (!config.headers['X-Corridor']) {
     const espace = window.location.pathname.match(/^\/corridors\/(eu|us|ca)(\/|$)/i);
     config.headers['X-Corridor'] = espace ? espace[1].toUpperCase() : 'GN';
+  }
+  // Voie de l'onglet ouvert (Aérien ou Maritime) : le serveur limite les colis et les lots à cette
+  // voie, y compris sur les pages communes (clients, caisse…) qui suivent le dernier onglet choisi.
+  // Seules la Vue globale (les deux voies côte à côte) et l'espace client n'en envoient pas.
+  if (!config.headers['X-Transport']) {
+    const chemin = window.location.pathname;
+    if (!/^\/(vue-globale|portail-client|document)(\/|$)/.test(chemin))
+      config.headers['X-Transport'] = voieDeChemin(chemin);
   }
   return config;
 });

@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Plane, Plus, Ship, Trash2 } from 'lucide-react';
+import { AlertTriangle, Landmark, Plane, Plus, Ship, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import { Button, Input, Modal, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { useValidation } from '@/lib/validation';
 import { ChampClient, ClientChoisi } from './ChampClient';
 import {
-  CorridorCode,
+  CodeFinance,
   createFacture,
   DevisCorridor,
   FactureCorridor,
   modifierFacture,
   LIGNE_LABELS,
+  LIGNES_PAR_TRANSPORT,
   LigneSaisie,
   LigneType,
   montant,
@@ -20,7 +21,18 @@ import {
   prixSaisi,
   saveDevis,
   Tarifs,
+  Transport,
 } from './corridors.api';
+
+// Boutons d'ajout de ligne, selon la voie du document (aérien : au kilo ; maritime : au m³)
+const BOUTONS: Record<LigneType, { label: string; icone: typeof Plane }> = {
+  AERIEN_STANDARD: { label: 'Avion Standard', icone: Plane },
+  AERIEN_SENSIBLE: { label: 'Avion Sensible', icone: Plane },
+  AERIEN_GROS_VOLUME: { label: 'Avion Gros volume', icone: Plane },
+  MARITIME: { label: 'Fret maritime', icone: Ship },
+  DEDOUANEMENT: { label: 'Dédouanement', icone: Landmark },
+  LIBRE: { label: 'Livraison / autre', icone: Plus },
+};
 
 // Saisie d'un devis (création, modification) ou d'une facture (directe, ou depuis un devis
 // accepté : ses lignes et ses prix sont repris, seules les quantités changent en général — poids
@@ -34,6 +46,7 @@ const UNITES: Record<Exclude<LigneType, 'LIBRE'>, string> = {
   AERIEN_SENSIBLE: 'kg',
   AERIEN_GROS_VOLUME: 'kg',
   MARITIME: 'm³',
+  DEDOUANEMENT: 'm³',
 };
 
 interface LigneForm {
@@ -125,7 +138,9 @@ const schema = z
 interface DocumentEditorProps {
   open: boolean;
   mode: Mode;
-  corridor: CorridorCode;
+  corridor: CodeFinance;
+  // Section d'où le document est créé : ses lignes (au kilo ou au m³) et la voie enregistrée
+  transport?: Transport;
   devise: string;
   tauxTva: number;
   // Nom de la taxe du corridor (TVA, TPS/TVH, Sales tax…)
@@ -143,6 +158,7 @@ export function DocumentEditor({
   open,
   mode,
   corridor,
+  transport = 'AERIEN',
   devise,
   tauxTva,
   libelleTaxe,
@@ -179,8 +195,11 @@ export function DocumentEditor({
       standardKg: du('AERIEN_STANDARD') ?? tarifs?.standardKg ?? null,
       sensibleKg: du('AERIEN_SENSIBLE') ?? tarifs?.sensibleKg ?? null,
       maritimeM3: du('MARITIME') ?? tarifs?.maritimeM3 ?? null,
+      dedouanementM3: du('DEDOUANEMENT') ?? tarifs?.dedouanementM3 ?? null,
     };
   }, [mode, devis, facture, tarifs]);
+  // Voie du document : celle du devis ou de la facture repris, sinon celle de la section
+  const voie: Transport = source?.transport ?? transport;
 
   useEffect(() => {
     if (!open) return;
@@ -199,11 +218,15 @@ export function DocumentEditor({
             unite: l.unite,
             prixUnitaire: prixSaisi(l.type) ? String(l.prixUnitaire) : '',
           }))
-        : [{ type: 'AERIEN_STANDARD', quantite: '', libelle: '', unite: 'kg', prixUnitaire: '' }],
+        : [
+            transport === 'MARITIME'
+              ? { type: 'MARITIME', quantite: '', libelle: '', unite: 'm³', prixUnitaire: '' }
+              : { type: 'AERIEN_STANDARD', quantite: '', libelle: '', unite: 'kg', prixUnitaire: '' },
+          ],
     );
     v.setErreurs({});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- réinitialisation à l'ouverture uniquement
-  }, [open, devis, facture, mode]);
+  }, [open, devis, facture, mode, transport]);
 
   const saisies: LigneSaisie[] = lignes.map((l) => ({
     type: l.type,
@@ -270,13 +293,18 @@ export function DocumentEditor({
         });
         notify.success(`Facture ${f.numero} modifiée. La modification est enregistrée dans son historique.`);
       } else if (mode === 'devis') {
-        const d = await saveDevis(corridor, { ...commun, validUntil: `${validUntil}T23:59:59` }, devis?.id);
+        const d = await saveDevis(
+          corridor,
+          { ...commun, validUntil: `${validUntil}T23:59:59`, transport: voie },
+          devis?.id,
+        );
         notify.success(devis ? `Devis ${d.numero} mis à jour.` : `Devis ${d.numero} créé.`);
       } else {
         const f = await createFacture(corridor, {
           ...commun,
           devisId: devis?.id,
           dateEcheance: dateEcheance ? `${dateEcheance}T23:59:59` : undefined,
+          transport: voie,
         });
         notify.success(`Facture ${f.numero} émise.`);
       }
@@ -442,21 +470,14 @@ export function DocumentEditor({
             </AnimatePresence>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => ajouter('AERIEN_STANDARD')}>
-              <Plane size={14} className="mr-1.5" /> Avion Standard
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => ajouter('AERIEN_SENSIBLE')}>
-              <Plane size={14} className="mr-1.5" /> Avion Sensible
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => ajouter('AERIEN_GROS_VOLUME')}>
-              <Plane size={14} className="mr-1.5" /> Avion Gros volume
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => ajouter('MARITIME')}>
-              <Ship size={14} className="mr-1.5" /> Bateau
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => ajouter('LIBRE')}>
-              <Plus size={14} className="mr-1.5" /> Livraison / autre
-            </Button>
+            {LIGNES_PAR_TRANSPORT[voie].map((type) => {
+              const { label, icone: Icone } = BOUTONS[type];
+              return (
+                <Button key={type} variant="secondary" size="sm" onClick={() => ajouter(type)}>
+                  <Icone size={14} className="mr-1.5" /> {label}
+                </Button>
+              );
+            })}
           </div>
           {manquants.length > 0 && (
             <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">

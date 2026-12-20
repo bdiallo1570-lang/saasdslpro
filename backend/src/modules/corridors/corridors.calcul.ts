@@ -7,7 +7,28 @@
 // jamais de la saisie. Seuls sont saisis : le prix d'une ligne libre (livraison, dédouanement…)
 // et le prix au kilo négocié d'une ligne Gros volume (plafonné au tarif Standard).
 
-export type LigneType = 'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'AERIEN_GROS_VOLUME' | 'MARITIME' | 'LIBRE';
+export type LigneType =
+  'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'AERIEN_GROS_VOLUME' | 'MARITIME' | 'DEDOUANEMENT' | 'LIBRE';
+export type Transport = 'AERIEN' | 'MARITIME';
+
+// Lignes catalogue permises par voie : l'aérien au kilo, le maritime au m³ (fret et dédouanement) ;
+// une ligne libre (livraison, emballage…) va avec les deux
+const LIGNES_PAR_TRANSPORT: Record<Transport, LigneType[]> = {
+  AERIEN: ['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'AERIEN_GROS_VOLUME', 'LIBRE'],
+  MARITIME: ['MARITIME', 'DEDOUANEMENT', 'LIBRE'],
+};
+
+export function verifierTransport(saisies: { type: LigneType }[], transport: Transport) {
+  saisies.forEach((l, i) => {
+    if (!LIGNES_PAR_TRANSPORT[transport].includes(l.type)) {
+      throw new CorridorCalculError(
+        transport === 'MARITIME'
+          ? `Ligne ${i + 1} : un document maritime ne contient que du fret maritime, du dédouanement ou des lignes libres.`
+          : `Ligne ${i + 1} : le fret maritime et le dédouanement se facturent dans la section Maritime.`,
+      );
+    }
+  });
+}
 export type FactureStatut = 'IMPAYEE' | 'PARTIELLE' | 'PAYEE' | 'ANNULEE';
 
 export interface LigneSaisie {
@@ -26,6 +47,8 @@ export interface TarifsCorridor {
   standardKg: number | null;
   sensibleKg: number | null;
   maritimeM3: number | null;
+  // Dédouanement au m³, dans la devise du document (Guinée : converti de GNF en USD)
+  dedouanementM3?: number | null;
 }
 
 export interface LigneCalculee {
@@ -63,6 +86,8 @@ function libelleCatalogue(type: Exclude<LigneType, 'LIBRE'>, trajet: string): st
       return `Fret aérien ${trajet}, tarif Gros volume`;
     case 'MARITIME':
       return `Fret maritime ${trajet}`;
+    case 'DEDOUANEMENT':
+      return 'Dédouanement à l’arrivée';
   }
 }
 
@@ -81,24 +106,33 @@ export function calculerLignes(
     const precision = l.libelle?.trim();
     const avecPrecision = (base: string) => (precision ? `${base} (${precision})` : base);
 
-    if (l.type === 'AERIEN_STANDARD' || l.type === 'AERIEN_SENSIBLE' || l.type === 'MARITIME') {
+    if (
+      l.type === 'AERIEN_STANDARD' ||
+      l.type === 'AERIEN_SENSIBLE' ||
+      l.type === 'MARITIME' ||
+      l.type === 'DEDOUANEMENT'
+    ) {
       const prix =
         l.type === 'AERIEN_STANDARD'
           ? tarifs.standardKg
           : l.type === 'AERIEN_SENSIBLE'
             ? tarifs.sensibleKg
-            : tarifs.maritimeM3;
+            : l.type === 'MARITIME'
+              ? tarifs.maritimeM3
+              : (tarifs.dedouanementM3 ?? null);
       if (!prix) {
+        const nom = l.type === 'MARITIME' ? 'maritime' : l.type === 'DEDOUANEMENT' ? 'de dédouanement' : 'aérien';
         throw new CorridorCalculError(
-          `Ligne ${n} : aucun tarif ${l.type === 'MARITIME' ? 'maritime' : 'aérien'} actif pour ce corridor. L'Admin doit le saisir dans « Réglages ».`,
+          `Ligne ${n} : aucun tarif ${nom} actif pour ce corridor. L'Admin doit le saisir dans « Réglages ».`,
         );
       }
+      const auM3 = l.type === 'MARITIME' || l.type === 'DEDOUANEMENT';
       return {
         ordre: n,
         type: l.type,
         libelle: avecPrecision(libelleCatalogue(l.type, trajet)),
         quantite: l.quantite,
-        unite: l.type === 'MARITIME' ? 'm³' : 'kg',
+        unite: auM3 ? 'm³' : 'kg',
         prixUnitaire: prix,
         montant: auCentime(l.quantite * prix),
       };

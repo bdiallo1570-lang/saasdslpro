@@ -7,6 +7,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { NAV_GROUPS, itemsDeLEspace } from './navConfig';
 import { useEspace } from './espaces';
 import { SelecteurEspace } from './SelecteurEspace';
+import { SelecteurVoie } from './SelecteurVoie';
 import { NavIcon } from './NavIcon';
 import { getAlertesCritiquesCount } from './alertesCriticalCount';
 import { ROLE_NAMES } from '@/lib/roles';
@@ -57,8 +58,8 @@ export function Sidebar() {
   }, [collapsed]);
 
   // Menu de l'espace (corridor) ouvert uniquement : les autres corridors n'y apparaissent pas
-  const { menu: espace } = useEspace();
-  const items = itemsDeLEspace(user?.role, espace);
+  const { menu: espace, voie } = useEspace();
+  const items = itemsDeLEspace(user?.role, espace, voie);
   const groups = NAV_GROUPS.map((g) => ({ name: g, items: items.filter((i) => i.group === g) })).filter(
     (g) => g.items.length > 0,
   );
@@ -83,7 +84,7 @@ export function Sidebar() {
     Array.from(nav.children).forEach((child) => ro.observe(child));
     document.fonts?.ready.then(measure);
     return () => ro.disconnect();
-  }, [pathname, collapsed, items.length, espace]);
+  }, [pathname, collapsed, items.length, espace, voie]);
 
   return (
     <motion.aside
@@ -117,8 +118,10 @@ export function Sidebar() {
       </div>
 
       {/* Choix du corridor (Admin et Agent Chine) */}
-      <div className="px-3 pb-2">
+      <div className="space-y-2 px-3 pb-2">
         <SelecteurEspace compact={collapsed} />
+        {/* Onglets Aérien | Maritime : chacun son menu */}
+        <SelecteurVoie compact={collapsed} />
       </div>
 
       {/* Recherche / palette de commandes */}
@@ -167,7 +170,7 @@ export function Sidebar() {
             <div className="space-y-0.5">
               {group.items.map((item) => (
                 <NavLink
-                  key={`${item.espace ?? 'GN'}-${item.to}`}
+                  key={`${item.espace ?? 'GN'}-${item.voie ?? 'AERIEN'}-${item.to}`}
                   to={item.to}
                   // « /reception » et « /caisse » ont des sous-pages distinctes dans le menu ;
                   // « /lots » doit rester actif sur la fiche d'un lot (/lots/:id)

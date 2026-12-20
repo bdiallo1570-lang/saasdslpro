@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { AppShell } from '@/layout/AppShell';
 import { PageHeader, Card, Badge, Button, Input, Select, Modal, notify } from '@/ui';
 import { SendToClientButton } from '@/modules/documents/SendToClientButton';
+import { LienColis } from '@/modules/colis/components/LienColis';
 import { formatNumber } from '@/lib/format';
 
 const STATUT_LABELS: Record<string, string> = {
@@ -72,7 +73,9 @@ export default function FacturesPage() {
 
   // Chargement liste clients
   useEffect(() => {
-    listAllClients().then(setClients).catch(() => {});
+    listAllClients()
+      .then(setClients)
+      .catch(() => {});
   }, []);
 
   const refreshFactures = useCallback(async () => {
@@ -102,11 +105,7 @@ export default function FacturesPage() {
   const filteredFactures = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return factures;
-    return factures.filter(
-      (f) =>
-        f.factureNumber.toLowerCase().includes(q) ||
-        f.status.toLowerCase().includes(q),
-    );
+    return factures.filter((f) => f.factureNumber.toLowerCase().includes(q) || f.status.toLowerCase().includes(q));
   }, [factures, searchQuery]);
 
   // Créer une facture groupée
@@ -159,10 +158,7 @@ export default function FacturesPage() {
 
   return (
     <AppShell>
-      <PageHeader
-        title="Factures"
-        description="Gestion et téléchargement des factures officielles DSL Air Cargo"
-      />
+      <PageHeader title="Factures" description="Gestion et téléchargement des factures officielles DSL Air Cargo" />
 
       {/* Sélecteur de client */}
       <Card className="mb-6 p-5">
@@ -182,10 +178,7 @@ export default function FacturesPage() {
             </Select>
           </div>
           {selectedClientId && peutCreerFacture && unbilledColis.length > 0 && (
-            <Button
-              variant="cargo"
-              onClick={() => setShowCreerFacture(true)}
-            >
+            <Button variant="cargo" onClick={() => setShowCreerFacture(true)}>
               <PlusCircle size={16} className="mr-2" />
               Nouvelle facture ({unbilledColis.length} colis non facturés)
             </Button>
@@ -212,11 +205,7 @@ export default function FacturesPage() {
             Aucune facture pour {selectedClient?.fullName}
           </p>
           {peutCreerFacture && unbilledColis.length > 0 && (
-            <Button
-              variant="cargo"
-              className="mt-4"
-              onClick={() => setShowCreerFacture(true)}
-            >
+            <Button variant="cargo" className="mt-4" onClick={() => setShowCreerFacture(true)}>
               <PlusCircle size={16} className="mr-2" />
               Créer la première facture ({unbilledColis.length} colis)
             </Button>
@@ -227,7 +216,10 @@ export default function FacturesPage() {
           {/* Barre de recherche */}
           <div className="mb-4 flex items-center gap-3">
             <div className="relative flex-1">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              <Search
+                size={15}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
               <Input
                 type="text"
                 placeholder="Rechercher par numéro ou statut…"
@@ -259,9 +251,7 @@ export default function FacturesPage() {
                           <Badge tone={STATUT_TONE[facture.status] ?? 'slate'}>
                             {STATUT_LABELS[facture.status] ?? facture.status}
                           </Badge>
-                          {facture.livraisonDebloqueeManuel && (
-                            <Badge tone="amber">Déblocage admin</Badge>
-                          )}
+                          {facture.livraisonDebloqueeManuel && <Badge tone="amber">Déblocage admin</Badge>}
                         </div>
                         <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
                           {formatNumber(Number(facture.montantTotal))} {facture.currency}
@@ -307,13 +297,15 @@ export default function FacturesPage() {
       {/* Modal création facture groupée */}
       <Modal
         open={showCreerFacture}
-        onClose={() => { setShowCreerFacture(false); setSelectedColisIds([]); }}
+        onClose={() => {
+          setShowCreerFacture(false);
+          setSelectedColisIds([]);
+        }}
         title="Nouvelle facture groupée"
         maxWidthClassName="max-w-lg"
       >
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Sélectionnez les colis à inclure dans cette facture. Tous les colis doivent être
-          dans la même devise.
+          Sélectionnez les colis à inclure dans cette facture. Tous les colis doivent être dans la même devise.
         </p>
 
         <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -340,11 +332,11 @@ export default function FacturesPage() {
                 />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-night-800 dark:text-slate-100 truncate">
-                    {c.trackingId}
+                    <LienColis trackingId={c.trackingId} />
                   </p>
                   <p className="text-xs text-slate-400 dark:text-slate-500">
-                    {c.description} · {c.poidsReelKg} kg ·{' '}
-                    {formatNumber(Number(c.montantEstime ?? 0))} {c.currency ?? 'GNF'}
+                    {c.description} · {c.poidsReelKg} kg · {formatNumber(Number(c.montantEstime ?? 0))}{' '}
+                    {c.currency ?? 'GNF'}
                   </p>
                 </div>
               </label>
@@ -356,7 +348,10 @@ export default function FacturesPage() {
           <Button
             variant="secondary"
             fullWidth
-            onClick={() => { setShowCreerFacture(false); setSelectedColisIds([]); }}
+            onClick={() => {
+              setShowCreerFacture(false);
+              setSelectedColisIds([]);
+            }}
           >
             Annuler
           </Button>
@@ -376,7 +371,10 @@ export default function FacturesPage() {
       {/* Modal déblocage livraison admin */}
       <Modal
         open={!!deblocageFactureId}
-        onClose={() => { setDeblocageFactureId(null); setMotifDeblocage(''); }}
+        onClose={() => {
+          setDeblocageFactureId(null);
+          setMotifDeblocage('');
+        }}
         title="Déblocage exceptionnel de livraison"
         maxWidthClassName="max-w-md"
       >
@@ -385,8 +383,8 @@ export default function FacturesPage() {
           <div>
             <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Action tracée au journal d'audit</p>
             <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-              Ce déblocage permet la livraison malgré une facture impayée. Il sera enregistré
-              avec votre identité, la date et le motif.
+              Ce déblocage permet la livraison malgré une facture impayée. Il sera enregistré avec votre identité, la
+              date et le motif.
             </p>
           </div>
         </div>
@@ -403,7 +401,10 @@ export default function FacturesPage() {
           <Button
             variant="secondary"
             fullWidth
-            onClick={() => { setDeblocageFactureId(null); setMotifDeblocage(''); }}
+            onClick={() => {
+              setDeblocageFactureId(null);
+              setMotifDeblocage('');
+            }}
           >
             Annuler
           </Button>

@@ -57,7 +57,10 @@ export const motDePasseSolide = z
   .min(10, 'Le nouveau mot de passe doit contenir au moins 10 caractères.')
   .regex(/[A-Za-z]/, 'Le nouveau mot de passe doit contenir au moins une lettre.')
   .regex(/\d/, 'Le nouveau mot de passe doit contenir au moins un chiffre.')
-  .refine((v) => !MOTS_DE_PASSE_INTERDITS.includes(v.toLowerCase()), 'Ce mot de passe est public : choisissez-en un autre.');
+  .refine(
+    (v) => !MOTS_DE_PASSE_INTERDITS.includes(v.toLowerCase()),
+    'Ce mot de passe est public : choisissez-en un autre.',
+  );
 
 export const identifiant = z.string().trim().min(3, 'Numéro de téléphone ou email requis.');
 
@@ -95,11 +98,15 @@ export const texteRequis = (message: string, min = 1) => z.string().trim().min(m
 export const nombrePositifOuNul = (message: string) =>
   z.preprocess(versNombre, z.number({ required_error: message, invalid_type_error: message }).nonnegative(message));
 
-// Numéro de suivi d'un colis : DSL-AAAA-NNNNN (sequence.ts côté serveur). Majuscules et espaces
+// Numéro de suivi d'un colis : DSL-AAAA-NNNNN pour l'aérien, MAR-AAAA-NNNNN pour le maritime
+// (sequence.ts côté serveur, numérotations indépendantes). Majuscules et espaces
 // corrigés d'office : « dsl-2026-00042 » ou « DSL 2026 00042 » sont acceptés.
 export const normaliserNumeroSuivi = (v: string) => v.trim().toUpperCase().replace(/\s+/g, '-');
 export const numeroSuivi = z
   .string()
   .transform(normaliserNumeroSuivi)
   .refine((v) => v.length > 0, 'Saisissez le numéro de suivi du colis.')
-  .refine((v) => v.length === 0 || /^DSL-\d{4}-\d{5}$/.test(v), 'Numéro de suivi invalide : il ressemble à DSL-2026-00042.');
+  .refine(
+    (v) => v.length === 0 || /^(DSL|MAR)-\d{4}-\d{5}$/.test(v),
+    'Numéro de suivi invalide : il ressemble à DSL-2026-00042 (aérien) ou MAR-2026-00042 (maritime).',
+  );

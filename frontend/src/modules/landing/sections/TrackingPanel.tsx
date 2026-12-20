@@ -1,10 +1,10 @@
 import { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Calculator, Package, Plane, CheckCircle2, Loader2 } from 'lucide-react';
+import { Search, Calculator, Package, Plane, Ship, CheckCircle2, Loader2 } from 'lucide-react';
 import { Magnetic } from './motionKit';
 import { trackColisPublic, PublicTrackingResult } from '@/modules/colis/colis.api';
 import { extractErrorMessage } from '@/lib/apiClient';
-import { COLIS_STATUS_LABELS } from '../trackingLabels';
+import { libelleStatutColis } from '../trackingLabels';
 import { z } from 'zod';
 import { numeroSuivi, useValidation } from '@/lib/validation';
 
@@ -118,18 +118,24 @@ export function TrackingPanel({ onSimulateClick }: { onSimulateClick: () => void
                 <div className="rounded-xl border border-white/15 bg-black/45 backdrop-blur-xl px-4 py-3 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-lg flex items-center justify-center bg-emerald-500/20 text-emerald-300">
-                      {result.status === 'LIVRE' ? <CheckCircle2 size={18} /> : <Plane size={18} />}
+                      {result.status === 'LIVRE' ? (
+                        <CheckCircle2 size={18} />
+                      ) : result.transport === 'MARITIME' ? (
+                        <Ship size={18} />
+                      ) : (
+                        <Plane size={18} />
+                      )}
                     </div>
                     <div>
                       <p className="text-sm font-semibold text-white">{result.trackingId}</p>
                       <p className="text-xs text-slate-300">
-                        {COLIS_STATUS_LABELS[result.status] ?? result.status}
+                        {libelleStatutColis(result.status, result.corridor, result.transport)}
                       </p>
                     </div>
                   </div>
                   {result.lot?.estimatedArrival && (
                     <p className="text-xs text-right text-slate-300">
-                      ETA Conakry
+                      {result.transport === 'MARITIME' ? 'Arrivée au port' : 'ETA Conakry'}
                       <br />
                       <span className="text-slate-100">
                         {new Date(result.lot.estimatedArrival).toLocaleDateString('fr-FR')}

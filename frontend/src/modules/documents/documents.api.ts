@@ -4,9 +4,9 @@ import { formatNumber } from '@/lib/format';
 // Factures et reçus partagés avec le client par un lien signé (voir backend lib/documentLinks.ts)
 
 export type DocumentType = 'facture' | 'recu' | 'devis' | 'proforma';
-// Documents des corridors Europe, États-Unis et Canada (lien demandé au module corridors)
+// Documents des corridors Europe, États-Unis, Canada et des documents maritimes de la Guinée (module corridors)
 export type CorridorDocumentType = 'cfacture' | 'crecu' | 'cdevis' | 'cproforma';
-export type CorridorCodeDoc = 'EU' | 'US' | 'CA';
+export type CorridorCodeDoc = 'GN' | 'EU' | 'US' | 'CA';
 
 export interface DocumentSummary {
   type: DocumentType;

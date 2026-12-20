@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { Package, PackageCheck, Boxes, Wallet, AlertTriangle, Landmark } from 'lucide-react';
 import { getDashboardOverview, DashboardOverview } from '../dashboard.api';
 import { listColis, updateColisStatus, Colis } from '@/modules/colis/colis.api';
+import { LienColis } from '@/modules/colis/components/LienColis';
 import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { ActivityFeed } from '@/modules/audit/ActivityFeed';
@@ -272,7 +273,7 @@ export default function DashboardFinancierPage() {
                       <div key={c.id} className="px-5 py-3 flex items-center justify-between gap-3">
                         <div className="flex-1 min-w-0">
                           <p className="font-medium text-night-800 dark:text-slate-100 truncate">
-                            {c.trackingId} · {c.client.fullName}
+                            <LienColis trackingId={c.trackingId} /> · {c.client.fullName}
                           </p>
                           <Badge tone="slate" className="mt-1">
                             {COLIS_STATUS_LABELS[c.status] ?? c.status}

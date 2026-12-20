@@ -1,11 +1,11 @@
-import type { CorridorCode } from '@prisma/client';
+import type { CorridorCode, ModeTransport } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { formatDevise } from '@/lib/pdf/brand';
 import { sendArriveeCorridor, sendRelanceCorridor } from '@/lib/whatsapp/notifications';
 import { getClientLink } from '@/modules/documents/documents.service';
 import type { FactureCorridorInput } from './corridors.schema';
 import { resteAPayer } from './corridors.calcul';
-import { CorridorError, createFacture, getProfil } from './corridors.service';
+import { CorridorError, createFacture, getProfil, getTarifs } from './corridors.service';
 
 // Facturation à l'arrivée d'un lot (corridors Europe, États-Unis, Canada) : quand le lot passe à
 // « Prêt à livrer », chaque client reçoit UNE facture pour tous ses colis du lot — une ligne par colis
@@ -13,11 +13,20 @@ import { CorridorError, createFacture, getProfil } from './corridors.service';
 // taxe et les mentions du corridor. Le client est prévenu par WhatsApp avec le lien de sa facture ;
 // ses colis partent en livraison une fois la facture soldée.
 // Idempotent : seuls les colis sans facture sont facturés (un lot repassé à l'arrivée ne double rien).
+// Voie maritime (conteneur, Guinée comprise) : facture maritime, une ligne de fret par colis au m³,
+// plus le dédouanement au m³ quand le corridor en a un tarif (Guinée).
 
-export async function facturerArriveeLot(lotId: string, corridor: CorridorCode, userId: string) {
-  const [profil, lot] = await Promise.all([
+export async function facturerArriveeLot(
+  lotId: string,
+  corridor: CorridorCode,
+  userId: string,
+  transport: ModeTransport = 'AERIEN',
+) {
+  const maritime = transport === 'MARITIME';
+  const [profil, lot, tarifs] = await Promise.all([
     getProfil(corridor),
     prisma.lot.findUniqueOrThrow({ where: { id: lotId }, select: { lotNumber: true } }),
+    maritime ? getTarifs(corridor) : null,
   ]);
   const colis = await prisma.colis.findMany({
     where: { lotId, deletedAt: null, corridorFactureId: null },
@@ -36,12 +45,23 @@ export async function facturerArriveeLot(lotId: string, corridor: CorridorCode, 
       type: 'LIBRE',
       quantite: 1,
       unite: 'colis',
-      libelle: `Fret Chine → ${destination} · ${c.trackingId} · ${Number(c.poidsReelKg)} kg · ${c.description}`.slice(
-        0,
-        200,
-      ),
+      libelle: (maritime
+        ? `Fret maritime Chine → ${destination} · ${c.trackingId} · ${volume(c.volumeFactureM3)} m³ · ${c.description}`
+        : `Fret Chine → ${destination} · ${c.trackingId} · ${Number(c.poidsReelKg)} kg · ${c.description}`
+      ).slice(0, 200),
       prixUnitaire: Number(c.montantEstime),
     }));
+    // Dédouanement à l'arrivée : volume facturé total des colis du client × tarif au m³
+    const volumeTotal = liste.reduce((t, c) => t + Number(c.volumeFactureM3 ?? 0), 0);
+    if (maritime && tarifs?.dedouanementM3 && volumeTotal > 0) {
+      lignes.push({
+        type: 'LIBRE',
+        quantite: Math.round(volumeTotal * 1000) / 1000,
+        unite: 'm³',
+        libelle: 'Dédouanement à l’arrivée',
+        prixUnitaire: tarifs.dedouanementM3,
+      });
+    }
     if (forfait > 0) {
       lignes.push({
         type: 'LIBRE',
@@ -53,7 +73,8 @@ export async function facturerArriveeLot(lotId: string, corridor: CorridorCode, 
     }
     const facture = await createFacture(
       corridor,
-      { clientId, lignes, remise: 0, note: `Lot ${lot.lotNumber}` },
+      // La facture appartient à la section de la voie du lot (Aérien ou Maritime)
+      { clientId, lignes, remise: 0, note: `${maritime ? 'Conteneur' : 'Lot'} ${lot.lotNumber}`, transport },
       userId,
       { lotId, colisIds: liste.map((c) => c.id) },
     );
@@ -79,6 +100,8 @@ export async function facturerArriveeLot(lotId: string, corridor: CorridorCode, 
   }
   return emises;
 }
+
+const volume = (v: unknown) => Number(v ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 
 // Relance WhatsApp d'une facture impayée (bouton de l'Admin ou de l'agent du corridor) : reste à
 // payer et lien de la facture ; tracée dans le journal

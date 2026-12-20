@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "SequenceType" ADD VALUE 'COLIS_MARITIME';

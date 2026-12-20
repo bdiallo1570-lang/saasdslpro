@@ -16,10 +16,13 @@ export const METHODES_PAIEMENT = [
 export const corridorCodeSchema = z
   .string()
   .transform((v) => v.toUpperCase())
-  .pipe(z.enum(['EU', 'US', 'CA'], { errorMap: () => ({ message: 'Corridor inconnu.' }) }));
+  // GN : documents financiers maritimes de la Guinée (en USD) ; l'aérien Guinée garde ses propres tables
+  .pipe(z.enum(['GN', 'EU', 'US', 'CA'], { errorMap: () => ({ message: 'Corridor inconnu.' }) }));
+
+export const transportSchema = z.enum(['AERIEN', 'MARITIME']);
 
 const ligneSchema = z.object({
-  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'AERIEN_GROS_VOLUME', 'MARITIME', 'LIBRE']),
+  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'AERIEN_GROS_VOLUME', 'MARITIME', 'DEDOUANEMENT', 'LIBRE']),
   quantite: z.coerce.number().positive('La quantité doit être supérieure à 0.'),
   libelle: z.string().trim().max(200).optional(),
   unite: z.string().trim().max(20).optional(),
@@ -35,12 +38,16 @@ const base = {
 
 export const devisCorridorSchema = z.object({
   ...base,
+  // Voie du document : aérien (au kilo) par défaut, maritime (au m³) depuis la section Maritime
+  transport: transportSchema.default('AERIEN'),
   // Fin de validité ; 15 jours par défaut
   validUntil: z.coerce.date().optional(),
 });
 
 export const factureCorridorSchema = z.object({
   ...base,
+  // Ignoré pour une facture issue d'un devis : elle reprend la voie du devis
+  transport: transportSchema.default('AERIEN'),
   // Facture issue d'un devis accepté : reprend ses prix catalogue
   devisId: z.string().uuid().optional(),
   dateEcheance: z.coerce.date().optional(),
@@ -108,7 +115,8 @@ export const profilSchema = z.object({
 });
 
 export const tarifSchema = z.object({
-  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'MARITIME']),
+  // DEDOUANEMENT : au m³ ; pour la Guinée il est saisi en GNF et converti en USD au taux du jour
+  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'MARITIME', 'DEDOUANEMENT']),
   prix: z.coerce.number().positive('Le prix doit être supérieur à 0.').max(1_000_000),
 });
 
@@ -125,6 +133,15 @@ export const livraisonReglagesSchema = z.object({
 });
 export type LivraisonReglagesInput = z.infer<typeof livraisonReglagesSchema>;
 
+// Voie maritime : volume minimum facturé par colis (m³ ; vide = pas de minimum)
+export const minimumM3Schema = z.object({
+  minimumM3: z.coerce
+    .number()
+    .positive('Le minimum doit être supérieur à 0.')
+    .max(10, 'Le minimum ne peut pas dépasser 10 m³.')
+    .nullable(),
+});
+
 // Page publique du corridor : pays couverts, délais annoncés, moyens de paiement acceptés
 export const pagePubliqueSchema = z.object({
   couverture: texte(120),
@@ -133,3 +150,29 @@ export const pagePubliqueSchema = z.object({
   moyensPaiement: z.array(z.enum(METHODES_PAIEMENT)).max(METHODES_PAIEMENT.length),
 });
 export type PagePubliqueInput = z.infer<typeof pagePubliqueSchema>;
+
+// Dépense de la voie maritime (par période, sans conteneur) ; `enGnf` : Guinée, montant payé en GNF
+// et converti dans la devise des documents au taux du jour
+export const depenseMaritimeSchema = z.object({
+  categorie: z.enum([
+    'FRET_MARITIME',
+    'DEDOUANEMENT',
+    'TRANSPORT_PORT',
+    'MANUTENTION',
+    'STOCKAGE',
+    'DOCUMENTATION',
+    'DIVERS',
+  ]),
+  libelle: z.string().trim().min(2, 'Indiquez le libellé de la dépense.').max(200),
+  montant: z.coerce.number().positive('Le montant doit être supérieur à 0.').max(1_000_000_000),
+  enGnf: z.boolean().optional(),
+  dateDepense: z.coerce
+    .date()
+    .refine(
+      (d) => d.getTime() <= Date.now() + 24 * 3600 * 1000,
+      'La date de la dépense ne peut pas être dans le futur.',
+    ),
+  beneficiaire: z.string().trim().max(150).optional(),
+  referenceRecu: z.string().trim().max(100).optional(),
+});
+export type DepenseMaritimeInput = z.infer<typeof depenseMaritimeSchema>;

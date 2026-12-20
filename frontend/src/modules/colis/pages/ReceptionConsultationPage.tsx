@@ -4,6 +4,7 @@ import Fuse from 'fuse.js';
 import { listColis, Colis, dateReceptionEffective } from '../colis.api';
 import { ModifierPrixModal } from '../components/ModifierPrixModal';
 import { ColisActionsModal } from '../components/ColisActionsModal';
+import { LienColis } from '../components/LienColis';
 import { grouperParMois, cleMois } from '../colisParMois';
 import { MoisSelect, EnteteMois } from '../components/MoisSections';
 import { libelleStatutColis } from '@/modules/landing/trackingLabels';
@@ -53,7 +54,8 @@ export default function ReceptionConsultationPage() {
   const canEditPrice = !!user && CAN_EDIT_PRICE_ROLES.includes(user.role);
   // Colis du corridor de l'espace ouvert seulement (Guinée sur /reception/consultation, Europe sur
   // /corridors/eu/colis…) : la requête porte le corridor de l'adresse (voir lib/apiClient.ts)
-  const { espace } = useEspace();
+  const { espace, voie } = useEspace();
+  const maritime = voie === 'MARITIME';
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -64,7 +66,7 @@ export default function ReceptionConsultationPage() {
     }
     // Nouveau chargement à chaque changement d'espace
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [espace]);
+  }, [espace, voie]);
 
   const ouvrir = (c: Colis, action: 'modifier' | 'prix') => {
     if (action === 'modifier') setColisOuvert(c);
@@ -105,7 +107,7 @@ export default function ReceptionConsultationPage() {
   return (
     <AppShell>
       <PageHeader
-        title={`Colis enregistrés — ${espaceInfo(espace).label}`}
+        title={`${maritime ? 'Colis maritimes' : 'Colis enregistrés'} — ${espaceInfo(espace).label}`}
         description={
           canEditPrice
             ? "Colis de ce corridor uniquement — le prix reste modifiable tant qu'aucun paiement n'a été enregistré."
@@ -155,10 +157,14 @@ export default function ReceptionConsultationPage() {
                     >
                       <div className="flex-1 min-w-0 basis-full sm:basis-auto">
                         <p className="font-medium text-night-800 dark:text-slate-100 truncate">
-                          {c.trackingId} · {c.client.fullName}
+                          <LienColis trackingId={c.trackingId} onUpdated={() => refresh()} /> · {c.client.fullName}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {c.description} · {c.poidsReelKg} kg · Reçu le{' '}
+                          {c.description} ·{' '}
+                          {c.transport === 'MARITIME'
+                            ? `${Number(c.volumeFactureM3 ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m³`
+                            : `${c.poidsReelKg} kg`}{' '}
+                          · Reçu le{' '}
                           {new Date(dateReceptionEffective(c)).toLocaleString('fr-FR', {
                             day: '2-digit',
                             month: '2-digit',
@@ -168,7 +174,9 @@ export default function ReceptionConsultationPage() {
                           })}
                         </p>
                       </div>
-                      <Badge tone={STATUS_TONE[c.status] ?? 'slate'}>{libelleStatutColis(c.status, c.corridor)}</Badge>
+                      <Badge tone={STATUS_TONE[c.status] ?? 'slate'}>
+                        {libelleStatutColis(c.status, c.corridor, c.transport)}
+                      </Badge>
                       {c.montantEstime !== undefined && (
                         <p className="font-semibold text-night-900 dark:text-slate-100 whitespace-nowrap">
                           {formatNumber(Number(c.montantEstime))} {c.currency}

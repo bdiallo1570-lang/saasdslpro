@@ -14,7 +14,8 @@ export const createColisSchema = z.object({
   longueurCm: z.coerce.number().positive().optional(),
   largeurCm: z.coerce.number().positive().optional(),
   hauteurCm: z.coerce.number().positive().optional(),
-  categorieTarif: z.enum(['STANDARD', 'RISQUE', 'PERSONNALISE', 'GROS_VOLUME']),
+  // MARITIME : colis de l'onglet Maritime, facturé au m³ (dimensions obligatoires)
+  categorieTarif: z.enum(['STANDARD', 'RISQUE', 'PERSONNALISE', 'GROS_VOLUME', 'MARITIME']),
   // Prix au kilo saisi : requis pour PERSONNALISE (avec motif, Admin) et GROS_VOLUME (prix négocié)
   tarifManuelParKg: z.coerce.number().positive().optional(),
   motifTarifManuel: z.string().trim().optional(),

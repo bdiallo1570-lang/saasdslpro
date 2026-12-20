@@ -40,6 +40,11 @@ export function livraisonAutorisee(
   return !!facture && (facture.status === 'PAYE' || facture.livraisonDebloqueeManuel);
 }
 
+// Même règle pour un colis maritime : sa facture maritime (conteneur) doit être soldée
+export function livraisonMaritimeAutorisee(facture: { status: string } | null | undefined): boolean {
+  return facture?.status === 'PAYEE';
+}
+
 export type StatutPaiementColis = 'IMPAYE' | 'PARTIEL' | 'SOLDE' | 'TROP_PERCU';
 
 // Calcule montant dû/payé/reste/trop-perçu en GNF pour un colis, à partir de sa facture
@@ -101,7 +106,11 @@ export function computePaiementColis(facture: FactureAvecPaiements | null | unde
 // Si `colis.facture` est chargée (avec ses paiements), ajoute les champs dérivés de paiement
 // (montantDuGnf/montantPayeGnf/resteAPayerGnf/statutPaiement) pour les rôles autorisés.
 export function presentColis<T extends ColisWithClient>(colis: T, roleName: string) {
-  const enCorridor = !!colis.corridor && colis.corridor !== 'GN' && 'acomptesCorridor' in colis;
+  // Colis réglé par les documents du corridor : hors Guinée, ou maritime (Guinée comprise)
+  const enCorridor =
+    !!colis.corridor &&
+    (colis.corridor !== 'GN' || (colis as { transport?: string }).transport === 'MARITIME') &&
+    'acomptesCorridor' in colis;
   const paiementInfo = enCorridor
     ? { ...computePaiementColis(null), statutPaiement: statutPaiementCorridor(colis) }
     : 'facture' in colis

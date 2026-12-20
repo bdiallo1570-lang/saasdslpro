@@ -6,7 +6,7 @@ import { ColisActionsModal } from '@/modules/colis/components/ColisActionsModal'
 import { ClientEditModal } from './ClientEditModal';
 import { EspaceClientPanel } from './EspaceClientPanel';
 import { RelancerWhatsAppButton } from '@/modules/paiements/components/RelancerWhatsAppButton';
-import { COLIS_STATUS_LABELS } from '@/modules/landing/trackingLabels';
+import { libelleStatutColis } from '@/modules/landing/trackingLabels';
 import { STATUT_PAIEMENT_LABELS } from '@/modules/lots/paiementsLot.api';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { hasPermission } from '@/lib/permissions';
@@ -86,7 +86,11 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
 
   async function handleDelete() {
     if (!client) return;
-    if (!window.confirm(`Supprimer ${client.fullName} ? Cette action est bloquée si le client a des colis ou factures en cours.`)) {
+    if (
+      !window.confirm(
+        `Supprimer ${client.fullName} ? Cette action est bloquée si le client a des colis ou factures en cours.`,
+      )
+    ) {
       return;
     }
     setDeleting(true);
@@ -193,7 +197,7 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <Badge tone="slate">{COLIS_STATUS_LABELS[c.status] ?? c.status}</Badge>
+                          <Badge tone="slate">{libelleStatutColis(c.status, c.corridor, c.transport)}</Badge>
                           {c.statutPaiement && (
                             <Badge tone={STATUT_PAIEMENT_TONE[c.statutPaiement]}>
                               {STATUT_PAIEMENT_LABELS[c.statutPaiement]}

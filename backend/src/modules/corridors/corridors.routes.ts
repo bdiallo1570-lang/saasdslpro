@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { CorridorCode } from '@prisma/client';
-import { requireAuth, requireRole } from '@/middleware/auth';
+import { requireAuth, requirePermission, requireRole } from '@/middleware/auth';
 import { asyncHandler } from '@/lib/asyncHandler';
 import { handleError } from '@/lib/errors';
 import { ROLE_NAMES } from '@/config/roles';
@@ -14,12 +14,16 @@ import {
   modificationFactureSchema,
   paiementCorridorSchema,
   livraisonReglagesSchema,
+  minimumM3Schema,
   pagePubliqueSchema,
   profilSchema,
   statutDevisSchema,
   tarifSchema,
+  transportSchema,
+  depenseMaritimeSchema,
 } from './corridors.schema';
 import * as service from './corridors.service';
+import * as maritime from './corridors.maritime';
 import { relancerFacture } from './facturationLot';
 import { createClientSchema } from '@/modules/clients/clients.schema';
 import { createClient } from '@/modules/clients/clients.service';
@@ -30,16 +34,31 @@ import { corridorsAutorises } from '@/lib/corridorAcces';
 // corridors) ; la configuration (identité, taxe, tarifs) est réservée à l'Admin.
 export const corridorsRouter = Router({ mergeParams: true });
 
-corridorsRouter.use(requireAuth, requireRole(ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION));
+// Guinée (GN) : seulement les documents maritimes en USD, ouverts aussi à l'Agent Guinée et au Caissier
+// (Guinée uniquement : un caissier rattaché à un autre corridor n'y gagne aucun accès)
+const ROLES_GUINEE: string[] = [ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER];
+corridorsRouter.use(
+  requireAuth,
+  requireRole(ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION, ...ROLES_GUINEE),
+);
 const adminSeulement = requireRole(ROLE_NAMES.ADMIN);
 
 const code = (req: Request) => req.params.code as CorridorCode;
 
-// Corridor inconnu (ex. /corridors/gn) : 404 avant tout traitement
+// Voie demandée (?transport=AERIEN|MARITIME) ; absente : tout le corridor
+const transport = (req: Request) => {
+  const parsed = transportSchema.safeParse(req.query.transport);
+  return parsed.success ? parsed.data : undefined;
+};
+
+// Corridor inconnu (ex. /corridors/xx) : 404 avant tout traitement
 corridorsRouter.param('code', (req: Request, res: Response, next: NextFunction, valeur: string) => {
   const parsed = corridorCodeSchema.safeParse(valeur);
   if (!parsed.success) return res.status(404).json({ success: false, data: null, error: 'Corridor inconnu.' });
   req.params.code = parsed.data;
+  if (parsed.data !== 'GN' && ROLES_GUINEE.includes(req.user!.roleName)) {
+    return res.status(403).json({ success: false, data: null, error: 'Vous n’avez pas accès à ce corridor.' });
+  }
   // Agent destination : seulement les corridors auxquels il est rattaché
   corridorsAutorises(req.user!.sub, req.user!.roleName)
     .then((autorises) =>
@@ -111,6 +130,13 @@ corridorsRouter.put(
   ),
 );
 corridorsRouter.put(
+  '/:code/minimum-m3',
+  adminSeulement,
+  handle((req) =>
+    service.setMinimumM3(code(req), valider(minimumM3Schema.safeParse(req.body)).minimumM3, req.user!.sub),
+  ),
+);
+corridorsRouter.put(
   '/:code/page-publique',
   adminSeulement,
   handle((req) => service.setPagePublique(code(req), valider(pagePubliqueSchema.safeParse(req.body)), req.user!.sub)),
@@ -139,6 +165,7 @@ corridorsRouter.get(
     service.listDevis(code(req), {
       q: req.query.q as string | undefined,
       statut: req.query.statut as string | undefined,
+      transport: transport(req),
     }),
   ),
 );
@@ -174,6 +201,7 @@ corridorsRouter.get(
     service.listFactures(code(req), {
       q: req.query.q as string | undefined,
       statut: req.query.statut as string | undefined,
+      transport: transport(req),
     }),
   ),
 );
@@ -258,14 +286,18 @@ corridorsRouter.get(
       if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
       return new Date(`${v}T${fin ? '23:59:59.999' : '00:00:00'}Z`);
     };
-    return service.getJournal(code(req), { du: date(req.query.du), au: date(req.query.au, true) });
+    return service.getJournal(code(req), {
+      du: date(req.query.du),
+      au: date(req.query.au, true),
+      transport: transport(req),
+    });
   }),
 );
 corridorsRouter.get('/:code/paiements/:id/pdf', pdf(fixe('crecu'), verifPaiement));
 corridorsRouter.get('/:code/paiements/:id/lien-client', lien(fixe('crecu'), verifPaiement));
 corridorsRouter.get(
   '/:code/encours',
-  handle((req) => service.getEncours(code(req))),
+  handle((req) => service.getEncours(code(req), transport(req))),
 );
 
 // ─── Bilan financier et clients du corridor ──────────────────────────────
@@ -273,9 +305,44 @@ const dateQuery = (v: unknown, fin = false) => {
   if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
   return new Date(`${v}T${fin ? '23:59:59.999' : '00:00:00'}Z`);
 };
+
+// ─── Dépenses et rentabilité maritimes (par période) ─────────────────────
+// Mêmes droits que les dépenses des lots : lecture et saisie (Admin, agents de destination),
+// suppression (Admin)
+const periodeQuery = (req: Request) => ({ du: dateQuery(req.query.du), au: dateQuery(req.query.au, true) });
+corridorsRouter.get(
+  '/:code/maritime/depenses',
+  requirePermission('lots:read_costs'),
+  handle((req) => maritime.listDepensesMaritimes(code(req), periodeQuery(req))),
+);
+corridorsRouter.post(
+  '/:code/maritime/depenses',
+  requirePermission('lots:write_costs'),
+  handle(
+    (req) =>
+      maritime.createDepenseMaritime(code(req), valider(depenseMaritimeSchema.safeParse(req.body)), req.user!.sub),
+    201,
+  ),
+);
+corridorsRouter.delete(
+  '/:code/maritime/depenses/:id',
+  requirePermission('lots:delete_costs'),
+  handle((req) => maritime.deleteDepenseMaritime(code(req), req.params.id, req.user!.sub)),
+);
+corridorsRouter.get(
+  '/:code/maritime/rentabilite',
+  requirePermission('lots:read_costs'),
+  handle((req) => maritime.getRentabiliteMaritime(code(req), periodeQuery(req))),
+);
 corridorsRouter.get(
   '/:code/bilan',
-  handle((req) => service.getBilan(code(req), { du: dateQuery(req.query.du), au: dateQuery(req.query.au, true) })),
+  handle((req) =>
+    service.getBilan(code(req), {
+      du: dateQuery(req.query.du),
+      au: dateQuery(req.query.au, true),
+      transport: transport(req),
+    }),
+  ),
 );
 corridorsRouter.get(
   '/:code/clients',

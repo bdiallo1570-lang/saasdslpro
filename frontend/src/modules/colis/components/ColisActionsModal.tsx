@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, FormEvent } from 'react';
-import { CreditCard, Receipt, Truck, Scale, DollarSign, AlertTriangle, FileText, Download } from 'lucide-react';
+import { CreditCard, Receipt, Truck, Scale, DollarSign, AlertTriangle } from 'lucide-react';
 import {
   Colis,
   updateColisStatus,
@@ -20,7 +20,7 @@ import {
   MODE_PAIEMENT_LABELS,
   STATUT_PAIEMENT_LABELS,
 } from '@/modules/lots/paiementsLot.api';
-import { debloquerLivraison, downloadFacturePdf } from '@/modules/factures/factures.api';
+import { debloquerLivraison } from '@/modules/factures/factures.api';
 import { RelancerWhatsAppButton } from '@/modules/paiements/components/RelancerWhatsAppButton';
 import { libelleStatutColis } from '@/modules/landing/trackingLabels';
 import { extractErrorMessage } from '@/lib/apiClient';
@@ -31,9 +31,11 @@ import { SendToClientButton } from '@/modules/documents/SendToClientButton';
 import { formatNumber } from '@/lib/format';
 import { ROLE_NAMES } from '@/lib/roles';
 import { ModifierColisForm } from './ModifierColisForm';
+import { ModifierColisMaritimeForm } from './ModifierColisMaritimeForm';
 import { HistoriqueColis } from './HistoriqueColis';
 import { ReglementColis } from '@/modules/corridors/ReglementColis';
-import type { CorridorCode } from '@/modules/corridors/corridors.api';
+import { DocumentsColis } from './DocumentsColis';
+import { cheminLotDuColis, corridorDuColis } from '../colisVoie';
 import { z } from 'zod';
 import { nombrePositif, useValidation } from '@/lib/validation';
 
@@ -67,6 +69,7 @@ function prochainStatut(status: string, corridor?: string | null): string | unde
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+const volume = (v?: string | null) => Number(v ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
 
 // Mêmes règles que le serveur (backend paiements.schema.ts, colis.schema.ts) ; la date d'un
 // paiement ne peut en plus pas être dans le futur (un paiement est enregistré une fois reçu)
@@ -130,9 +133,6 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
 
   const [poidsGuinee, setPoidsGuinee] = useState('');
   const [signalingWeight, setSignalingWeight] = useState(false);
-
-  const [downloadingDoc, setDownloadingDoc] = useState<'facture' | 'bonsortie' | null>(null);
-
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const vPaiement = useValidation(schemaPaiement);
   const vPrix = useValidation(schemaPrix);
@@ -293,7 +293,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     setUpdatingStatus(true);
     try {
       await updateColisStatus(colis.trackingId, nextStatus);
-      notify.success(`Statut mis à jour : « ${libelleStatutColis(nextStatus, colis.corridor)} ».`);
+      notify.success(`Statut mis à jour : « ${libelleStatutColis(nextStatus, colis.corridor, colis.transport)} ».`);
       await refreshColis();
       await refreshScanResult();
     } catch (err) {
@@ -351,9 +351,13 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
   const peutVoirDocuments = hasPermission(role, 'factures:read');
   // Corridors Europe, États-Unis, Canada : règlement sur la facture du corridor (acomptes dès la
   // réception, à Guangzhou compris), avec ses propres reçus ; pas de reçu ni de documents Guinée
-  const corridorColis = colis.corridor && colis.corridor !== 'GN' ? (colis.corridor as CorridorCode) : null;
-  const peutEncaisserCorridor =
-    !!role && [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION].includes(role as never);
+  const corridorColis = corridorDuColis(colis);
+  // Guinée (colis maritimes) : l'Agent Guinée et le caissier encaissent aussi, comme en caisse
+  const encaisseurs: string[] =
+    corridorColis === 'GN'
+      ? [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER]
+      : [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION];
+  const peutEncaisserCorridor = !!role && encaisseurs.includes(role);
   const ongletPaiement = corridorColis ? peutEncaisserCorridor : peutPayer;
 
   const tabs = [
@@ -361,9 +365,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     ...(peutModifierPrix ? [{ key: 'prix', label: 'Prix' }] : []),
     ...(ongletPaiement ? [{ key: 'paiement', label: 'Paiement' }] : []),
     ...(peutPayer && !corridorColis ? [{ key: 'recu', label: 'Reçu' }] : []),
-    ...(peutSignalerEcart ? [{ key: 'ecart', label: 'Écart de poids' }] : []),
+    // Écart de poids : pesée Chine → Guinée de l'aérien (un colis maritime est facturé au volume)
+    ...(peutSignalerEcart && colis.transport !== 'MARITIME' ? [{ key: 'ecart', label: 'Écart de poids' }] : []),
     ...(peutChangerStatut ? [{ key: 'statut', label: 'Statut' }] : []),
-    ...(peutVoirDocuments && !corridorColis ? [{ key: 'documents', label: 'Documents' }] : []),
+    // Documents pour tous : étiquette, facture, reçus, bon de sortie (selon les droits)
+    { key: 'documents', label: 'Documents' },
     ...(peutMessager ? [{ key: 'message', label: 'Message client' }] : []),
     ...(role && ROLES_MODIFICATION.includes(role) ? [{ key: 'modifier', label: 'Modifier' }] : []),
     { key: 'historique', label: 'Historique' },
@@ -376,11 +382,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       <div className="mb-4">
         <p className="font-medium text-night-800 dark:text-slate-100">{colis.client.fullName}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {colis.description} · {colis.poidsReelKg} kg · Reçu le{' '}
-          {new Date(dateReceptionEffective(colis)).toLocaleDateString('fr-FR')}
+          {colis.description} · {colis.transport === 'MARITIME' ? `${volume(colis.volumeFactureM3)} m³ · ` : ''}
+          {colis.poidsReelKg} kg · Reçu le {new Date(dateReceptionEffective(colis)).toLocaleDateString('fr-FR')}
         </p>
         <div className="flex items-center gap-2 mt-2">
-          <Badge tone="slate">{libelleStatutColis(colis.status, colis.corridor)}</Badge>
+          <Badge tone="slate">{libelleStatutColis(colis.status, colis.corridor, colis.transport)}</Badge>
           {colis.statutPaiement && (
             <Badge tone={STATUT_TONE[colis.statutPaiement]}>{STATUT_PAIEMENT_LABELS[colis.statutPaiement]}</Badge>
           )}
@@ -399,10 +405,22 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 <p className="text-xs text-slate-500 dark:text-slate-400">{colis.client.clientCode}</p>
               )}
             </div>
-            <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Poids réel</p>
-              <p className="font-medium text-night-900 dark:text-slate-100">{colis.poidsReelKg} kg</p>
-            </div>
+            {colis.transport === 'MARITIME' ? (
+              <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Volume facturé</p>
+                <p className="font-medium text-night-900 dark:text-slate-100">{volume(colis.volumeFactureM3)} m³</p>
+                {colis.volumeM3 && Number(colis.volumeM3) !== Number(colis.volumeFactureM3) && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Mesuré : {volume(colis.volumeM3)} m³ (minimum appliqué)
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
+                <p className="text-xs text-slate-500 dark:text-slate-400">Poids réel</p>
+                <p className="font-medium text-night-900 dark:text-slate-100">{colis.poidsReelKg} kg</p>
+              </div>
+            )}
           </div>
           {peutLirePrix && colis.montantEstime !== undefined && (
             <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
@@ -413,18 +431,15 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             </div>
           )}
           {colis.lotId ? (
-            <a
-              href={
-                (colis.corridor ?? 'GN') === 'GN'
-                  ? `/lots/${colis.lotId}`
-                  : `/corridors/${colis.corridor!.toLowerCase()}/lots/${colis.lotId}`
-              }
-              className="text-sky-600 dark:text-sky-400 hover:underline text-xs"
-            >
-              Voir le lot de ce colis →
+            <a href={cheminLotDuColis(colis)} className="text-sky-600 dark:text-sky-400 hover:underline text-xs">
+              {colis.transport === 'MARITIME' ? 'Voir le conteneur de ce colis →' : 'Voir le lot de ce colis →'}
             </a>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400">Ce colis n'est pas encore assigné à un lot.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {colis.transport === 'MARITIME'
+                ? "Ce colis n'est pas encore mis en conteneur."
+                : "Ce colis n'est pas encore assigné à un lot."}
+            </p>
           )}
         </div>
       )}
@@ -646,7 +661,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-4">
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Statut actuel</p>
             <p className="font-medium text-night-800 dark:text-slate-100">
-              {libelleStatutColis(colis.status, colis.corridor)}
+              {libelleStatutColis(colis.status, colis.corridor, colis.transport)}
             </p>
           </div>
 
@@ -732,7 +747,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
               onClick={() => handleAvancerStatut(suivant)}
             >
               <Truck size={16} className="mr-2" />
-              Passer à « {libelleStatutColis(suivant, colis.corridor)} »
+              Passer à « {libelleStatutColis(suivant, colis.corridor, colis.transport)} »
             </Button>
           ) : (
             <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -743,106 +758,12 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       )}
 
       {tab === 'documents' && (
-        <div className="space-y-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Téléchargez les documents officiels liés à ce colis.
-          </p>
-
-          {/* Facture PDF */}
-          {colis.facture ? (
-            <div className="rounded-lg border border-slate-200 dark:border-night-600 p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-sky-50 dark:bg-sky-500/10 p-2">
-                  <FileText size={18} className="text-sky-600 dark:text-sky-400" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
-                    {colis.facture.factureNumber}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Facture · {formatNumber(Number(colis.facture.montantTotal ?? 0))} {colis.facture.currency ?? 'GNF'}
-                  </p>
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={downloadingDoc === 'facture'}
-                onClick={async () => {
-                  if (!colis.facture) return;
-                  setDownloadingDoc('facture');
-                  try {
-                    await downloadFacturePdf(colis.facture.id, colis.facture.factureNumber);
-                  } catch (err) {
-                    notify.error(extractErrorMessage(err));
-                  } finally {
-                    setDownloadingDoc(null);
-                  }
-                }}
-              >
-                <Download size={14} className="mr-1.5" />
-                PDF
-              </Button>
-              {colis.facture && <SendToClientButton type="facture" id={colis.facture.id} />}
-            </div>
-          ) : (
-            <div className="rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 text-center">
-              <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
-                Aucune facture générée pour ce colis
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                La facture sera disponible dès que le caissier l'émettra.
-              </p>
-            </div>
-          )}
-
-          {/* Bon de sortie PDF */}
-          {(colis.status === 'LIVRE' ||
-            colis.facture?.status === 'PAYE' ||
-            colis.facture?.livraisonDebloqueeManuel) && (
-            <div className="rounded-lg border border-slate-200 dark:border-night-600 p-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-cargo-50 dark:bg-cargo-500/10 p-2">
-                  <Truck size={18} className="text-cargo-500" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-night-800 dark:text-slate-100">Bon de sortie d'entrepôt</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Document de livraison officiel signé</p>
-                </div>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={downloadingDoc === 'bonsortie'}
-                onClick={async () => {
-                  setDownloadingDoc('bonsortie');
-                  try {
-                    const apiBase = (import.meta.env.VITE_API_URL ?? 'http://localhost:4000') + '/api/v1';
-                    const token = localStorage.getItem('dsl_token');
-                    const resp = await fetch(`${apiBase}/colis/${colis.trackingId}/bon-sortie-pdf`, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    if (!resp.ok) throw new Error('Impossible de générer le bon de sortie.');
-                    const blob = await resp.blob();
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `bon-sortie-${colis.trackingId}.pdf`;
-                    a.click();
-                    URL.revokeObjectURL(url);
-                  } catch (err) {
-                    notify.error(extractErrorMessage(err));
-                  } finally {
-                    setDownloadingDoc(null);
-                  }
-                }}
-              >
-                <Download size={14} className="mr-1.5" />
-                PDF
-              </Button>
-            </div>
-          )}
-        </div>
+        <DocumentsColis
+          colis={colis}
+          // Facture et reçus : droit « factures » en Guinée, rôles du corridor ailleurs
+          peutVoirFactures={corridorColis ? peutEncaisserCorridor : peutVoirDocuments}
+          peutBonDeSortie={hasPermission(role, 'entrepot:read')}
+        />
       )}
 
       {tab === 'message' && (
@@ -854,19 +775,26 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
         </div>
       )}
 
-      {tab === 'modifier' && (
-        <ModifierColisForm
-          key={`${colis.id}-${versionModif}`}
-          colis={colis}
-          onUpdated={(updated) => {
+      {tab === 'modifier' &&
+        (() => {
+          const apresModification = (updated: Colis) => {
             setColisActuel(updated);
             onUpdated?.(updated);
             setVersionModif((v) => v + 1);
             // L'empreinte de la modification est montrée tout de suite
             setTab('historique');
-          }}
-        />
-      )}
+          };
+          // Colis maritime : formulaire au m³, sans catégorie ni prix au kilo
+          return colis.transport === 'MARITIME' ? (
+            <ModifierColisMaritimeForm
+              key={`${colis.id}-${versionModif}`}
+              colis={colis}
+              onUpdated={apresModification}
+            />
+          ) : (
+            <ModifierColisForm key={`${colis.id}-${versionModif}`} colis={colis} onUpdated={apresModification} />
+          );
+        })()}
 
       {tab === 'historique' && <HistoriqueColis trackingId={colis.trackingId} version={versionModif} />}
     </Modal>

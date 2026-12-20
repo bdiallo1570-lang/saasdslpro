@@ -5,7 +5,7 @@ import { extractErrorMessage } from '@/lib/apiClient';
 import { SendToClientButton } from '@/modules/documents/SendToClientButton';
 import {
   annulerFacture,
-  CorridorCode,
+  CodeFinance,
   encaisser,
   FactureCorridor,
   Methode,
@@ -24,7 +24,7 @@ const aujourdhui = () => {
 };
 
 interface ModalFactureProps {
-  corridor: CorridorCode;
+  corridor: CodeFinance;
   facture: FactureCorridor | null;
   onClose: () => void;
   onSaved: () => void;

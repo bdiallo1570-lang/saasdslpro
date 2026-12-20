@@ -174,7 +174,7 @@ export async function createPaiementForColis(lotId: string, input: CreatePaiemen
     throw new PaiementError("Ce colis n'appartient pas au lot indiqué.", 422);
   }
   // Encaissements tenus en GNF (Guinée) ; ceux des autres corridors arrivent avec leurs factures
-  if (colis.corridor !== 'GN') {
+  if (colis.corridor !== 'GN' || colis.transport === 'MARITIME') {
     throw new PaiementError('Les paiements des colis de ce corridor ne sont pas encore disponibles.');
   }
 

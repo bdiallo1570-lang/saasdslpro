@@ -7,6 +7,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { itemsDeLEspace } from './navConfig';
 import { useEspace } from './espaces';
 import { SelecteurEspace } from './SelecteurEspace';
+import { SelecteurVoie } from './SelecteurVoie';
 import { NavIcon } from './NavIcon';
 import { openCommandPalette, openChangePassword } from './commandEvents';
 
@@ -19,8 +20,8 @@ export function MobileTopbar() {
   const navigate = useNavigate();
 
   // Menu de l'espace ouvert (ou de la Vue globale), comme la barre latérale
-  const { menu } = useEspace();
-  const items = itemsDeLEspace(user?.role, menu);
+  const { menu, voie } = useEspace();
+  const items = itemsDeLEspace(user?.role, menu, voie);
 
   return (
     <div className="md:hidden sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur-xl dark:border-night-700 dark:bg-night-900/85">
@@ -58,8 +59,9 @@ export function MobileTopbar() {
             transition={{ duration: 0.4, ease: EASE_OUT }}
             className="overflow-hidden border-t border-slate-100 dark:border-night-700"
           >
-            <div className="px-2 pt-2">
+            <div className="space-y-2 px-2 pt-2">
               <SelecteurEspace onChange={() => setOpen(false)} />
+              <SelecteurVoie onChange={() => setOpen(false)} />
             </div>
             <motion.nav
               className="p-2 space-y-0.5"
@@ -69,7 +71,7 @@ export function MobileTopbar() {
             >
               {items.map((item) => (
                 <motion.div
-                  key={`${item.espace ?? 'GN'}-${item.to}`}
+                  key={`${item.espace ?? 'GN'}-${item.voie ?? 'AERIEN'}-${item.to}`}
                   variants={{
                     hidden: { opacity: 0, x: -12 },
                     show: { opacity: 1, x: 0, transition: { duration: 0.35, ease: EASE_OUT } },

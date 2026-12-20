@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import type { ModeTransport } from '@prisma/client';
 import { asyncHandler } from '@/lib/asyncHandler';
 import { contexteCorridor } from '@/lib/corridorContexte';
 import { CORRIDORS, corridorsAutorises, estCorridor } from '@/lib/corridorAcces';
@@ -20,6 +21,15 @@ export const corridorDeLaRequete = asyncHandler(async (req: Request, res: Respon
     return next();
   }
 
+  // Voie de l'onglet ouvert (en-tête X-Transport : AERIEN ou MARITIME) ; absente = les deux voies
+  const voie = String(req.header('x-transport') ?? '')
+    .trim()
+    .toUpperCase();
+  if (voie && voie !== 'AERIEN' && voie !== 'MARITIME') {
+    return res.status(400).json({ success: false, data: null, error: 'Voie de transport inconnue.' });
+  }
+  const transport = (voie || undefined) as ModeTransport | undefined;
+
   const demande = String(req.header('x-corridor') ?? 'GN')
     .trim()
     .toUpperCase();
@@ -30,7 +40,7 @@ export const corridorDeLaRequete = asyncHandler(async (req: Request, res: Respon
     if (autorises.length !== CORRIDORS.length) {
       return res.status(403).json({ success: false, data: null, error: 'Vous n’avez pas accès à tous les corridors.' });
     }
-    return next();
+    return transport ? contexteCorridor.run({ transport }, () => next()) : next();
   }
   if (!estCorridor(demande)) {
     return res.status(400).json({ success: false, data: null, error: 'Corridor inconnu.' });
@@ -39,5 +49,5 @@ export const corridorDeLaRequete = asyncHandler(async (req: Request, res: Respon
   if (!autorises.includes(demande)) {
     return res.status(403).json({ success: false, data: null, error: 'Vous n’avez pas accès à ce corridor.' });
   }
-  contexteCorridor.run({ corridor: demande }, () => next());
+  contexteCorridor.run({ corridor: demande, transport }, () => next());
 });

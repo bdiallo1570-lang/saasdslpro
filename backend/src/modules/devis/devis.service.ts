@@ -24,8 +24,15 @@ type DevisComplet = Prisma.DevisGetPayload<{ include: typeof include }>;
 // le devis s'il existe, sinon le taux du jour ; null si aucun taux n'est configuré).
 export async function getTarifs(tauxFige?: number | null): Promise<Tarifs> {
   const [standard, sensible, maritime] = await Promise.all([
-    prisma.pricingRule.findFirst({ where: { categoryName: 'STANDARD', isActive: true }, orderBy: { effectiveFrom: 'desc' } }),
-    prisma.pricingRule.findFirst({ where: { categoryName: 'RISQUE', isActive: true }, orderBy: { effectiveFrom: 'desc' } }),
+    // Devis de la Guinée (les corridors ont leurs propres devis et tarifs)
+    prisma.pricingRule.findFirst({
+      where: { categoryName: 'STANDARD', isActive: true, corridor: 'GN' },
+      orderBy: { effectiveFrom: 'desc' },
+    }),
+    prisma.pricingRule.findFirst({
+      where: { categoryName: 'RISQUE', isActive: true, corridor: 'GN' },
+      orderBy: { effectiveFrom: 'desc' },
+    }),
     getPrixMaritimeUsdM3(),
   ]);
   let taux = tauxFige ?? null;

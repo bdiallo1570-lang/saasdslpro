@@ -6,6 +6,7 @@ import { apiClient, ApiResponse } from '@/lib/apiClient';
 
 export type Periode = 'mois' | 'trimestre' | 'annee';
 export type DeviseAffichage = 'GNF' | 'EUR' | 'USD';
+export type Voie = 'AERIEN' | 'MARITIME';
 export type CodeCorridor = 'GN' | 'EU' | 'US' | 'CA';
 
 export interface Etats {
@@ -14,6 +15,7 @@ export interface Etats {
   reste: number;
   depensesLots: number;
   depensesCaisse: number;
+  depensesMaritimes: number;
   depenses: number;
   resultat: number;
   // Résultat / encaissé hors taxe (null sans encaissement)
@@ -34,6 +36,8 @@ export interface CorridorGlobal {
   etats: Etats;
   // Dans la devise d'affichage ; null si un taux de change manque
   converti: Etats | null;
+  // Aérien et maritime (sorties de caisse non comprises)
+  voies: { voie: Voie; etats: Etats; converti: Etats | null }[];
   activite: Activite;
 }
 
@@ -44,6 +48,7 @@ export interface VueGlobale {
   devise: DeviseAffichage;
   tauxManquants: string[];
   total: Etats & { complet: boolean };
+  totalParVoie: (Etats & { voie: Voie })[];
   activiteTotale: Activite;
   corridors: CorridorGlobal[];
   evolution: PointEvolution[];

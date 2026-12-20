@@ -4,7 +4,7 @@ import { Badge, Button, Input, Select, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { SendToClientButton } from '@/modules/documents/SendToClientButton';
 import {
-  CorridorCode,
+  CodeFinance,
   encaisser,
   getReglementColis,
   Methode,
@@ -18,7 +18,8 @@ import {
 
 // Règlement d'un colis des corridors Europe, États-Unis, Canada (onglet « Paiement » du colis, page
 // Livraisons) : avant la facture, le client verse des acomptes dès la réception à Guangzhou (plafond :
-// estimation fret + livraison + taxe) ; ils sont déduits de la facture émise à l'arrivée du lot, sur
+// estimation fret + dédouanement d'un colis maritime + livraison + taxe) ; ils sont déduits de la facture
+// émise à l'arrivée du lot ou du conteneur, sur
 // laquelle se font ensuite les paiements suivants. Chaque versement a son reçu.
 
 const nombre = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
@@ -30,7 +31,8 @@ const dateCourte = (d: string) =>
   new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 interface ReglementColisProps {
-  corridor: CorridorCode;
+  // Corridors hors Guinée, et la Guinée pour ses colis maritimes (en USD)
+  corridor: CodeFinance;
   colisId: string;
   // Après un versement (liste à recharger)
   onPaid?: () => void;
@@ -122,6 +124,7 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
             </p>
             <p className="mt-1 tabular-nums text-slate-600 dark:text-slate-300">
               Estimation : fret {montant(r.estimation.fret, r.devise)}
+              {!!r.estimation.dedouanement && <> + dédouanement {montant(r.estimation.dedouanement, r.devise)}</>}
               {r.estimation.livraison > 0 && <> + livraison {montant(r.estimation.livraison, r.devise)}</>}
               {r.estimation.taxe > 0 && (
                 <>

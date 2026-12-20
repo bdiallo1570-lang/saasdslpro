@@ -1,4 +1,5 @@
 import { ROLE_NAMES } from '@/lib/roles';
+import type { Voie } from '@/lib/voie';
 import { ESPACES, Menu } from './espaces';
 
 export type NavGroup = 'Pilotage' | 'Opérations' | 'Finance' | 'Paramètres';
@@ -27,6 +28,9 @@ export interface NavItem {
   // Espace (corridor) auquel appartient l'entrée ; absent = Chine → Guinée ; « GLOBAL » = Vue
   // globale. Le menu n'affiche que les entrées de l'espace ouvert (voir espaces.ts).
   espace?: Menu;
+  // Onglet de l'entrée : Aérien (par défaut), Maritime, ou les deux (pages communes : clients, caisse,
+  // taux de change, équipe…). Voir lib/voie.ts.
+  voie?: Voie | 'TOUS';
 }
 
 export const NAV_GROUPS: NavGroup[] = ['Pilotage', 'Opérations', 'Finance', 'Paramètres'];
@@ -75,6 +79,7 @@ const NAV_GUINEE: NavItem[] = [
   {
     label: 'Clients',
     to: '/clients',
+    voie: 'TOUS',
     icon: 'client',
     roles: [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_GUINEE],
     group: 'Opérations',
@@ -99,6 +104,7 @@ const NAV_GUINEE: NavItem[] = [
   {
     label: 'Caisse Madina',
     to: '/caisse',
+    voie: 'TOUS',
     icon: 'caisse',
     roles: [ROLE_NAMES.AGENT_GUINEE, ROLE_NAMES.CAISSIER],
     group: 'Finance',
@@ -123,6 +129,7 @@ const NAV_GUINEE: NavItem[] = [
   {
     label: 'Caisse (consultation)',
     to: '/caisse/consultation',
+    voie: 'TOUS',
     icon: 'caisse',
     roles: [ROLE_NAMES.ADMIN],
     group: 'Finance',
@@ -139,6 +146,7 @@ const NAV_GUINEE: NavItem[] = [
   {
     label: 'Équipe',
     to: '/equipe',
+    voie: 'TOUS',
     icon: 'equipe',
     roles: [ROLE_NAMES.ADMIN],
     group: 'Paramètres',
@@ -147,6 +155,7 @@ const NAV_GUINEE: NavItem[] = [
   {
     label: 'Taux de change',
     to: '/parametres/taux-change',
+    voie: 'TOUS',
     icon: 'settings',
     roles: [ROLE_NAMES.ADMIN],
     group: 'Paramètres',
@@ -198,6 +207,7 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
     {
       label: 'Clients',
       to: `${base}/clients`,
+      voie: 'TOUS',
       icon: 'client',
       roles: tous,
       group: 'Opérations',
@@ -225,6 +235,7 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
     {
       label: 'Livraisons',
       to: `${base}/livraisons`,
+      voie: 'TOUS',
       icon: 'colis',
       roles: [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_DESTINATION],
       group: 'Opérations',
@@ -261,6 +272,7 @@ const NAV_CORRIDORS: NavItem[] = ESPACES.filter((e) => e.code !== 'GN').flatMap(
     {
       label: 'Réglages',
       to: `${base}/reglages`,
+      voie: 'TOUS',
       icon: 'settings',
       roles: [ROLE_NAMES.ADMIN],
       group: 'Paramètres',
@@ -283,8 +295,125 @@ const NAV_GLOBAL: NavItem[] = [
   },
 ];
 
-export const NAV_ITEMS: NavItem[] = [...NAV_GLOBAL, ...NAV_GUINEE, ...NAV_CORRIDORS];
+// Onglet Maritime de chaque espace (Guinée comprise) : bilan et encours, réception au m³ à Guangzhou,
+// colis maritimes, conteneurs groupés, puis devis, factures, reçus (Guinée : en USD, dédouanement
+// compris), dépenses et rentabilité. Mêmes rôles que l'aérien de l'espace : en Guinée l'Agent Guinée
+// et le caissier (encaissements), l'Agent Chine pour la réception et le chiffrage.
+const NAV_MARITIME: NavItem[] = ESPACES.flatMap(({ code, label }) => {
+  const base = `/corridors/${code.toLowerCase()}/maritime`;
+  const guinee = code === 'GN';
+  const tous = guinee
+    ? [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_GUINEE]
+    : [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE, ROLE_NAMES.AGENT_DESTINATION];
+  const avecChine = guinee ? [...tous, ROLE_NAMES.AGENT_CHINE] : tous;
+  const caisse = guinee ? [...tous, ROLE_NAMES.CAISSIER] : tous;
+  const mots = [label.toLowerCase(), code.toLowerCase(), 'maritime', 'bateau', 'mer', 'm3', 'conteneur'];
+  const entree = (e: Omit<NavItem, 'espace' | 'voie'>): NavItem => ({ ...e, espace: code, voie: 'MARITIME' });
+  const items: NavItem[] = [
+    entree({
+      label: 'Bilan maritime',
+      to: `${base}/bilan`,
+      icon: 'dashboard',
+      roles: tous,
+      group: 'Pilotage',
+      keywords: [...mots, 'bilan', 'chiffre'],
+    }),
+    entree({
+      label: 'Encours maritimes',
+      to: `${base}/encours`,
+      icon: 'creances',
+      roles: tous,
+      group: 'Pilotage',
+      keywords: [...mots, 'impayé', 'solde'],
+    }),
+    entree({
+      label: 'Réception (Chine)',
+      to: `${base}/reception`,
+      icon: 'reception',
+      roles: [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_CHINE],
+      group: 'Opérations',
+      keywords: [...mots, 'réception', 'enregistrer', 'nouveau colis', 'volume', 'guangzhou'],
+    }),
+    entree({
+      label: 'Colis maritimes',
+      to: `${base}/colis`,
+      icon: 'colis',
+      roles: avecChine,
+      group: 'Opérations',
+      keywords: [...mots, 'colis', 'tracking', 'suivi', 'paquet'],
+    }),
+    entree({
+      label: 'Conteneurs',
+      to: `${base}/conteneurs`,
+      icon: 'lots',
+      roles: avecChine,
+      group: 'Opérations',
+      keywords: [...mots, 'lot', 'groupage', 'navire', 'bl', 'connaissement'],
+    }),
+    entree({
+      label: 'Devis maritimes',
+      to: `${base}/devis`,
+      icon: 'devis',
+      roles: avecChine,
+      group: 'Finance',
+      keywords: [...mots, 'devis', 'proforma', 'cotation'],
+    }),
+    entree({
+      label: 'Factures maritimes',
+      to: `${base}/factures`,
+      icon: 'factures',
+      roles: caisse,
+      group: 'Finance',
+      keywords: [...mots, 'facture', 'dédouanement'],
+    }),
+    entree({
+      label: 'Reçus maritimes',
+      to: `${base}/recus`,
+      icon: 'caisse',
+      roles: caisse,
+      group: 'Finance',
+      keywords: [...mots, 'reçu', 'paiement', 'encaissement'],
+    }),
+    entree({
+      label: 'Dépenses et rentabilité',
+      to: `${base}/depenses`,
+      icon: 'scale',
+      // Mêmes droits que les dépenses des lots (lecture et saisie)
+      roles: guinee ? tous : [ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_DESTINATION],
+      group: 'Finance',
+      keywords: [...mots, 'dépense', 'rentabilité', 'marge', 'coût'],
+    }),
+  ];
+  // Guinée : tarifs maritimes (USD), dédouanement (GNF) et minimum au m³. Ailleurs, les « Réglages »
+  // du corridor sont communs aux deux onglets.
+  if (guinee) {
+    items.push(
+      entree({
+        label: 'Réglages maritimes',
+        to: `${base}/reglages`,
+        icon: 'settings',
+        roles: [ROLE_NAMES.ADMIN],
+        group: 'Paramètres',
+        keywords: [...mots, 'tarif', 'dédouanement', 'usd', 'minimum'],
+      }),
+    );
+  }
+  return items;
+});
 
-// Entrées visibles pour un rôle dans un espace donné
-export const itemsDeLEspace = (role: string | undefined, espace: Menu) =>
-  NAV_ITEMS.filter((i) => role && i.roles.includes(role) && (i.espace ?? 'GN') === espace);
+export const NAV_ITEMS: NavItem[] = [...NAV_GLOBAL, ...NAV_GUINEE, ...NAV_CORRIDORS, ...NAV_MARITIME];
+
+// Entrées visibles pour un rôle dans un espace donné et un onglet (Aérien ou Maritime) ; les pages
+// communes aux deux voies sont dans les deux onglets. La Vue globale n'a pas d'onglets.
+export const itemsDeLEspace = (role: string | undefined, espace: Menu, voie: Voie = 'AERIEN') =>
+  NAV_ITEMS.filter(
+    (i) =>
+      role &&
+      i.roles.includes(role) &&
+      (i.espace ?? 'GN') === espace &&
+      (espace === 'GLOBAL' || i.voie === 'TOUS' || (i.voie ?? 'AERIEN') === voie),
+  );
+
+// Entrées propres à un onglet (sans les pages communes) : l'onglet n'est proposé que s'il en a
+export const itemsDeLaVoie = (role: string | undefined, espace: Menu, voie: Voie) =>
+  itemsDeLEspace(role, espace, voie).filter((i) => i.voie !== 'TOUS');
