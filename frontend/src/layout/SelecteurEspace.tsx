@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronsUpDown, Globe2, LayoutDashboard } from 'lucide-react';
@@ -29,7 +30,7 @@ export function SelecteurEspace({ compact = false, onChange }: { compact?: boole
 
   if (!multi) return null;
   // Libellé affiché : la Vue globale, ou le corridor ouvert
-  const actuel = vueGlobale ? { label: 'Vue globale', devise: '' } : espaceInfo(espace);
+  const actuel = vueGlobale ? { label: tr('Vue globale'), devise: '' } : espaceInfo(espace);
 
   return (
     <div ref={ref} className="relative">
@@ -38,7 +39,7 @@ export function SelecteurEspace({ compact = false, onChange }: { compact?: boole
         onClick={() => setOuvert((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={ouvert}
-        aria-label={`Corridor : ${actuel.label}. Changer de corridor`}
+        aria-label={tr('Corridor : {0}. Changer de corridor', actuel.label)}
         title={compact ? actuel.label : undefined}
         className={`flex w-full items-center gap-2.5 rounded-xl border border-cargo-500/30 bg-cargo-500/10 text-left transition-colors hover:bg-cargo-500/15 dark:border-cargo-400/25 ${
           compact ? 'justify-center px-0 py-2' : 'px-3 py-2'
@@ -51,7 +52,7 @@ export function SelecteurEspace({ compact = false, onChange }: { compact?: boole
           <>
             <span className="min-w-0 flex-1">
               <span className="block font-label text-[9px] uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">
-                Corridor
+                {tr('Corridor')}
               </span>
               <span className="block truncate text-sm font-semibold text-night-900 dark:text-slate-100">
                 {actuel.label}
@@ -66,7 +67,7 @@ export function SelecteurEspace({ compact = false, onChange }: { compact?: boole
         {ouvert && (
           <motion.ul
             role="listbox"
-            aria-label="Choisir un corridor"
+            aria-label={tr('Choisir un corridor')}
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
@@ -97,7 +98,7 @@ export function SelecteurEspace({ compact = false, onChange }: { compact?: boole
                   }`}
                 >
                   <LayoutDashboard className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-                  <span className="flex-1 whitespace-nowrap">Vue globale</span>
+                  <span className="flex-1 whitespace-nowrap">{tr('Vue globale')}</span>
                   <span className="font-label text-[10px] text-slate-500 dark:text-slate-400">TOUS</span>
                   {vueGlobale && <Check className="h-4 w-4 text-cargo-600 dark:text-cargo-400" />}
                 </button>

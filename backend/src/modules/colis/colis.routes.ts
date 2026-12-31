@@ -80,6 +80,16 @@ colisRouter.get(
   asyncHandler(colisController.historiqueColisHandler),
 );
 colisRouter.get(
+  '/:trackingId/proforma/pdf',
+  requirePermission('colis:read'),
+  asyncHandler(colisController.proformaPdfHandler),
+);
+colisRouter.get(
+  '/:trackingId/proforma/lien-client',
+  requirePermission('colis:read'),
+  asyncHandler(colisController.proformaLienHandler),
+);
+colisRouter.get(
   '/:colisId/paiements',
   requirePermission('colis:read'),
   asyncHandler(colisController.listPaiementsForColisHandler),

@@ -8,8 +8,19 @@ import { env } from '@/config/env';
 // les liens déjà envoyés.
 
 // c… : documents des corridors Europe, États-Unis et Canada (tables corridor_*)
-export type DocumentType = 'facture' | 'recu' | 'devis' | 'proforma' | 'cfacture' | 'crecu' | 'cdevis' | 'cproforma';
-const TYPES: DocumentType[] = ['facture', 'recu', 'devis', 'proforma', 'cfacture', 'crecu', 'cdevis', 'cproforma'];
+// pcolis : proforma des colis reçus d'un client (corridors/proformaColis.ts)
+const TYPES = [
+  'facture',
+  'recu',
+  'devis',
+  'proforma',
+  'cfacture',
+  'crecu',
+  'cdevis',
+  'cproforma',
+  'pcolis',
+] as const;
+export type DocumentType = (typeof TYPES)[number];
 
 const VALIDITE_JOURS = 180;
 

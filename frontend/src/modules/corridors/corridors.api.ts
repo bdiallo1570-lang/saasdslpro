@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { formatNumber } from '@/lib/format';
 
@@ -16,64 +17,63 @@ export type LigneType =
 export type DevisStatus = 'BROUILLON' | 'ENVOYE' | 'ACCEPTE' | 'REFUSE';
 export type FactureStatut = 'IMPAYEE' | 'PARTIELLE' | 'PAYEE' | 'ANNULEE';
 export type Methode = 'ESPECES' | 'VIREMENT' | 'CARTE' | 'CHEQUE' | 'INTERAC' | 'ZELLE' | 'MOBILE_MONEY' | 'AUTRE';
-export type TarifType = 'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'MARITIME' | 'DEDOUANEMENT';
+export type TarifType = 'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'MARITIME';
 
 export const CORRIDORS: { code: CorridorCode; label: string; devise: string }[] = [
-  { code: 'EU', label: 'Chine → Europe', devise: 'EUR' },
-  { code: 'US', label: 'Chine → États-Unis', devise: 'USD' },
-  { code: 'CA', label: 'Chine → Canada', devise: 'CAD' },
+  { code: 'EU', label: tr('Chine → Europe'), devise: 'EUR' },
+  { code: 'US', label: tr('Chine → États-Unis'), devise: 'USD' },
+  { code: 'CA', label: tr('Chine → Canada'), devise: 'CAD' },
 ];
 
 export const CORRIDORS_FINANCE: { code: CodeFinance; label: string; devise: string }[] = [
-  { code: 'GN', label: 'Chine → Guinée', devise: 'USD' },
+  { code: 'GN', label: tr('Chine → Guinée'), devise: 'USD' },
   ...CORRIDORS,
 ];
 
 export const LIGNE_LABELS: Record<LigneType, string> = {
-  AERIEN_STANDARD: 'Avion · Cargo Standard',
-  AERIEN_SENSIBLE: 'Avion · Cargo Sensible',
-  AERIEN_GROS_VOLUME: 'Avion · Gros volume (prix négocié)',
-  MARITIME: 'Bateau · fret (au m³)',
-  DEDOUANEMENT: 'Dédouanement (au m³)',
-  LIBRE: 'Ligne libre (livraison, emballage…)',
+  AERIEN_STANDARD: tr('Avion · Cargo Standard'),
+  AERIEN_SENSIBLE: tr('Avion · Cargo Sensible'),
+  AERIEN_GROS_VOLUME: tr('Avion · Gros volume (prix négocié)'),
+  MARITIME: tr('Bateau · fret, dédouanement inclus (au m³)'),
+  DEDOUANEMENT: tr('Dédouanement (au m³)'),
+  LIBRE: tr('Ligne libre (livraison, emballage…)'),
 };
 
 // Lignes proposées selon la voie (mêmes règles que le serveur, corridors.calcul.ts)
 export const LIGNES_PAR_TRANSPORT: Record<Transport, LigneType[]> = {
   AERIEN: ['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'AERIEN_GROS_VOLUME', 'LIBRE'],
-  MARITIME: ['MARITIME', 'DEDOUANEMENT', 'LIBRE'],
+  MARITIME: ['MARITIME', 'LIBRE'],
 };
 
 export const DEVIS_STATUS_LABELS: Record<DevisStatus, string> = {
-  BROUILLON: 'Brouillon',
-  ENVOYE: 'Envoyé',
-  ACCEPTE: 'Accepté',
-  REFUSE: 'Refusé',
+  BROUILLON: tr('Brouillon'),
+  ENVOYE: tr('Envoyé'),
+  ACCEPTE: tr('Accepté'),
+  REFUSE: tr('Refusé'),
 };
 
 export const FACTURE_STATUT_LABELS: Record<FactureStatut, string> = {
-  IMPAYEE: 'Impayée',
-  PARTIELLE: 'Partiellement payée',
-  PAYEE: 'Payée',
-  ANNULEE: 'Annulée',
+  IMPAYEE: tr('Impayée'),
+  PARTIELLE: tr('Partiellement payée'),
+  PAYEE: tr('Payée'),
+  ANNULEE: tr('Annulée'),
 };
 
 export const METHODE_LABELS: Record<Methode, string> = {
-  VIREMENT: 'Virement',
-  CARTE: 'Carte bancaire',
-  ESPECES: 'Espèces',
-  CHEQUE: 'Chèque',
-  INTERAC: 'Virement Interac',
+  VIREMENT: tr('Virement'),
+  CARTE: tr('Carte bancaire'),
+  ESPECES: tr('Espèces'),
+  CHEQUE: tr('Chèque'),
+  INTERAC: tr('Virement Interac'),
   ZELLE: 'Zelle',
-  MOBILE_MONEY: 'Mobile money (Orange, Wave…)',
+  MOBILE_MONEY: tr('Mobile money (Orange, Wave…)'),
   AUTRE: 'Autre',
 };
 
 export const TARIF_LABELS: Record<TarifType, string> = {
-  AERIEN_STANDARD: 'Avion · Cargo Standard (par kg)',
-  AERIEN_SENSIBLE: 'Avion · Cargo Sensible (par kg)',
-  MARITIME: 'Bateau · fret (par m³)',
-  DEDOUANEMENT: 'Dédouanement (par m³)',
+  AERIEN_STANDARD: tr('Avion · Cargo Standard (par kg)'),
+  AERIEN_SENSIBLE: tr('Avion · Cargo Sensible (par kg)'),
+  MARITIME: tr('Bateau · dédouanement inclus (par m³)'),
 };
 
 // « 1 234,50 EUR »
@@ -242,10 +242,8 @@ export interface Tarifs {
   standardKg: number | null;
   sensibleKg: number | null;
   maritimeM3: number | null;
-  // Dédouanement au m³ dans la devise des documents (Guinée : converti de GNF en USD au taux du jour)
+  // Seulement repris d'un ancien document : le dédouanement est désormais inclus dans maritimeM3
   dedouanementM3?: number | null;
-  // Guinée : montant saisi en GNF
-  dedouanementGnf?: number | null;
 }
 
 export interface Journal {
@@ -263,10 +261,9 @@ export interface Journal {
 export interface ReglementColis {
   colis: { id: string; trackingId: string; transport?: Transport; client: ClientResume };
   devise: string;
-  // Colis maritime (Guinée) : dédouanement au m³ compris dans l'estimation
+  // Colis maritime : le fret comprend le dédouanement
   estimation: {
     fret: number;
-    dedouanement?: number;
     livraison: number;
     taxe: number;
     tauxTaxe: number;
@@ -459,6 +456,7 @@ export interface NouveauClient {
   phoneWhatsapp?: string;
   phoneCn?: string;
   address?: string;
+  langue?: 'fr' | 'en';
 }
 
 export const getBilan = (c: CodeFinance, params: { du?: string; au?: string; transport?: Transport }) =>
@@ -488,13 +486,13 @@ export type CategorieDepenseMaritime =
   'FRET_MARITIME' | 'DEDOUANEMENT' | 'TRANSPORT_PORT' | 'MANUTENTION' | 'STOCKAGE' | 'DOCUMENTATION' | 'DIVERS';
 
 export const CATEGORIE_DEPENSE_LABELS: Record<CategorieDepenseMaritime, string> = {
-  FRET_MARITIME: 'Fret maritime (transitaire, conteneur)',
-  DEDOUANEMENT: 'Dédouanement',
-  TRANSPORT_PORT: 'Transport depuis le port',
+  FRET_MARITIME: tr('Fret maritime (transitaire, conteneur)'),
+  DEDOUANEMENT: tr('Dédouanement'),
+  TRANSPORT_PORT: tr('Transport depuis le port'),
   MANUTENTION: 'Manutention',
-  STOCKAGE: 'Stockage',
-  DOCUMENTATION: 'Documentation',
-  DIVERS: 'Divers',
+  STOCKAGE: tr('Stockage'),
+  DOCUMENTATION: tr('Documentation'),
+  DIVERS: tr('Divers'),
 };
 
 export interface DepenseMaritime {

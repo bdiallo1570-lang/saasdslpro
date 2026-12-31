@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
@@ -84,20 +85,22 @@ export default function LotDetailPage() {
   if (!lot || !id) {
     return (
       <AppShell>
-        <div className="flex items-center justify-center py-24 text-slate-500 dark:text-slate-400">Chargement…</div>
+        <div className="flex items-center justify-center py-24 text-slate-500 dark:text-slate-400">
+          {tr('Chargement…')}
+        </div>
       </AppShell>
     );
   }
 
   const tabs: TabItem[] = [
-    { key: 'vue-ensemble', label: "Vue d'ensemble" },
-    { key: 'colis', label: 'Colis' },
+    { key: 'vue-ensemble', label: tr("Vue d'ensemble") },
+    { key: 'colis', label: tr('Colis') },
     ...(canSeeFinance
       ? [
-          { key: 'depenses', label: 'Dépenses' },
-          ...(enGuinee ? [{ key: 'paiements', label: 'Paiements clients' }] : []),
-          { key: 'rentabilite', label: 'Rentabilité' },
-          ...(enGuinee ? [{ key: 'alertes', label: 'Alertes', badge: alertesCritiques.length }] : []),
+          { key: 'depenses', label: tr('Dépenses') },
+          ...(enGuinee ? [{ key: 'paiements', label: tr('Paiements clients') }] : []),
+          { key: 'rentabilite', label: tr('Rentabilité') },
+          ...(enGuinee ? [{ key: 'alertes', label: tr('Alertes'), badge: alertesCritiques.length }] : []),
         ]
       : []),
   ];
@@ -106,7 +109,7 @@ export default function LotDetailPage() {
     <AppShell>
       <div className="mb-2">
         <Link to={cheminLot(espace, voie)} className="text-xs text-sky-600 dark:text-sky-400 hover:underline">
-          {maritime ? '← Retour aux conteneurs' : '← Retour aux lots'}
+          {maritime ? tr('← Retour aux conteneurs') : tr('← Retour aux lots')}
         </Link>
       </div>
       <PageHeader
@@ -123,10 +126,14 @@ export default function LotDetailPage() {
         <div className="rounded-xl border border-red-300 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 flex items-center gap-3 mb-6">
           <AlertTriangle size={20} className="text-red-600 dark:text-red-400 shrink-0" />
           <p className="text-sm text-red-700 dark:text-red-300 font-medium">
-            {alertesCritiques.length} alerte{alertesCritiques.length > 1 ? 's' : ''} critique
-            {alertesCritiques.length > 1 ? 's' : ''} sur ce lot —{' '}
+            {trx(
+              '{0} alerte{1} critique{2} sur ce lot —',
+              alertesCritiques.length,
+              alertesCritiques.length > 1 ? 's' : '',
+              alertesCritiques.length > 1 ? 's' : '',
+            )}{' '}
             <button onClick={() => setActiveTab('alertes')} className="underline">
-              voir le détail
+              {tr('voir le détail')}
             </button>
           </p>
         </div>

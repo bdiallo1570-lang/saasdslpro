@@ -1,9 +1,11 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Copy, KeyRound, MessageCircle, UserCheck } from 'lucide-react';
 import { apiClient, ApiResponse, extractErrorMessage } from '@/lib/apiClient';
 import { copyToClipboard } from '@/lib/clipboard';
 import { Button, notify } from '@/ui';
+import { messageAcces } from '@/modules/documents/messagesClient';
 import { whatsappUrl } from '@/modules/documents/documents.api';
 
 interface Etat {
@@ -20,7 +22,15 @@ interface Acces {
 // Onglet « Espace client » de la fiche client : active le portail où le client retrouve ses
 // factures et reçus, puis envoie ses accès sur WhatsApp. Le mot de passe n'est visible qu'ici,
 // juste après sa création (il n'est conservé que haché).
-export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; clientNom: string }) {
+export function EspaceClientPanel({
+  clientId,
+  clientNom,
+  langue,
+}: {
+  clientId: string;
+  clientNom: string;
+  langue?: string;
+}) {
   const [etat, setEtat] = useState<Etat | null>(null);
   const [acces, setAcces] = useState<Acces | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,14 +43,15 @@ export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; c
   }, [clientId]);
 
   async function activer() {
-    if (etat?.actif && !window.confirm("Générer de nouveaux accès ? L'ancien mot de passe ne fonctionnera plus.")) return;
+    if (etat?.actif && !window.confirm(tr("Générer de nouveaux accès ? L'ancien mot de passe ne fonctionnera plus.")))
+      return;
     setLoading(true);
     try {
       const res = await apiClient.post<ApiResponse<Acces>>(`/clients/${clientId}/espace-client`);
       const data = res.data.data!;
       setAcces(data);
       setEtat({ actif: true, identifiant: data.identifiant });
-      notify.success(data.dejaActif ? 'Nouveaux accès générés.' : 'Espace client activé.');
+      notify.success(data.dejaActif ? tr('Nouveaux accès générés.') : tr('Espace client activé.'));
     } catch (err) {
       notify.error(extractErrorMessage(err));
     } finally {
@@ -48,11 +59,7 @@ export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; c
     }
   }
 
-  const message = acces
-    ? `Bonjour ${clientNom.split(' ')[0]}, votre espace client DSL Air Cargo est prêt : retrouvez et téléchargez toutes vos factures et reçus.\n\n` +
-      `Connexion : ${window.location.origin}/connexion\nIdentifiant : ${acces.identifiant}\nMot de passe : ${acces.motDePasse}\n\n` +
-      'Gardez ce message pour vous. DSL Air Cargo'
-    : '';
+  const message = acces ? messageAcces(clientNom, acces.identifiant, acces.motDePasse, langue) : '';
 
   return (
     <div className="space-y-4 text-sm">
@@ -60,12 +67,18 @@ export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; c
         <UserCheck size={18} className={etat?.actif ? 'mt-0.5 text-emerald-500' : 'mt-0.5 text-slate-400'} />
         <div>
           <p className="font-medium text-night-900 dark:text-slate-100">
-            {etat === null ? 'Chargement…' : etat.actif ? 'Espace client actif' : 'Espace client non activé'}
+            {etat === null
+              ? tr('Chargement…')
+              : etat.actif
+                ? tr('Espace client actif')
+                : tr('Espace client non activé')}
           </p>
           <p className="mt-0.5 text-slate-500 dark:text-slate-400">
             {etat?.actif
-              ? `Le client se connecte avec son numéro ${etat.identifiant} et retrouve ses factures et reçus.`
-              : 'Le client pourra se connecter avec son numéro de téléphone pour retrouver et télécharger ses factures et reçus.'}
+              ? tr('Le client se connecte avec son numéro {0} et retrouve ses factures et reçus.', etat.identifiant)
+              : tr(
+                  'Le client pourra se connecter avec son numéro de téléphone pour retrouver et télécharger ses factures et reçus.',
+                )}
           </p>
         </div>
       </div>
@@ -77,15 +90,15 @@ export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; c
           className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4"
         >
           <p className="text-xs font-medium uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-            Accès à transmettre au client (affichés une seule fois)
+            {tr('Accès à transmettre au client (affichés une seule fois)')}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Identifiant</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Identifiant')}</p>
               <p className="font-mono font-semibold text-night-900 dark:text-slate-100">{acces.identifiant}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Mot de passe</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Mot de passe')}</p>
               <p className="font-mono text-base font-semibold tracking-wider text-night-900 dark:text-slate-100">
                 {acces.motDePasse}
               </p>
@@ -99,15 +112,15 @@ export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; c
               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-ink-950 hover:bg-emerald-400"
             >
               <MessageCircle size={15} />
-              Envoyer les accès sur WhatsApp
+              {tr('Envoyer les accès sur WhatsApp')}
             </a>
             <Button
               variant="secondary"
               size="sm"
-              onClick={async () => notify[(await copyToClipboard(message)) ? 'success' : 'error']('Message copié.')}
+              onClick={async () => notify[(await copyToClipboard(message)) ? 'success' : 'error'](tr('Message copié.'))}
             >
               <Copy size={14} className="mr-1.5" />
-              Copier
+              {tr('Copier')}
             </Button>
           </div>
         </motion.div>
@@ -121,7 +134,7 @@ export function EspaceClientPanel({ clientId, clientNom }: { clientId: string; c
         disabled={etat === null}
       >
         <KeyRound size={15} className="mr-1.5" />
-        {etat?.actif ? 'Générer de nouveaux accès' : "Activer l'espace client"}
+        {etat?.actif ? tr('Générer de nouveaux accès') : tr("Activer l'espace client")}
       </Button>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Prisma, PricingCategory } from '@prisma/client';
+import { PricingCategory } from '@prisma/client';
 import { prisma, TxClient } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { corridorCourant } from '@/lib/corridorContexte';

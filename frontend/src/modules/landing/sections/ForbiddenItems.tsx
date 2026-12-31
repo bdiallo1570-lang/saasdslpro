@@ -1,6 +1,7 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Ban, ShieldCheck, PackageCheck, AlertTriangle, ChevronDown } from 'lucide-react';
+import { X, Ban, ShieldCheck, PackageCheck, AlertTriangle, ChevronDown } from 'lucide-react';
 import { SectionHeading } from './SectionHeading';
 
 interface ForbiddenItemsProps {
@@ -11,64 +12,102 @@ type Onglet = 'interdits' | 'conditions' | 'emballage';
 
 const STRICTEMENT_INTERDITS = [
   {
-    title: 'Matières dangereuses',
-    items: ['Explosifs et munitions', 'Produits inflammables (essence, gaz)', 'Substances corrosives', 'Matières radioactives'],
+    title: tr('Matières dangereuses'),
+    items: [
+      tr('Explosifs et munitions'),
+      tr('Produits inflammables (essence, gaz)'),
+      tr('Substances corrosives'),
+      tr('Matières radioactives'),
+    ],
   },
   {
-    title: 'Armes & drogues',
-    items: ['Armes à feu et armes blanches', 'Stupéfiants et drogues', 'Substances psychotropes', 'Précurseurs chimiques'],
+    title: tr('Armes & drogues'),
+    items: [
+      tr('Armes à feu et armes blanches'),
+      tr('Stupéfiants et drogues'),
+      tr('Substances psychotropes'),
+      tr('Précurseurs chimiques'),
+    ],
   },
   {
-    title: 'Contrefaçons',
-    items: ['Produits contrefaits', 'Copies de marques', 'Faux documents', 'Logiciels piratés'],
+    title: tr('Contrefaçons'),
+    items: [tr('Produits contrefaits'), tr('Copies de marques'), tr('Faux documents'), tr('Logiciels piratés')],
   },
   {
-    title: 'Autres cas interdits',
-    items: ['Batteries au lithium seules (transport aérien)', 'Liquides non identifiés', 'Animaux vivants', 'Denrées périssables non autorisées'],
+    title: tr('Autres cas interdits'),
+    items: [
+      tr('Batteries au lithium seules (transport aérien)'),
+      tr('Liquides non identifiés'),
+      tr('Animaux vivants'),
+      tr('Denrées périssables non autorisées'),
+    ],
   },
 ];
 
 const SOUS_CONDITIONS = [
   {
-    title: 'Batteries & électronique',
-    detail:
-      "Une batterie toute seule ne passe pas en avion. Par contre, si elle est déjà intégrée dans l'appareil (téléphone, ordinateur, etc.), pas de souci. Les power banks restent limités.",
+    title: tr('Batteries & électronique'),
+    detail: tr(
+      'Une batterie toute seule ne passe pas en avion. Par contre, si elle est déjà intégrée dans l’appareil (téléphone, ordinateur, etc.), pas de souci. Les power banks restent limités.',
+    ),
   },
   {
-    title: 'Liquides, crèmes & poudres',
-    detail:
-      "Il faut que ce soit bien identifié et fermé hermétiquement. Les cosmétiques en quantité raisonnable passent sans problème — les liquides inflammables, eux, restent interdits.",
+    title: tr('Liquides, crèmes & poudres'),
+    detail: tr(
+      'Il faut que ce soit bien identifié et fermé hermétiquement. Les cosmétiques en quantité raisonnable passent sans problème — les liquides inflammables, eux, restent interdits.',
+    ),
   },
   {
-    title: 'Médicaments & compléments',
-    detail:
-      "Les médicaments réglementés (avec notice, autorisation claire) passent, à déclarer. Ceux qui ne sont pas réglementés — sans cadre clair, origine douteuse — ne sont pas acceptés.",
+    title: tr('Médicaments & compléments'),
+    detail: tr(
+      'Les médicaments réglementés (avec notice, autorisation claire) passent, à déclarer. Ceux qui ne sont pas réglementés — sans cadre clair, origine douteuse — ne sont pas acceptés.',
+    ),
   },
 ];
 
 const CONSEILS_EMBALLAGE = [
   {
-    title: 'Objets fragiles',
-    tips: ['Doublez l\'emballage avec du papier bulle', 'Calez bien l\'intérieur pour éviter les chocs', 'Marquez "FRAGILE" sur le carton', 'Ne laissez pas d\'espace vide dans le colis'],
+    title: tr('Objets fragiles'),
+    tips: [
+      tr('Doublez l’emballage avec du papier bulle'),
+      tr('Calez bien l’intérieur pour éviter les chocs'),
+      tr('Marquez « FRAGILE » sur le carton'),
+      tr('Ne laissez pas d’espace vide dans le colis'),
+    ],
   },
   {
-    title: 'Liquides autorisés',
-    tips: ['Contenant hermétique et étanche', 'Emballez dans un sac plastique en plus', 'Calez pour éviter toute fuite', 'Étiquette "LIQUIDE" bien visible'],
+    title: tr('Liquides autorisés'),
+    tips: [
+      tr('Contenant hermétique et étanche'),
+      tr('Emballez dans un sac plastique en plus'),
+      tr('Calez pour éviter toute fuite'),
+      tr('Étiquette « LIQUIDE » bien visible'),
+    ],
   },
   {
-    title: 'Appareils électroniques',
-    tips: ["Gardez l'emballage d'origine si possible", 'Batterie toujours intégrée à l\'appareil', 'Ajoutez une protection anti-choc', 'Jamais de batterie seule en avion'],
+    title: tr('Appareils électroniques'),
+    tips: [
+      tr('Gardez l’emballage d’origine si possible'),
+      tr('Batterie toujours intégrée à l’appareil'),
+      tr('Ajoutez une protection anti-choc'),
+      tr('Jamais de batterie seule en avion'),
+    ],
   },
   {
-    title: 'Bonnes pratiques générales',
-    tips: ['Cartons solides, double cannelure', 'Maximum 30 kg par carton', 'Étiquette d\'expédition sur deux faces', 'Scotch renforcé sur toutes les ouvertures'],
+    title: tr('Bonnes pratiques générales'),
+    tips: [
+      tr('Cartons solides, double cannelure'),
+      tr('Maximum 30 kg par carton'),
+      tr('Étiquette d’expédition sur deux faces'),
+      tr('Scotch renforcé sur toutes les ouvertures'),
+    ],
   },
 ];
 
 const TABS: { key: Onglet; label: string; icon: typeof Ban; tone: 'red' | 'amber' | 'emerald' }[] = [
-  { key: 'interdits', label: 'Interdits', icon: Ban, tone: 'red' },
-  { key: 'conditions', label: 'Sous conditions', icon: AlertTriangle, tone: 'amber' },
-  { key: 'emballage', label: 'Bien emballer', icon: PackageCheck, tone: 'emerald' },
+  { key: 'interdits', label: tr('Interdits'), icon: Ban, tone: 'red' },
+  { key: 'conditions', label: tr('Sous conditions'), icon: AlertTriangle, tone: 'amber' },
+  { key: 'emballage', label: tr('Bien emballer'), icon: PackageCheck, tone: 'emerald' },
 ];
 
 const TONE_CLASSES = {
@@ -83,8 +122,8 @@ const TONE_CLASSES = {
     markDark: 'text-red-400',
   },
   amber: {
-    activeLight: 'bg-amber-500 text-white',
-    activeDark: 'bg-amber-500 text-white',
+    activeLight: 'bg-amber-500 text-ink-950',
+    activeDark: 'bg-amber-500 text-ink-950',
     cardLight: 'bg-amber-50 border-amber-100',
     cardDark: 'bg-amber-500/5 border-amber-500/20',
     textLight: 'text-amber-700',
@@ -93,8 +132,8 @@ const TONE_CLASSES = {
     markDark: 'text-amber-400',
   },
   emerald: {
-    activeLight: 'bg-emerald-600 text-white',
-    activeDark: 'bg-emerald-500 text-white',
+    activeLight: 'bg-emerald-700 text-white',
+    activeDark: 'bg-emerald-700 text-white',
     cardLight: 'bg-white border-slate-200',
     cardDark: 'bg-ink-950 border-white/10',
     textLight: 'text-emerald-600',
@@ -123,22 +162,15 @@ function AccordeonListe({
       {entries.map((entry, i) => {
         const expanded = openIndex === i;
         return (
-          <div
-            key={entry.title}
-            className={`rounded-2xl border overflow-hidden ${isDark ? c.cardDark : c.cardLight}`}
-          >
+          <div key={entry.title} className={`rounded-2xl border overflow-hidden ${isDark ? c.cardDark : c.cardLight}`}>
             <button
+              type="button"
+              aria-expanded={expanded}
               onClick={() => setOpenIndex(expanded ? null : i)}
               className="w-full flex items-center justify-between gap-4 text-left px-5 py-4"
             >
-              <span className={`text-sm font-semibold ${isDark ? c.textDark : c.textLight}`}>
-                {entry.title}
-              </span>
-              <motion.div
-                animate={{ rotate: expanded ? 180 : 0 }}
-                transition={{ duration: 0.2 }}
-                className="shrink-0"
-              >
+              <span className={`text-sm font-semibold ${isDark ? c.textDark : c.textLight}`}>{entry.title}</span>
+              <motion.div animate={{ rotate: expanded ? 180 : 0 }} transition={{ duration: 0.2 }} className="shrink-0">
                 <ChevronDown size={18} className={isDark ? 'text-slate-400' : 'text-slate-500'} />
               </motion.div>
             </button>
@@ -168,16 +200,17 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
   return (
     <section
       id="produits-interdits"
-      className={`relative overflow-hidden py-20 sm:py-28 transition-colors duration-300 ${
+      data-nuit={isDark || undefined}
+      className={`relative overflow-hidden py-20 sm:py-24 transition-colors duration-300 ${
         isDark ? 'bg-ink-900' : 'bg-slate-50'
       }`}
     >
       <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6">
         <SectionHeading
           isDark={isDark}
-          eyebrow="À savoir avant d'envoyer"
-          title="Produits interdits et conseils d'emballage"
-          description="Un petit récap pour éviter les mauvaises surprises et faire voyager vos colis dans les meilleures conditions."
+          eyebrow={tr('À savoir avant d’envoyer')}
+          title={tr('Produits interdits et conseils d’emballage')}
+          description={tr('Ce qui ne passe pas, ce qui passe sous conditions, et comment protéger vos colis.')}
           className="mb-10"
         />
 
@@ -196,8 +229,10 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
             return (
               <button
                 key={t.key}
+                type="button"
+                aria-pressed={active}
                 onClick={() => setTab(t.key)}
-                className={`relative flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-lg transition-colors ${
+                className={`relative flex-1 flex items-center justify-center gap-1.5 whitespace-nowrap px-1 py-2.5 text-[13px] sm:text-sm rounded-lg transition-colors ${
                   active
                     ? isDark
                       ? c.activeDark
@@ -207,8 +242,8 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
                       : 'text-slate-500 hover:text-night-900'
                 }`}
               >
-                <Icon size={15} />
-                <span className="hidden sm:inline">{t.label}</span>
+                <Icon size={15} className="hidden shrink-0 sm:block" />
+                {t.label}
               </button>
             );
           })}
@@ -234,9 +269,13 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
                       {cat.items.map((item) => (
                         <li
                           key={item}
-                          className={`text-xs flex items-start gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
+                          className={`text-sm flex items-start gap-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
                         >
-                          <span className={`mt-0.5 ${isDark ? 'text-red-400' : 'text-red-700'}`}>×</span>
+                          <X
+                            size={14}
+                            aria-hidden="true"
+                            className={`mt-[3px] shrink-0 ${isDark ? 'text-red-400' : 'text-red-700'}`}
+                          />
                           {item}
                         </li>
                       ))}
@@ -253,7 +292,7 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
                 entries={SOUS_CONDITIONS.map((cat) => ({
                   title: cat.title,
                   body: (
-                    <p className={`text-xs leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    <p className={`text-sm leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                       {cat.detail}
                     </p>
                   ),
@@ -272,9 +311,9 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
                       {cat.tips.map((tip) => (
                         <li
                           key={tip}
-                          className={`text-xs flex items-start gap-1.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
+                          className={`text-sm flex items-start gap-2 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
                         >
-                          <ShieldCheck size={13} className="text-emerald-500 mt-0.5 shrink-0" />
+                          <ShieldCheck size={14} aria-hidden="true" className="mt-[3px] shrink-0 text-emerald-500" />
                           {tip}
                         </li>
                       ))}
@@ -293,8 +332,7 @@ export function ForbiddenItems({ isDark }: ForbiddenItemsProps) {
           transition={{ duration: 0.4, delay: 0.15 }}
           className={`text-center text-xs mt-10 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}
         >
-          Un doute sur un article précis ? Contactez notre équipe avant l'envoi, on vous répond
-          rapidement.
+          {tr('Un doute sur un article précis ? Contactez notre équipe avant l’envoi, on vous répond rapidement.')}
         </motion.p>
       </div>
     </section>

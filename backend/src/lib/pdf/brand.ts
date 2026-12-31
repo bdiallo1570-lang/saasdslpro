@@ -1,3 +1,4 @@
+import { langueCourante, locale, tr } from '@/lib/langue';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
 import { drawFlag, type FlagCode } from './flags';
@@ -28,10 +29,16 @@ export const COLORS = {
 export const COMPANY = {
   name: 'DSL Air Cargo',
   // « → » n'existe pas dans l'encodage des polices standard des PDF : « - » à la place
-  tagline: 'Fret aérien et maritime · Chine - Guinée',
-  addressGuinee: 'Madina, Gare voitures Liberia, en face du Centre Ariboyah, Centre Sidy, 2e étage, Boutique C6, Conakry',
+  get tagline() {
+    return tr('Fret aérien et maritime · Chine - Guinée');
+  },
+  get addressGuinee() {
+    return tr('Madina, Gare voitures Liberia, en face du Centre Ariboyah, Centre Sidy, 2e étage, Boutique C6, Conakry');
+  },
   // Version courte pour les petits formats (pied de page du reçu A5)
-  addressCourte: 'Centre Sidy, Boutique C6, Madina, Conakry',
+  get addressCourte() {
+    return tr('Centre Sidy, Boutique C6, Madina, Conakry');
+  },
   whatsapp: '+224 628 67 48 95',
   website: 'www.dslcargo.com',
 };
@@ -41,39 +48,41 @@ const LOGO_PATH = join(__dirname, '..', '..', 'assets', 'dsl-logo.png');
 // toLocaleString('fr-FR') sépare les milliers par U+202F, absent des polices standard des PDF
 // (il s'afficherait « / ») : remplacé par une espace normale.
 export function formatMontant(value: number): string {
-  return Math.round(value).toLocaleString('fr-FR').replace(/[  ]/g, ' ');
+  return Math.round(value).toLocaleString(locale()).replace(/[  ]/g, ' ');
 }
 
 // Montant au centime avec sa devise (corridors Europe, États-Unis, Canada) : « 1 234,50 EUR »
 export function formatDevise(value: number, devise: string): string {
-  const v = value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[\u202F\u00A0]/g, ' ');
+  const v = value
+    .toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .replace(/[\u202F\u00A0]/g, ' ');
   return `${v} ${devise}`;
 }
 
 export function formatKg(value: number): string {
-  return `${value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[  ]/g, ' ')} kg`;
+  return `${value.toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/[  ]/g, ' ')} kg`;
 }
 
 // `timeZone` : Conakry par défaut ; les corridors Europe, États-Unis et Canada passent leur fuseau
 export function formatDate(date: Date, withTime = false, timeZone = 'Africa/Conakry'): string {
-  const d = date.toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric', timeZone });
+  const d = date.toLocaleDateString(locale(), { day: '2-digit', month: 'long', year: 'numeric', timeZone });
   if (!withTime) return d;
-  const t = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone });
-  return `${d} à ${t}`;
+  const t = date.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone });
+  return langueCourante() === 'en' ? `${d}, ${t}` : `${d} à ${t}`;
 }
 
 export function formatMethod(method: string): string {
   switch (method) {
     case 'ESPECES':
-      return 'Espèces';
+      return tr('Espèces');
     case 'ORANGE_MONEY':
       return 'Orange Money';
     case 'MTN_MOMO':
       return 'MTN MoMo';
     case 'VIREMENT':
-      return 'Virement';
+      return tr('Virement');
     default:
-      return 'Autre';
+      return tr('Autre');
   }
 }
 
@@ -126,22 +135,33 @@ export function drawHeader(
     .fillColor(COLORS.ember)
     .font('Helvetica-Bold')
     .fontSize(large ? 7.5 : 6.3)
-    .text((opts.tagline ?? COMPANY.tagline).toUpperCase(), textX, cy + 6, { characterSpacing: large ? 0.8 : 0.4, lineBreak: false });
+    .text((opts.tagline ?? COMPANY.tagline).toUpperCase(), textX, cy + 6, {
+      characterSpacing: large ? 0.8 : 0.4,
+      lineBreak: false,
+    });
 
   // Petit format : bloc de droite plus étroit pour ne pas toucher l'accroche
   const rightW = large ? 190 : 140;
   const rightX = width - marginX - rightW;
-  doc.fillColor(COLORS.ember).font('Helvetica-Bold').fontSize(8).text(opts.kind.toUpperCase(), rightX, cy - 22, {
-    width: rightW,
-    align: 'right',
-    characterSpacing: 2,
-  });
+  doc
+    .fillColor(COLORS.ember)
+    .font('Helvetica-Bold')
+    .fontSize(8)
+    .text(opts.kind.toUpperCase(), rightX, cy - 22, {
+      width: rightW,
+      align: 'right',
+      characterSpacing: 2,
+    });
   doc
     .fillColor(COLORS.white)
     .font('Helvetica-Bold')
     .fontSize(height > 90 ? 15 : 13)
     .text(opts.number, rightX, cy - 9, { width: rightW, align: 'right' });
-  doc.fillColor(COLORS.faint).font('Helvetica').fontSize(8).text(opts.date, rightX, cy + 9, { width: rightW, align: 'right' });
+  doc
+    .fillColor(COLORS.faint)
+    .font('Helvetica')
+    .fontSize(8)
+    .text(opts.date, rightX, cy + 9, { width: rightW, align: 'right' });
 }
 
 // Pastille arrondie (statut) ; renvoie sa largeur

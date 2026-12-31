@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, FileSignature, FileText, Landmark, Percent, Receipt, Wallet } from 'lucide-react';
@@ -30,14 +31,14 @@ const TON: Record<FactureStatut, 'red' | 'amber' | 'green' | 'slate'> = {
 
 const nomMois = (cle: string) => {
   const [a, m] = cle.split('-').map(Number);
-  return new Date(a, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short' });
+  return new Date(a, m - 1, 1).toLocaleDateString(LOCALE, { month: 'short' });
 };
-const dateCourte = (d: string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const dateCourte = (d: string) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' });
 
 // Couleurs des deux séries, validées (contraste et daltonisme) en clair et en sombre
 const SERIES = [
-  { cle: 'facture' as const, label: 'Facturé', classe: 'bg-[#0284c7] dark:bg-[#2a9fd6]' },
-  { cle: 'encaisse' as const, label: 'Encaissé', classe: 'bg-[#d97706] dark:bg-[#d97706]' },
+  { cle: 'facture' as const, label: tr('Facturé'), classe: 'bg-[#0284c7] dark:bg-[#2a9fd6]' },
+  { cle: 'encaisse' as const, label: tr('Encaissé'), classe: 'bg-[#d97706] dark:bg-[#d97706]' },
 ];
 
 // `transport` : bilan de la section Aérien ou Maritime ; ses liens restent dans la même section
@@ -63,7 +64,7 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
 
   return (
     <div className="space-y-6">
-      <div role="radiogroup" aria-label="Période" className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label={tr('Période')} className="flex flex-wrap gap-1.5">
         {PERIODES.map((p) => (
           <button
             key={p.key}
@@ -94,28 +95,39 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Tuile
               icone={<FileText size={16} />}
-              titre="Facturé"
+              titre={tr('Facturé')}
               valeur={m(bilan.facture.totalTtc)}
-              detail={`${bilan.facture.nombre} facture${bilan.facture.nombre > 1 ? 's' : ''}${bilan.facture.annulees ? ` · ${bilan.facture.annulees} annulée${bilan.facture.annulees > 1 ? 's' : ''}` : ''}`}
+              detail={tr(
+                '{0} facture{1}{2}',
+                bilan.facture.nombre,
+                bilan.facture.nombre > 1 ? 's' : '',
+                bilan.facture.annulees
+                  ? ' ' + tr('· {0} annulée{1}', bilan.facture.annulees, bilan.facture.annulees > 1 ? 's' : '')
+                  : '',
+              )}
             />
             <Tuile
               icone={<Wallet size={16} />}
-              titre="Encaissé"
+              titre={tr('Encaissé')}
               valeur={m(bilan.encaisse.total)}
-              detail={`${bilan.encaisse.nombre} reçu${bilan.encaisse.nombre > 1 ? 's' : ''}`}
+              detail={tr('{0} reçu{1}', bilan.encaisse.nombre, bilan.encaisse.nombre > 1 ? 's' : '')}
             />
             <Tuile
               icone={<Landmark size={16} />}
-              titre="Reste à encaisser"
+              titre={tr('Reste à encaisser')}
               valeur={m(bilan.aEncaisser.total)}
-              detail={`à ce jour · ${bilan.aEncaisser.clients} client${bilan.aEncaisser.clients > 1 ? 's' : ''}`}
+              detail={tr(
+                'à ce jour · {0} client{1}',
+                bilan.aEncaisser.clients,
+                bilan.aEncaisser.clients > 1 ? 's' : '',
+              )}
               alerte={bilan.aEncaisser.total > 0}
             />
             <Tuile
               icone={<Percent size={16} />}
-              titre={`${bilan.libelleTaxe} collectée`}
+              titre={tr('{0} collectée', tr(bilan.libelleTaxe))}
               valeur={m(bilan.facture.taxes)}
-              detail={`Total hors taxes ${m(bilan.facture.totalHt)}`}
+              detail={tr('Total hors taxes {0}', m(bilan.facture.totalHt))}
             />
           </div>
 
@@ -123,7 +135,9 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
             {/* Évolution sur 6 mois */}
             <Card className="p-5 lg:col-span-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-semibold text-night-900 dark:text-white">Facturé et encaissé, 6 derniers mois</h2>
+                <h2 className="font-semibold text-night-900 dark:text-white">
+                  {tr('Facturé et encaissé, 6 derniers mois')}
+                </h2>
                 <ul className="flex gap-4 text-xs text-slate-600 dark:text-slate-300">
                   {SERIES.map((s) => (
                     <li key={s.cle} className="flex items-center gap-1.5">
@@ -140,25 +154,31 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
             <Card className="space-y-5 p-5">
               <div>
                 <h2 className="flex items-center gap-2 font-semibold text-night-900 dark:text-white">
-                  <FileSignature size={16} className="text-slate-500" /> Devis
+                  <FileSignature size={16} className="text-slate-500" /> {tr('Devis')}
                 </h2>
                 <p className="mt-2 text-2xl font-bold tabular-nums text-night-900 dark:text-white">
                   {m(bilan.devis.montantEnAttente)}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {bilan.devis.enAttente} devis en attente de réponse · {bilan.devis.nombre} émis sur la période
+                  {trx(
+                    '{0} devis en attente de réponse · {1} émis sur la période',
+                    bilan.devis.enAttente,
+                    bilan.devis.nombre,
+                  )}
                 </p>
                 <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                  Transformés en facture :{' '}
+                  {tr('Transformés en facture :')}{' '}
                   <span className="font-semibold text-night-900 dark:text-white">
                     {bilan.devis.tauxTransformation === null ? '—' : `${bilan.devis.tauxTransformation} %`}
                   </span>
                 </p>
               </div>
               <div>
-                <h2 className="font-semibold text-night-900 dark:text-white">Encaissé par moyen de paiement</h2>
+                <h2 className="font-semibold text-night-900 dark:text-white">{tr('Encaissé par moyen de paiement')}</h2>
                 {Object.keys(bilan.encaisse.parMethode).length === 0 ? (
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Aucun encaissement sur la période.</p>
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    {tr('Aucun encaissement sur la période.')}
+                  </p>
                 ) : (
                   <ul className="mt-2 space-y-1.5">
                     {(Object.entries(bilan.encaisse.parMethode) as [Methode, number][])
@@ -176,7 +196,11 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <Liste titre="Plus gros encours" lien={`${base}/encours`} vide="Aucun impayé : tout est encaissé.">
+            <Liste
+              titre={tr('Plus gros encours')}
+              lien={`${base}/encours`}
+              vide={tr('Aucun impayé : tout est encaissé.')}
+            >
               {bilan.aEncaisser.top.map((c) => (
                 <li key={c.client.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0 truncate text-slate-700 dark:text-slate-200">
@@ -188,7 +212,11 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
                 </li>
               ))}
             </Liste>
-            <Liste titre="Dernières factures" lien={`${base}/factures`} vide="Aucune facture pour le moment.">
+            <Liste
+              titre={tr('Dernières factures')}
+              lien={`${base}/factures`}
+              vide={tr('Aucune facture pour le moment.')}
+            >
               {bilan.dernieresFactures.map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0">
@@ -206,7 +234,7 @@ export function BilanPanel({ corridor, transport }: { corridor: CodeFinance; tra
                 </li>
               ))}
             </Liste>
-            <Liste titre="Derniers reçus" lien={`${base}/recus`} vide="Aucun reçu pour le moment.">
+            <Liste titre={tr('Derniers reçus')} lien={`${base}/recus`} vide={tr('Aucun reçu pour le moment.')}>
               {bilan.derniersRecus.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0">
@@ -280,7 +308,7 @@ function Liste({
           to={lien}
           className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:underline dark:text-slate-300"
         >
-          Tout voir <ArrowRight size={12} />
+          {tr('Tout voir')} <ArrowRight size={12} />
         </Link>
       </div>
       {children.length === 0 ? (
@@ -313,10 +341,15 @@ function Evolution({
     <div className="mt-4">
       <p className="h-5 text-xs text-slate-600 dark:text-slate-300" aria-live="polite">
         {actif
-          ? `${nomMois(actif.mois)} : facturé ${montant(actif.facture, devise)} · encaissé ${montant(actif.encaisse, devise)}`
+          ? tr(
+              '{0} : facturé {1} · encaissé {2}',
+              nomMois(actif.mois),
+              montant(actif.facture, devise),
+              montant(actif.encaisse, devise),
+            )
           : vide
-            ? 'Aucune facture ni encaissement sur les 6 derniers mois.'
-            : 'Survolez un mois pour voir le détail.'}
+            ? tr('Aucune facture ni encaissement sur les 6 derniers mois.')
+            : tr('Survolez un mois pour voir le détail.')}
       </p>
       <div className="relative mt-2 h-44 border-b border-slate-200 dark:border-night-600" aria-hidden="true">
         <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-slate-100 dark:border-night-700" />
@@ -352,12 +385,12 @@ function Evolution({
         ))}
       </div>
       <table className="sr-only">
-        <caption>Facturé et encaissé par mois, en {devise}</caption>
+        <caption>{trx('Facturé et encaissé par mois, en {0}', devise)}</caption>
         <thead>
           <tr>
-            <th>Mois</th>
-            <th>Facturé</th>
-            <th>Encaissé</th>
+            <th>{tr('Mois')}</th>
+            <th>{tr('Facturé')}</th>
+            <th>{tr('Encaissé')}</th>
           </tr>
         </thead>
         <tbody>

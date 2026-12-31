@@ -11,28 +11,37 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
+// Le jeton prouve l'identité ; le compte est relu en base à chaque requête : un compte désactivé par
+// l'Admin perd l'accès tout de suite (et non à l'expiration du jeton, 15 minutes plus tard), et un
+// changement de rôle s'applique aussitôt.
+export const requireAuth = asyncHandler(async (req: Request, res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, data: null, error: 'Authentification requise.' });
   }
 
+  let jeton: AccessTokenPayload;
   try {
-    const token = header.slice('Bearer '.length);
-    req.user = verifyAccessToken(token);
-    next();
+    jeton = verifyAccessToken(header.slice('Bearer '.length));
   } catch {
     return res.status(401).json({ success: false, data: null, error: 'Session invalide ou expirée.' });
   }
-}
+  const compte = await prisma.user.findUnique({
+    where: { id: jeton.sub },
+    select: { isActive: true, deletedAt: true, role: { select: { roleName: true } } },
+  });
+  if (!compte || !compte.isActive || compte.deletedAt) {
+    return res.status(401).json({ success: false, data: null, error: 'Session invalide ou expirée.' });
+  }
+  req.user = { ...jeton, roleName: compte.role.roleName };
+  next();
+});
 
 // Vérifie que l'utilisateur possède l'un des rôles autorisés.
 export function requireRole(...allowedRoles: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user || !allowedRoles.includes(req.user.roleName)) {
-      return res
-        .status(403)
-        .json({ success: false, data: null, error: "Accès refusé : rôle insuffisant." });
+      return res.status(403).json({ success: false, data: null, error: 'Accès refusé : rôle insuffisant.' });
     }
     next();
   };
@@ -50,9 +59,7 @@ export function requirePermission(permissionKey: string) {
     const permissions = (role?.permissionsJson as Record<string, boolean>) ?? {};
 
     if (!permissions[permissionKey]) {
-      return res
-        .status(403)
-        .json({ success: false, data: null, error: 'Accès refusé : permission manquante.' });
+      return res.status(403).json({ success: false, data: null, error: 'Accès refusé : permission manquante.' });
     }
     next();
   });

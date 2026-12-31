@@ -1,12 +1,13 @@
+import { tr } from '@/lib/i18n';
 // Périodes proposées par le bilan et la rentabilité d'un corridor (bornes incluses, heure locale)
 
 export type Periode = 'mois' | 'moisDernier' | 'annee' | 'tout';
 
 export const PERIODES: { key: Periode; label: string }[] = [
-  { key: 'mois', label: 'Ce mois' },
-  { key: 'moisDernier', label: 'Mois dernier' },
-  { key: 'annee', label: 'Cette année' },
-  { key: 'tout', label: 'Depuis le début' },
+  { key: 'mois', label: tr('Ce mois') },
+  { key: 'moisDernier', label: tr('Mois dernier') },
+  { key: 'annee', label: tr('Cette année') },
+  { key: 'tout', label: tr('Depuis le début') },
 ];
 
 const jour = (d: Date) =>

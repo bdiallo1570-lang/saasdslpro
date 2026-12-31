@@ -3,7 +3,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from '@/config/env';
-import { AppError } from '@/lib/errors';
+import { AppError, erreurConnue } from '@/lib/errors';
+import { langueDeLaRequete } from '@/lib/langue';
 import { authRouter } from '@/modules/auth/auth.routes';
 import { dashboardRouter } from '@/modules/users/dashboard.routes';
 import { clientsRouter } from '@/modules/clients/clients.routes';
@@ -72,13 +73,14 @@ app.use(
         callback(null, true);
       } else {
         console.warn(`CORS refusé pour l'origine : ${origin}`);
-        callback(new Error('Origine non autorisée par la politique CORS.'));
+        callback(new AppError('Origine non autorisée par la politique CORS.', 403));
       }
     },
     credentials: true,
   }),
 );
 app.use(express.json());
+app.use(langueDeLaRequete);
 app.use(morgan(env.NODE_ENV === 'development' ? 'dev' : 'combined'));
 
 app.get('/api/v1/health', (_req, res) => {
@@ -147,8 +149,10 @@ app.use((_req, res) => {
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (res.headersSent) return;
-  if (err instanceof AppError) {
-    return res.status(err.statusCode).json({ success: false, data: null, error: err.message });
+  const connue = erreurConnue(err);
+  if (connue) {
+    if (connue !== err) console.warn('Erreur de base traduite :', (err as Error).message);
+    return res.status(connue.statusCode).json({ success: false, data: null, error: connue.message });
   }
   // Corps de requête illisible (JSON mal formé, trop gros) : erreur du client, pas du serveur
   const status = (err as { status?: number; type?: string })?.status;

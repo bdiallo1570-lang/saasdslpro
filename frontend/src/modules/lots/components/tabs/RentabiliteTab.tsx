@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { AlertTriangle } from 'lucide-react';
@@ -45,7 +46,7 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
   }
 
   if (loading || !rentabilite) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400 py-6">Chargement…</p>;
+    return <p className="text-sm text-slate-500 dark:text-slate-400 py-6">{tr('Chargement…')}</p>;
   }
 
   const { revenus, depenses, resultats } = rentabilite;
@@ -56,10 +57,10 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
     .map((d) => ({ name: libelleCategorie(d.categorie, rentabilite?.devise), value: d.totalGnf }));
 
   const dataBarres = [
-    { name: 'CA facturé', montant: revenus.caFactureGnf },
-    { name: 'Encaissé', montant: revenus.encaissementsGnf },
-    { name: 'Dépenses', montant: depenses.totalGnf },
-    { name: 'Marge', montant: resultats.margeBruteGnf },
+    { name: tr('CA facturé'), montant: revenus.caFactureGnf },
+    { name: tr('Encaissé'), montant: revenus.encaissementsGnf },
+    { name: tr('Dépenses'), montant: depenses.totalGnf },
+    { name: tr('Marge'), montant: resultats.margeBruteGnf },
   ];
 
   return (
@@ -68,31 +69,33 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
         <div className="rounded-xl border border-red-300 bg-red-50 dark:bg-red-500/10 dark:border-red-500/30 px-4 py-3 flex items-center gap-3">
           <AlertTriangle size={20} className="text-red-600 dark:text-red-400 shrink-0" />
           <p className="text-sm text-red-700 dark:text-red-300 font-medium">
-            Ce lot est déficitaire de {formatGnf(Math.abs(resultats.margeBruteGnf))}.
+            {trx('Ce lot est déficitaire de {0}.', formatGnf(Math.abs(resultats.margeBruteGnf)))}
           </p>
         </div>
       )}
 
       <Card className="p-5">
-        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-4">Compte de résultat</h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100 mb-4">{tr('Compte de résultat')}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-sm">
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Revenus</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              {tr('Revenus')}
+            </p>
             <div className="flex justify-between">
-              <span>Chiffre d'affaires facturé</span>
+              <span>{tr("Chiffre d'affaires facturé")}</span>
               <span className="tabular-nums font-medium">{formatGnf(revenus.caFactureGnf)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Encaissements réels</span>
+              <span>{tr('Encaissements réels')}</span>
               <span className="tabular-nums font-medium">{formatGnf(revenus.encaissementsGnf)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Créances en cours</span>
+              <span>{tr('Créances en cours')}</span>
               <span className="tabular-nums font-medium">{formatGnf(revenus.creancesEnCoursGnf)}</span>
             </div>
 
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-4">
-              Dépenses
+              {tr('Dépenses')}
             </p>
             {depenses.parCategorie.map((d) => (
               <div key={d.categorie} className="flex justify-between">
@@ -101,17 +104,17 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
               </div>
             ))}
             <div className="flex justify-between font-semibold border-t border-slate-100 dark:border-night-700 pt-1.5">
-              <span>Total dépenses</span>
+              <span>{tr('Total dépenses')}</span>
               <span className="tabular-nums">{formatGnf(depenses.totalGnf)}</span>
             </div>
           </div>
 
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              Résultats
+              {tr('Résultats')}
             </p>
             <div className="flex justify-between">
-              <span>Marge brute théorique</span>
+              <span>{tr('Marge brute théorique')}</span>
               <span
                 className={`tabular-nums font-semibold ${margeBrutePositive ? 'text-green-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}
               >
@@ -119,36 +122,34 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
               </span>
             </div>
             <div className="flex justify-between">
-              <span>Marge encaissée (trésorerie)</span>
+              <span>{tr('Marge encaissée (trésorerie)')}</span>
               <span className="tabular-nums font-medium">{formatGnf(resultats.margeEncaisseeGnf)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Taux de marge</span>
+              <span>{tr('Taux de marge')}</span>
               <span className="tabular-nums">{resultats.tauxMargePourcent.toFixed(1)} %</span>
             </div>
             <div className="flex justify-between">
-              <span>Coût de revient / kg</span>
+              <span>{tr('Coût de revient / kg')}</span>
               <span className="tabular-nums">{formatGnf(resultats.coutRevientParKgGnf)}</span>
             </div>
             <div className="flex justify-between">
-              <span>Marge / kg</span>
+              <span>{tr('Marge / kg')}</span>
               <span className="tabular-nums">{formatGnf(resultats.margeParKgGnf)}</span>
             </div>
           </div>
         </div>
 
-        {(rentabilite.devise ?? 'GNF') === 'GNF' && (
-          <Button variant="secondary" className="mt-5" loading={exporting} onClick={handleExport}>
-            Exporter le bilan du lot (PDF)
-          </Button>
-        )}
+        <Button variant="secondary" className="mt-5" loading={exporting} onClick={handleExport}>
+          {tr('Télécharger le rapport du lot (PDF)')}
+        </Button>
       </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="p-5">
-          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Répartition des dépenses</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">{tr('Répartition des dépenses')}</h2>
           {dataAnneau.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Aucune dépense saisie.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Aucune dépense saisie.')}</p>
           ) : (
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
@@ -172,7 +173,9 @@ export function RentabiliteTab({ lotId, lotNumber }: RentabiliteTabProps) {
         </Card>
 
         <Card className="p-5">
-          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">CA vs Encaissé vs Dépenses vs Marge</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
+            {tr('CA vs Encaissé vs Dépenses vs Marge')}
+          </h2>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={dataBarres}>
               <XAxis dataKey="name" tick={{ fontSize: 12 }} />

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -11,10 +12,10 @@ import { CLE_VOIE, estCheminCommun, voieDeChemin } from '@/lib/voie';
 export type Espace = 'GN' | 'EU' | 'US' | 'CA';
 
 export const ESPACES: { code: Espace; label: string; devise: string }[] = [
-  { code: 'GN', label: 'Chine → Guinée', devise: 'GNF' },
-  { code: 'EU', label: 'Chine → Europe', devise: 'EUR' },
-  { code: 'US', label: 'Chine → États-Unis', devise: 'USD' },
-  { code: 'CA', label: 'Chine → Canada', devise: 'CAD' },
+  { code: 'GN', label: tr('Chine → Guinée'), devise: 'GNF' },
+  { code: 'EU', label: tr('Chine → Europe'), devise: 'EUR' },
+  { code: 'US', label: tr('Chine → États-Unis'), devise: 'USD' },
+  { code: 'CA', label: tr('Chine → Canada'), devise: 'CAD' },
 ];
 
 export const espaceInfo = (code: Espace) => ESPACES.find((e) => e.code === code)!;

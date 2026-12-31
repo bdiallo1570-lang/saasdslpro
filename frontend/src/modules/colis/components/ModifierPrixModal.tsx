@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, useEffect } from 'react';
 import { Colis, updateColisPrice } from '../colis.api';
 import { extractErrorMessage } from '@/lib/apiClient';
@@ -8,8 +9,8 @@ import { nombrePositif, useValidation } from '@/lib/validation';
 
 // Mêmes règles que le serveur (backend colis.schema.ts : updateColisPriceSchema)
 const schema = z.object({
-  montant: nombrePositif('Le montant doit être supérieur à 0.'),
-  motif: z.string().trim().min(3, 'Un motif est requis pour justifier la modification du prix.'),
+  montant: nombrePositif(tr('Le montant doit être supérieur à 0.')),
+  motif: z.string().trim().min(3, tr('Un motif est requis pour justifier la modification du prix.')),
 });
 
 interface ModifierPrixModalProps {
@@ -41,7 +42,7 @@ export function ModifierPrixModal({ colis, onClose, onUpdated }: ModifierPrixMod
     setSubmitting(true);
     try {
       const updated = await updateColisPrice(colis.trackingId, Number(montant), motif.trim());
-      notify.success('Prix mis à jour.');
+      notify.success(tr('Prix mis à jour.'));
       onUpdated(updated);
       onClose();
     } catch (err) {
@@ -52,18 +53,17 @@ export function ModifierPrixModal({ colis, onClose, onUpdated }: ModifierPrixMod
   }
 
   return (
-    <Modal open={!!colis} onClose={onClose} title={`Modifier le prix — ${colis?.trackingId ?? ''}`}>
+    <Modal open={!!colis} onClose={onClose} title={tr('Modifier le prix — {0}', colis?.trackingId ?? '')}>
       {colis && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Prix actuel :{' '}
+            {tr('Prix actuel :')}{' '}
             <span className="font-semibold text-night-900 dark:text-slate-100">
-              {colis.montantEstime ? formatNumber(Number(colis.montantEstime)) : '—'}{' '}
-              {colis.currency}
+              {colis.montantEstime ? formatNumber(Number(colis.montantEstime)) : '—'} {colis.currency}
             </span>
           </p>
           <Input
-            label={`Nouveau montant (${colis.currency ?? 'GNF'})`}
+            label={tr('Nouveau montant ({0})', colis.currency ?? 'GNF')}
             type="number"
             min="1"
             value={montant}
@@ -74,7 +74,7 @@ export function ModifierPrixModal({ colis, onClose, onUpdated }: ModifierPrixMod
             }}
           />
           <Input
-            label="Motif (obligatoire, tracé au journal d'audit)"
+            label={tr("Motif (obligatoire, tracé au journal d'audit)")}
             type="text"
             value={motif}
             error={erreurs.motif}
@@ -82,15 +82,10 @@ export function ModifierPrixModal({ colis, onClose, onUpdated }: ModifierPrixMod
               setMotif(e.target.value);
               effacer('motif');
             }}
-            placeholder="Ex : correction erreur de saisie, renégociation client"
+            placeholder={tr('Ex : correction erreur de saisie, renégociation client')}
           />
-          <Button
-            variant="cargo"
-            fullWidth
-            loading={submitting}
-            onClick={handleSubmit}
-          >
-            Confirmer la modification
+          <Button variant="cargo" fullWidth loading={submitting} onClick={handleSubmit}>
+            {tr('Confirmer la modification')}
           </Button>
         </div>
       )}

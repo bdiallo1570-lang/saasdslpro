@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ReactNode, useEffect, useRef } from 'react';
 import { motion, MotionValue, useMotionValue, useMotionValueEvent, useScroll, useTransform } from 'framer-motion';
 import { ArrowRight, MessageCircle } from 'lucide-react';
@@ -36,11 +37,11 @@ const VIDEO_H = 480;
 // remise du colis 11–13 s · gros plan sur le colis 13–15 s.
 const CHAPTERS = [
   { range: [0, 0.11], label: 'Guangzhou' },
-  { range: [0.11, 0.21], label: 'Achat' },
-  { range: [0.21, 0.4], label: 'Pesée' },
-  { range: [0.4, 0.72], label: 'Vol' },
+  { range: [0.11, 0.21], label: tr('Achat') },
+  { range: [0.21, 0.4], label: tr('Pesée') },
+  { range: [0.4, 0.72], label: tr('Vol') },
   { range: [0.72, 0.87], label: 'Madina' },
-  { range: [0.87, 1], label: 'Livraison' },
+  { range: [0.87, 1], label: tr('Livraison') },
 ] as const;
 
 // Cadrage (object-position, en %) quand le colis n'est pas à l'image : le marché, avec le
@@ -216,7 +217,7 @@ export function VideoScrollStory({ onSimulateClick, ready }: VideoScrollStoryPro
     <section
       ref={sectionRef}
       id="suivi"
-      aria-label="Le voyage de votre colis"
+      aria-label={tr('Le voyage de votre colis')}
       // La barre de menu (sticky, 65 px) se superpose à la vidéo : on remonte la section dessous
       // pour que la vidéo occupe tout l'écran dès le chargement.
       className="relative -mt-[65px] h-[700vh] bg-night-950"
@@ -224,7 +225,7 @@ export function VideoScrollStory({ onSimulateClick, ready }: VideoScrollStoryPro
       <div className="sticky top-0 h-svh overflow-hidden">
         {/* Vidéo plein écran (horizontale 16:9, recadrée « cover ») */}
         {/* Le poster est aussi posé en fond : si le navigateur n'affiche pas (encore) l'image de la
-            vidéo, on voit le poster plutôt qu'un écran vide. */}
+            vidéo, on voit le poster plutôt qu’un écran vide. */}
         <div
           ref={frameRef}
           className="absolute inset-0 bg-cover bg-center"
@@ -252,45 +253,68 @@ export function VideoScrollStory({ onSimulateClick, ready }: VideoScrollStoryPro
         {/* Textes */}
         <div className="relative z-10 h-full mx-auto max-w-7xl px-6 sm:px-12 pt-24 lg:pt-0 lg:flex lg:items-center pointer-events-none">
           <div className="relative h-[26rem] w-full max-w-md mx-auto lg:mx-0 lg:max-w-lg">
-              {/* Accueil : première image de la vidéo + les deux actions principales */}
-              <Chapter p={p} index={0} big ready={ready} eyebrow="Fret aérien Chine → Guinée"
-                title="DSL Air Cargo"
-                body={`Vous achetez en Chine, on s'occupe du reste. Suivi WhatsApp, tarification claire ${startingPrice !== null ? `dès ${formatPricePerKg(startingPrice)}` : 'au kilo'} et zéro frais cachés.`}
-              >
-                <TrackingPanel onSimulateClick={onSimulateClick} />
-              </Chapter>
-              <Chapter p={p} index={1} eyebrow="01 — Guangzhou"
-                title="Vous achetez. On récupère."
-                body="Marchés, usines, fournisseurs : vos achats arrivent à notre entrepôt de Guangzhou."
-              />
-              <Chapter p={p} index={2} eyebrow="02 — Entrepôt de Guangzhou"
-                title="Pesé, étiqueté, enregistré."
-                body="Chaque colis est enregistré avec son poids réel et son prix au kilo, sans surprise."
-              />
-              <Chapter p={p} index={3} eyebrow="03 — En vol"
-                title="Chargé dans l'avion pour Conakry."
-                body="Vos colis voyagent par avion, et vous êtes prévenu par WhatsApp à chaque étape."
-              />
-              <Chapter p={p} index={4} eyebrow="04 — Madina, Conakry"
-                title="Arrivé ? Vous êtes prévenu."
-                body="Dès l'arrivée à notre entrepôt de Madina, vous recevez un message WhatsApp."
-              >
-                <WhatsAppNote p={p} />
-              </Chapter>
-              <Chapter p={p} index={5} eyebrow="05 — Livraison"
-                title="Vous payez, vous récupérez."
-                body="En espèces, par Orange Money ou par virement — puis remise du colis avec son bon de sortie."
-              >
-                <Magnetic className="mt-6 inline-block">
-                  <button
-                    type="button"
-                    onClick={onSimulateClick}
-                    className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-night-950 shadow-glow-sky transition hover:bg-emerald-400"
-                  >
-                    Simuler mon tarif <ArrowRight size={16} />
-                  </button>
-                </Magnetic>
-              </Chapter>
+            {/* Accueil : première image de la vidéo + les deux actions principales */}
+            <Chapter
+              p={p}
+              index={0}
+              big
+              ready={ready}
+              eyebrow={tr('Fret aérien Chine → Guinée')}
+              title="DSL Air Cargo"
+              body={tr(
+                'Vous achetez en Chine, on s’occupe du reste. Suivi WhatsApp, tarification claire {0} et zéro frais cachés.',
+                startingPrice !== null ? tr('dès {0}', formatPricePerKg(startingPrice)) : tr('au kilo'),
+              )}
+            >
+              <TrackingPanel onSimulateClick={onSimulateClick} />
+            </Chapter>
+            <Chapter
+              p={p}
+              index={1}
+              eyebrow="01 — Guangzhou"
+              title={tr('Vous achetez. On récupère.')}
+              body={tr('Marchés, usines, fournisseurs : vos achats arrivent à notre entrepôt de Guangzhou.')}
+            />
+            <Chapter
+              p={p}
+              index={2}
+              eyebrow={tr('02 — Entrepôt de Guangzhou')}
+              title={tr('Pesé, étiqueté, enregistré.')}
+              body={tr('Chaque colis est enregistré avec son poids réel et son prix au kilo, sans surprise.')}
+            />
+            <Chapter
+              p={p}
+              index={3}
+              eyebrow={tr('03 — En vol')}
+              title={tr('Chargé dans l’avion pour Conakry.')}
+              body={tr('Vos colis voyagent par avion, et vous êtes prévenu par WhatsApp à chaque étape.')}
+            />
+            <Chapter
+              p={p}
+              index={4}
+              eyebrow="04 — Madina, Conakry"
+              title={tr('Arrivé ? Vous êtes prévenu.')}
+              body={tr('Dès l’arrivée à notre entrepôt de Madina, vous recevez un message WhatsApp.')}
+            >
+              <WhatsAppNote p={p} />
+            </Chapter>
+            <Chapter
+              p={p}
+              index={5}
+              eyebrow={tr('05 — Livraison')}
+              title={tr('Vous payez, vous récupérez.')}
+              body={tr('En espèces, par Orange Money ou par virement — puis remise du colis avec son bon de sortie.')}
+            >
+              <Magnetic className="mt-6 inline-block">
+                <button
+                  type="button"
+                  onClick={onSimulateClick}
+                  className="inline-flex items-center gap-2 rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-night-950 shadow-glow-sky transition hover:bg-emerald-400"
+                >
+                  {tr('Simuler mon tarif')} <ArrowRight size={16} />
+                </button>
+              </Magnetic>
+            </Chapter>
           </div>
         </div>
 
@@ -298,7 +322,7 @@ export function VideoScrollStory({ onSimulateClick, ready }: VideoScrollStoryPro
           style={{ opacity: hintOpacity }}
           className="absolute inset-x-0 bottom-40 sm:bottom-28 z-10 text-center text-xs uppercase tracking-[0.25em] text-white/70 pointer-events-none"
         >
-          Faites défiler
+          {tr('Faites défiler')}
         </motion.p>
 
         {/* Barre de progression par étape */}
@@ -405,7 +429,7 @@ function WhatsAppNote({ p }: { p: MotionValue<number> }) {
         <MessageCircle size={13} /> DSL Air Cargo · WhatsApp
       </p>
       <p className="mt-1 text-sm text-night-900">
-        Bonjour, votre colis <span className="font-semibold">DSL-2026-00137</span> est arrivé à Madina.
+        {tr('Bonjour, votre colis')} <span className="font-semibold">DSL-2026-00137</span> {tr('est arrivé à Madina.')}
       </p>
     </motion.div>
   );

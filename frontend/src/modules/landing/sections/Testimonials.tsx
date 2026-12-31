@@ -1,5 +1,5 @@
+import { tr } from '@/lib/i18n';
 import { motion } from 'framer-motion';
-import { Star, BadgeCheck } from 'lucide-react';
 import { Tilt } from '@/ui';
 import { AuroraBackground } from './AuroraBackground';
 import { SectionHeading } from './SectionHeading';
@@ -12,22 +12,23 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 const TESTIMONIALS = [
   {
-    quote:
-      'Mes colis de vêtements arrivent à Conakry sans aucun retard. Le suivi WhatsApp est un vrai plus !',
+    quote: tr('Mes colis de vêtements arrivent à Conakry sans aucun retard. Le suivi WhatsApp est un vrai plus.'),
     name: 'Aissatou B.',
-    role: 'Commerçante à Conakry',
+    role: tr('Commerçante à Conakry'),
   },
   {
-    quote:
-      "En tant qu'importateur d'électronique, la gestion des impayés et la clarté des tarifs au kilo m'ont convaincu.",
+    quote: tr(
+      'En tant qu’importateur d’électronique, la gestion des impayés et la clarté des tarifs au kilo m’ont convaincu.',
+    ),
     name: 'Mamadou S.',
-    role: 'Importateur électronique',
+    role: tr('Importateur électronique'),
   },
   {
-    quote:
-      "Le calculateur de prix en ligne m'évite les mauvaises surprises. Je sais exactement combien je vais payer avant d'envoyer.",
+    quote: tr(
+      'Le calculateur de prix en ligne m’évite les mauvaises surprises. Je sais exactement combien je vais payer avant d’envoyer.',
+    ),
     name: 'Fatoumata C.',
-    role: 'Grossiste textile',
+    role: tr('Grossiste textile'),
   },
 ];
 
@@ -35,7 +36,7 @@ export function Testimonials({ isDark }: TestimonialsProps) {
   return (
     <section
       id="avis"
-      className={`relative overflow-hidden py-20 sm:py-28 transition-colors duration-300 ${
+      className={`relative overflow-hidden py-20 sm:py-24 transition-colors duration-300 ${
         isDark ? 'bg-ink-950' : 'bg-paper'
       }`}
     >
@@ -44,12 +45,12 @@ export function Testimonials({ isDark }: TestimonialsProps) {
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6">
         <SectionHeading
           isDark={isDark}
-          eyebrow="Ils nous font confiance"
-          title="Ce que disent nos clients"
+          eyebrow={tr('Ils nous font confiance')}
+          title={tr('Ce que disent nos clients')}
           className="mb-14"
         />
         {/* Cartes d'avis : elles arrivent empilées puis s'étalent comme un jeu de cartes ; au survol
-            elles s'inclinent vers le pointeur, les étoiles s'allument une à une. */}
+            elles s’inclinent vers le pointeur. */}
         <motion.div
           initial="stacked"
           whileInView="spread"
@@ -60,7 +61,7 @@ export function Testimonials({ isDark }: TestimonialsProps) {
             <motion.div
               key={t.name}
               variants={{
-                stacked: { opacity: 0, x: (1 - i) * 120, y: 60, rotate: (i - 1) * 8, scale: 0.9 },
+                stacked: { opacity: 0, x: (1 - i) * 220, y: 100, rotate: (i - 1) * 16, scale: 0.82 },
                 spread: {
                   opacity: 1,
                   x: 0,
@@ -71,7 +72,7 @@ export function Testimonials({ isDark }: TestimonialsProps) {
                 },
               }}
             >
-              <Tilt max={9} className="h-full rounded-2xl">
+              <Tilt max={14} className="h-full rounded-2xl">
                 <div
                   className={`group relative h-full overflow-hidden rounded-2xl border p-6 flex flex-col transition-colors duration-300 ${
                     isDark
@@ -79,44 +80,19 @@ export function Testimonials({ isDark }: TestimonialsProps) {
                       : 'bg-white border-slate-200 hover:border-ember-400/60'
                   }`}
                 >
-                  {/* Guillemet géant, en profondeur : il glisse en sens inverse de l'inclinaison */}
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute right-5 top-1 font-editorial text-[7rem] leading-[0.8] transition-colors duration-500 [translate:calc(var(--tilt-x,0)*-14px)_calc(var(--tilt-y,0)*-14px)] ${
-                      isDark ? 'text-white/[0.04] group-hover:text-ember-400/15' : 'text-slate-900/[0.05] group-hover:text-ember-400/25'
-                    }`}
-                  >
-                    “
-                  </span>
-
-                  <div className="relative flex items-center gap-1 mb-4">
-                    {Array.from({ length: 5 }).map((_, idx) => (
-                      <Star
-                        key={idx}
-                        size={15}
-                        style={{ transitionDelay: `${idx * 60}ms` }}
-                        className="fill-cargo-400 text-cargo-400 transition-[transform,filter] duration-300 group-hover:scale-125 group-hover:-rotate-12 group-hover:[filter:drop-shadow(0_0_6px_rgba(245,158,11,0.9))]"
-                      />
-                    ))}
-                  </div>
-                  <p className={`relative text-sm flex-1 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>« {t.quote} »</p>
-                  <div className="relative flex items-center gap-2 mt-5">
-                    {/* Avatar : anneau dégradé qui tourne au survol */}
-                    <div className="relative h-9 w-9">
-                      <span className="absolute -inset-[2px] rounded-full bg-[conic-gradient(from_0deg,#FFB35C,#38bdf8,#FFB35C)] opacity-0 transition-opacity duration-300 group-hover:animate-[spin_3s_linear_infinite] group-hover:opacity-100" />
-                      <div
-                        className={`relative h-9 w-9 rounded-full flex items-center justify-center text-sm font-semibold ${
-                          isDark ? 'bg-ink-900 text-sky-400' : 'bg-sky-100 text-sky-700'
-                        }`}
-                      >
-                        {t.name.charAt(0)}
-                      </div>
+                  <p
+                    className={`relative flex-1 text-pretty font-editorial text-2xl leading-snug ${isDark ? 'text-cream' : 'text-night-900'}`}
+                  >{`«\u00A0${t.quote}\u00A0»`}</p>
+                  <div className="relative flex items-center gap-3 mt-6">
+                    <div
+                      className={`relative h-9 w-9 rounded-full flex items-center justify-center text-sm font-semibold ${
+                        isDark ? 'bg-white/10 text-ember-300' : 'bg-cargo-50 text-amber-800'
+                      }`}
+                    >
+                      {t.name.charAt(0)}
                     </div>
                     <div>
-                      <p className={`text-sm font-semibold flex items-center gap-1 ${isDark ? 'text-white' : 'text-night-900'}`}>
-                        {t.name}
-                        <BadgeCheck size={14} className="text-sky-500" />
-                      </p>
+                      <p className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-night-900'}`}>{t.name}</p>
                       <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>{t.role}</p>
                     </div>
                   </div>

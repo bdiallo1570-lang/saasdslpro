@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { listUnresolvedWeightDiscrepancies, resolveWeightDiscrepancy, WeightDiscrepancy } from '../colis.api';
@@ -41,7 +42,7 @@ export default function EcartsPoidsPage() {
     setResolvingId(id);
     try {
       await resolveWeightDiscrepancy(id, notes[id]);
-      notify.success('Écart résolu.');
+      notify.success(tr('Écart résolu.'));
       await refresh();
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -53,22 +54,22 @@ export default function EcartsPoidsPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Écarts de poids Chine → Guinée"
-        description="Alertes d'écart dépassant le seuil configuré, avec traçabilité des deux agents concernés."
+        title={tr('Écarts de poids Chine → Guinée')}
+        description={tr("Alertes d'écart dépassant le seuil configuré, avec traçabilité des deux agents concernés.")}
       />
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
           <h2 className="font-medium text-night-800 dark:text-slate-100">
-            Écarts non résolus ({discrepancies.length})
+            {trx('Écarts non résolus ({0})', discrepancies.length)}
           </h2>
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-400 dark:text-slate-500 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 px-5 py-6">{tr('Chargement…')}</p>
         ) : discrepancies.length === 0 ? (
           <p className="text-sm text-slate-400 dark:text-slate-500 px-5 py-6">
-            Aucun écart de poids dépassant le seuil pour le moment.
+            {tr('Aucun écart de poids dépassant le seuil pour le moment.')}
           </p>
         ) : (
           <motion.div
@@ -86,16 +87,20 @@ export default function EcartsPoidsPage() {
                       {d.colis?.client ? `· ${d.colis.client.fullName}` : ''}
                     </p>
                     <p className="text-xs text-slate-400 dark:text-slate-500">
-                      Chine : {d.poidsChineKg} kg · Guinée : {d.poidsGuineeKg} kg ·{' '}
-                      {new Date(d.createdAt).toLocaleString('fr-FR')}
+                      {trx(
+                        'Chine : {0} kg · Guinée : {1} kg · {2}',
+                        d.poidsChineKg,
+                        d.poidsGuineeKg,
+                        new Date(d.createdAt).toLocaleString(LOCALE),
+                      )}
                     </p>
                   </div>
-                  <Badge tone="red">Écart {Number(d.ecartPourcent).toFixed(1)}%</Badge>
+                  <Badge tone="red">{trx('Écart {0}%', Number(d.ecartPourcent).toFixed(1))}</Badge>
                 </div>
                 <div className="flex gap-2">
                   <Input
                     type="text"
-                    placeholder="Note de résolution (optionnel)"
+                    placeholder={tr('Note de résolution (optionnel)')}
                     value={notes[d.id] ?? ''}
                     onChange={(e) => setNotes((n) => ({ ...n, [d.id]: e.target.value }))}
                     className="flex-1"
@@ -106,7 +111,7 @@ export default function EcartsPoidsPage() {
                     loading={resolvingId === d.id}
                     onClick={() => handleResolve(d.id)}
                   >
-                    Résoudre
+                    {tr('Résoudre')}
                   </Button>
                 </div>
               </motion.div>

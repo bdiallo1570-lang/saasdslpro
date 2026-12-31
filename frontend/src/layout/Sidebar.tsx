@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { tr } from '@/lib/i18n';
 import { useState, useEffect, useLayoutEffect, useRef, ReactNode } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -111,7 +113,9 @@ export function Sidebar() {
               className="min-w-0 whitespace-nowrap"
             >
               <p className="font-editorial text-[22px] leading-none text-night-900 dark:text-cream">DSL Air Cargo</p>
-              <p className="mt-0.5 font-label text-[9px] uppercase tracking-[0.25em] text-slate-400">{user?.role}</p>
+              <p className="mt-0.5 font-label text-[9px] uppercase tracking-[0.25em] text-slate-400">
+                {tr(user?.role ?? '')}
+              </p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -129,13 +133,13 @@ export function Sidebar() {
         <button
           type="button"
           onClick={openCommandPalette}
-          title="Rechercher (⌘K)"
+          title={tr('Rechercher (⌘K)')}
           className="group flex w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-400 transition-colors hover:border-slate-300 hover:text-slate-600 dark:border-night-700 dark:bg-night-800/60 dark:hover:border-night-600 dark:hover:text-slate-300"
         >
           <Search className="h-4 w-4 shrink-0" />
           {!collapsed && (
             <>
-              <span className="flex-1 text-left">Rechercher…</span>
+              <span className="flex-1 text-left">{tr('Rechercher…')}</span>
               <kbd className="rounded border border-slate-200 px-1.5 font-label text-[10px] dark:border-night-600">
                 {IS_MAC ? '⌘' : 'Ctrl'} K
               </kbd>
@@ -206,8 +210,8 @@ export function Sidebar() {
 
       {/* Pied : thème, repli, utilisateur */}
       <div className="border-t border-slate-100 p-3 dark:border-night-700">
-        <div className={`flex gap-1 ${collapsed ? 'flex-col' : ''}`}>
-          <IconButton onClick={toggleTheme} label={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}>
+        <div className={`flex items-center gap-1 ${collapsed ? 'flex-col' : ''}`}>
+          <IconButton onClick={toggleTheme} label={theme === 'dark' ? tr('Mode clair') : tr('Mode sombre')}>
             <AnimatePresence mode="popLayout" initial={false}>
               <motion.span
                 key={theme}
@@ -221,7 +225,11 @@ export function Sidebar() {
               </motion.span>
             </AnimatePresence>
           </IconButton>
-          <IconButton onClick={() => setCollapsed((c) => !c)} label={collapsed ? 'Déplier le menu' : 'Réduire le menu'}>
+          <BoutonLangue className={collapsed ? 'flex-col' : ''} />
+          <IconButton
+            onClick={() => setCollapsed((c) => !c)}
+            label={collapsed ? tr('Déplier le menu') : tr('Réduire le menu')}
+          >
             <motion.span
               animate={{ rotate: collapsed ? 180 : 0 }}
               transition={{ duration: 0.35, ease: EASE_OUT }}
@@ -243,13 +251,13 @@ export function Sidebar() {
             <>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-night-800 dark:text-slate-200">{user?.fullName}</p>
-                <p className="truncate text-[11px] text-slate-400">En ligne</p>
+                <p className="truncate text-[11px] text-slate-400">{tr('En ligne')}</p>
               </div>
               <button
                 type="button"
                 onClick={openChangePassword}
-                title="Changer mon mot de passe"
-                aria-label="Changer mon mot de passe"
+                title={tr('Changer mon mot de passe')}
+                aria-label={tr('Changer mon mot de passe')}
                 className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-night-900 dark:hover:bg-night-800 dark:hover:text-slate-100"
               >
                 <KeyRound className="h-4 w-4" />
@@ -260,8 +268,8 @@ export function Sidebar() {
                   await logout();
                   navigate('/connexion');
                 }}
-                title="Déconnexion"
-                aria-label="Déconnexion"
+                title={tr('Déconnexion')}
+                aria-label={tr('Déconnexion')}
                 className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-500"
               >
                 <LogOut className="h-4 w-4" />

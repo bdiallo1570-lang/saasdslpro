@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { relancerClient } from '../paiements.api';
@@ -28,7 +29,7 @@ type RelancerWhatsAppButtonProps = (RelanceServeur | RelanceLien) & {
 //   alertes qui n'ont qu'un numéro de téléphone brut (pas toujours un clientId fiable).
 export function RelancerWhatsAppButton(props: RelancerWhatsAppButtonProps) {
   const [sending, setSending] = useState(false);
-  const label = props.label ?? 'Relancer sur WhatsApp';
+  const label = props.label ?? tr('Relancer sur WhatsApp');
 
   if (props.mode === 'lien') {
     const numero = props.phoneNumber.replace(/\D/g, '');
@@ -52,7 +53,7 @@ export function RelancerWhatsAppButton(props: RelancerWhatsAppButtonProps) {
     setSending(true);
     try {
       await relancerClient(props.clientId);
-      notify.success('Message de relance envoyé sur WhatsApp.');
+      notify.success(tr('Message de relance envoyé sur WhatsApp.'));
     } catch (err) {
       notify.error(extractErrorMessage(err));
     } finally {
@@ -61,7 +62,13 @@ export function RelancerWhatsAppButton(props: RelancerWhatsAppButtonProps) {
   }
 
   return (
-    <Button variant="cargo" size={props.size ?? 'lg'} fullWidth={props.fullWidth} loading={sending} onClick={handleClick}>
+    <Button
+      variant="cargo"
+      size={props.size ?? 'lg'}
+      fullWidth={props.fullWidth}
+      loading={sending}
+      onClick={handleClick}
+    >
       <MessageCircle size={16} className="mr-2" />
       {label}
     </Button>

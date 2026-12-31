@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, useScroll, useSpring, useTransform, useMotionValueEvent } from 'framer-motion';
 import { Anchor, Check } from 'lucide-react';
@@ -100,7 +101,7 @@ export function SeaRouteScene({
   const [cx, cy] = project(current.lonLat);
 
   return (
-    <div ref={sceneRef} id="maritime" className="relative h-[240vh]">
+    <div ref={sceneRef} id="maritime" data-nuit className="relative h-[240vh]">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#030b14] text-cream">
         {/* Abysses : dégradé profond, halo bleu et vagues qui dérivent lentement */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_60%_45%,rgba(14,116,144,0.28),transparent_70%)]" />
@@ -115,17 +116,17 @@ export function SeaRouteScene({
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.6 }}
-              className="inline-flex items-center gap-2 rounded-full border border-cyan-300/25 bg-cyan-400/10 px-3 py-1 font-label text-[11px] uppercase tracking-[0.25em] text-cyan-200"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-cyan-200"
             >
-              <Anchor size={12} />
-              Nouveau · Fret maritime
+              <Anchor size={15} />
+              {tr('Fret maritime')}
             </motion.p>
 
             <h2 className="mt-5 font-editorial text-[2.6rem] leading-[0.98] tracking-tight sm:text-6xl xl:text-7xl">
-              <SplitLetters text="Le grand large," inView stagger={0.03} />
+              <SplitLetters text={tr('Le grand large,')} inView stagger={0.03} />
               <br />
               <span className="italic text-cyan-200">
-                <SplitLetters text="pour vos gros volumes." inView stagger={0.025} delay={0.25} />
+                <SplitLetters text={tr('pour vos gros volumes')} inView stagger={0.025} delay={0.25} />
               </span>
             </h2>
 
@@ -142,11 +143,11 @@ export function SeaRouteScene({
             {/* Compteur de jours */}
             <div className="mt-6 lg:mt-10">
               <div className="flex items-end gap-3">
-                <span className="font-label text-[11px] uppercase tracking-[0.25em] text-slate-400">Jour</span>
-                <motion.span className="font-display text-5xl font-semibold tabular-nums leading-none sm:text-6xl">
+                <span className="pb-1 text-sm text-slate-400">{tr('Jour')}</span>
+                <motion.span className="text-5xl font-semibold tabular-nums leading-none sm:text-6xl">
                   {day}
                 </motion.span>
-                <span className="pb-1 font-label text-xs text-slate-400">
+                <span className="pb-1 text-sm tabular-nums text-slate-400">
                   / {dureeJours} · ≈ {dureeLibelle}
                 </span>
               </div>
@@ -160,7 +161,7 @@ export function SeaRouteScene({
 
             {/* Escale en cours */}
             {/* Fondu enchaîné (les deux libellés sont superposés) : pas de mode « wait », qui se
-                bloque quand le défilement rapide change l'escale plusieurs fois de suite */}
+                bloque quand le défilement rapide change l’escale plusieurs fois de suite */}
             <div className="relative mt-5 h-16 max-w-sm">
               <AnimatePresence initial={false}>
                 <motion.div
@@ -188,7 +189,7 @@ export function SeaRouteScene({
               {WAYPOINTS.map((w, i) => (
                 <span
                   key={w.id}
-                  className={`h-1 rounded-full transition-all duration-500 ${
+                  className={`h-1 rounded-full transition-[width,background-color,opacity] duration-500 ${
                     i <= reached ? 'w-8 bg-cyan-300' : 'w-4 bg-white/15'
                   }`}
                 />
@@ -208,7 +209,7 @@ export function SeaRouteScene({
               viewBox={`0 0 ${t.largeur} ${t.hauteur}`}
               className="h-auto w-full overflow-visible"
               role="img"
-              aria-label={`${t.description}, environ ${dureeLibelle}`}
+              aria-label={tr('{0}, environ {1}', t.description, dureeLibelle)}
             >
               <defs>
                 {/* Les terres et parallèles restent dans le cadre de la carte (le bateau et les
@@ -377,9 +378,9 @@ export function SeaRouteScene({
 
         <motion.div
           style={{ opacity: hintOpacity }}
-          className="pointer-events-none absolute bottom-8 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap font-label text-[11px] uppercase tracking-[0.2em] text-slate-300"
+          className="pointer-events-none absolute bottom-8 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap text-sm tracking-[0.2em] text-slate-300"
         >
-          Faites défiler pour lever l’ancre ↓
+          {tr('Faites défiler pour lever l’ancre ↓')}
         </motion.div>
       </div>
     </div>

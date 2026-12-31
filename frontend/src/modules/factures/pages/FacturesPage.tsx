@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { FileText, Download, PlusCircle, AlertTriangle, Unlock, Search } from 'lucide-react';
@@ -21,9 +22,9 @@ import { LienColis } from '@/modules/colis/components/LienColis';
 import { formatNumber } from '@/lib/format';
 
 const STATUT_LABELS: Record<string, string> = {
-  IMPAYE: 'Impayée',
-  PARTIEL: 'Paiement partiel',
-  PAYE: 'Payée',
+  IMPAYE: tr('Impayée'),
+  PARTIEL: tr('Paiement partiel'),
+  PAYE: tr('Payée'),
 };
 const STATUT_TONE: Record<string, 'red' | 'amber' | 'green'> = {
   IMPAYE: 'red',
@@ -114,7 +115,7 @@ export default function FacturesPage() {
     setCreatingFacture(true);
     try {
       const newFacture = await createFacture(selectedClientId, selectedColisIds);
-      notify.success(`Facture ${newFacture.factureNumber} créée avec succès.`);
+      notify.success(tr('Facture {0} créée avec succès.', newFacture.factureNumber));
       setShowCreerFacture(false);
       setSelectedColisIds([]);
       refreshFactures();
@@ -131,7 +132,7 @@ export default function FacturesPage() {
     setDeblocking(true);
     try {
       await debloquerLivraison(deblocageFactureId, motifDeblocage.trim());
-      notify.success("Livraison débloquée — motif tracé au journal d'audit.");
+      notify.success(tr("Livraison débloquée — motif tracé au journal d'audit."));
       setDeblocageFactureId(null);
       setMotifDeblocage('');
       refreshFactures();
@@ -158,18 +159,21 @@ export default function FacturesPage() {
 
   return (
     <AppShell>
-      <PageHeader title="Factures" description="Gestion et téléchargement des factures officielles DSL Air Cargo" />
+      <PageHeader
+        title={tr('Factures')}
+        description={tr('Gestion et téléchargement des factures officielles DSL Air Cargo')}
+      />
 
       {/* Sélecteur de client */}
       <Card className="mb-6 p-5">
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-end">
           <div className="flex-1">
             <Select
-              label="Sélectionner un client"
+              label={tr('Sélectionner un client')}
               value={selectedClientId}
               onChange={(e) => setSelectedClientId(e.target.value)}
             >
-              <option value="">— Choisir un client —</option>
+              <option value="">{tr('— Choisir un client —')}</option>
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.fullName} ({c.clientCode})
@@ -180,7 +184,7 @@ export default function FacturesPage() {
           {selectedClientId && peutCreerFacture && unbilledColis.length > 0 && (
             <Button variant="cargo" onClick={() => setShowCreerFacture(true)}>
               <PlusCircle size={16} className="mr-2" />
-              Nouvelle facture ({unbilledColis.length} colis non facturés)
+              {trx('Nouvelle facture ({0} colis non facturés)', unbilledColis.length)}
             </Button>
           )}
         </div>
@@ -191,23 +195,23 @@ export default function FacturesPage() {
         <Card className="text-center py-16">
           <FileText size={48} className="mx-auto text-slate-300 dark:text-slate-600 mb-4" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">
-            Sélectionnez un client pour voir ses factures
+            {tr('Sélectionnez un client pour voir ses factures')}
           </p>
         </Card>
       ) : loading ? (
         <Card className="text-center py-12">
-          <p className="text-slate-400 dark:text-slate-500">Chargement…</p>
+          <p className="text-slate-400 dark:text-slate-500">{tr('Chargement…')}</p>
         </Card>
       ) : factures.length === 0 ? (
         <Card className="text-center py-16">
           <FileText size={48} className="mx-auto text-slate-300 dark:text-slate-600 mb-4" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">
-            Aucune facture pour {selectedClient?.fullName}
+            {trx('Aucune facture pour {0}', selectedClient?.fullName)}
           </p>
           {peutCreerFacture && unbilledColis.length > 0 && (
             <Button variant="cargo" className="mt-4" onClick={() => setShowCreerFacture(true)}>
               <PlusCircle size={16} className="mr-2" />
-              Créer la première facture ({unbilledColis.length} colis)
+              {trx('Créer la première facture ({0} colis)', unbilledColis.length)}
             </Button>
           )}
         </Card>
@@ -222,14 +226,14 @@ export default function FacturesPage() {
               />
               <Input
                 type="text"
-                placeholder="Rechercher par numéro ou statut…"
+                placeholder={tr('Rechercher par numéro ou statut…')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
               />
             </div>
             <span className="text-xs text-slate-400 dark:text-slate-500 whitespace-nowrap">
-              {filteredFactures.length} / {factures.length} facture(s)
+              {trx('{0} / {1} facture(s)', filteredFactures.length, factures.length)}
             </span>
           </div>
 
@@ -251,11 +255,11 @@ export default function FacturesPage() {
                           <Badge tone={STATUT_TONE[facture.status] ?? 'slate'}>
                             {STATUT_LABELS[facture.status] ?? facture.status}
                           </Badge>
-                          {facture.livraisonDebloqueeManuel && <Badge tone="amber">Déblocage admin</Badge>}
+                          {facture.livraisonDebloqueeManuel && <Badge tone="amber">{tr('Déblocage admin')}</Badge>}
                         </div>
                         <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
                           {formatNumber(Number(facture.montantTotal))} {facture.currency}
-                          {totalColis > 0 && ` · ${totalColis} colis`}
+                          {totalColis > 0 && ' ' + tr('· {0} colis', totalColis)}
                         </p>
                       </div>
                     </div>
@@ -267,10 +271,10 @@ export default function FacturesPage() {
                           variant="secondary"
                           size="sm"
                           onClick={() => setDeblocageFactureId(facture.id)}
-                          title="Débloquer la livraison malgré facture impayée"
+                          title={tr('Débloquer la livraison malgré facture impayée')}
                         >
                           <Unlock size={14} className="mr-1.5 text-amber-500" />
-                          Débloquer
+                          {tr('Débloquer')}
                         </Button>
                       )}
 
@@ -301,11 +305,11 @@ export default function FacturesPage() {
           setShowCreerFacture(false);
           setSelectedColisIds([]);
         }}
-        title="Nouvelle facture groupée"
+        title={tr('Nouvelle facture groupée')}
         maxWidthClassName="max-w-lg"
       >
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Sélectionnez les colis à inclure dans cette facture. Tous les colis doivent être dans la même devise.
+          {tr('Sélectionnez les colis à inclure dans cette facture. Tous les colis doivent être dans la même devise.')}
         </p>
 
         <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
@@ -353,7 +357,7 @@ export default function FacturesPage() {
               setSelectedColisIds([]);
             }}
           >
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button
             variant="cargo"
@@ -363,7 +367,7 @@ export default function FacturesPage() {
             onClick={handleCreerFacture}
           >
             <FileText size={16} className="mr-2" />
-            Créer la facture ({selectedColisIds.length} colis)
+            {trx('Créer la facture ({0} colis)', selectedColisIds.length)}
           </Button>
         </div>
       </Modal>
@@ -375,26 +379,29 @@ export default function FacturesPage() {
           setDeblocageFactureId(null);
           setMotifDeblocage('');
         }}
-        title="Déblocage exceptionnel de livraison"
+        title={tr('Déblocage exceptionnel de livraison')}
         maxWidthClassName="max-w-md"
       >
         <div className="rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 mb-4 flex gap-3">
           <AlertTriangle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">Action tracée au journal d'audit</p>
+            <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+              {tr("Action tracée au journal d'audit")}
+            </p>
             <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
-              Ce déblocage permet la livraison malgré une facture impayée. Il sera enregistré avec votre identité, la
-              date et le motif.
+              {tr(
+                'Ce déblocage permet la livraison malgré une facture impayée. Il sera enregistré avec votre identité, la date et le motif.',
+              )}
             </p>
           </div>
         </div>
 
         <Input
-          label="Motif du déblocage (obligatoire)"
+          label={tr('Motif du déblocage (obligatoire)')}
           type="text"
           value={motifDeblocage}
           onChange={(e) => setMotifDeblocage(e.target.value)}
-          placeholder="Ex: Accord gérant, client payera à la livraison…"
+          placeholder={tr('Ex: Accord gérant, client payera à la livraison…')}
         />
 
         <div className="mt-4 flex gap-3">
@@ -406,7 +413,7 @@ export default function FacturesPage() {
               setMotifDeblocage('');
             }}
           >
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button
             variant="danger"
@@ -416,7 +423,7 @@ export default function FacturesPage() {
             onClick={handleDebloquer}
           >
             <Unlock size={16} className="mr-2" />
-            Confirmer le déblocage
+            {tr('Confirmer le déblocage')}
           </Button>
         </div>
       </Modal>

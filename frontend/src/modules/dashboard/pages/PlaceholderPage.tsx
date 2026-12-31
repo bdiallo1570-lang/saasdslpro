@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -42,16 +43,16 @@ export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <motion.div variants={item}>
-          <StatCard label="CA du jour" value={0} suffix="GNF" tone="sky" loading={loading} />
+          <StatCard label={tr('CA du jour')} value={0} suffix="GNF" tone="sky" loading={loading} />
         </motion.div>
         <motion.div variants={item}>
-          <StatCard label="Colis en transit" value={0} tone="neutral" loading={loading} />
+          <StatCard label={tr('Colis en transit')} value={0} tone="neutral" loading={loading} />
         </motion.div>
         <motion.div variants={item}>
-          <StatCard label="Impayés" value={0} suffix="GNF" tone="cargo" loading={loading} />
+          <StatCard label={tr('Impayés')} value={0} suffix="GNF" tone="cargo" loading={loading} />
         </motion.div>
         <motion.div variants={item}>
-          <StatCard label="Lots actifs" value={0} tone="green" loading={loading} />
+          <StatCard label={tr('Lots actifs')} value={0} tone="green" loading={loading} />
         </motion.div>
       </motion.div>
 
@@ -63,11 +64,11 @@ export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
       >
         {user?.role === 'Admin' && (
           <Link to="/creances">
-            <Button variant="cargo">Voir le suivi des créances &amp; impayés</Button>
+            <Button variant="cargo">{tr('Voir le suivi des créances & impayés')}</Button>
           </Link>
         )}
         <p className="mt-8 text-xs text-slate-500 dark:text-slate-400">
-          Module en cours de développement — voir GEMINI.md, phases de développement.
+          {tr('Module en cours de développement — voir GEMINI.md, phases de développement.')}
         </p>
       </motion.div>
     </AppShell>

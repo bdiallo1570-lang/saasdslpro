@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '@/lib/i18n';
 import { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Search, Calculator, Package, Plane, Ship, CheckCircle2, Loader2 } from 'lucide-react';
@@ -45,10 +46,10 @@ export function TrackingPanel({ onSimulateClick }: { onSimulateClick: () => void
         <button
           type="button"
           onClick={onSimulateClick}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-cargo-500 px-7 py-3.5 text-sm font-semibold text-ink-950 shadow-glow-cargo transition-colors hover:bg-cargo-400"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-cargo-500 px-7 py-3.5 text-sm font-semibold text-ink-950 transition-colors hover:bg-cargo-400"
         >
           <Calculator size={16} />
-          Simuler mon Tarif
+          {tr('Simuler mon tarif')}
         </button>
       </Magnetic>
     );
@@ -69,8 +70,8 @@ export function TrackingPanel({ onSimulateClick }: { onSimulateClick: () => void
                 setTrackingId(e.target.value);
                 effacer('trackingId');
               }}
-              placeholder="Tracking ID (ex : DSL-2026-00042)"
-              aria-label="Numéro de suivi du colis"
+              placeholder={tr('Tracking ID (ex : DSL-2026-00042)')}
+              aria-label={tr('Numéro de suivi du colis')}
               className="w-full rounded-xl border border-white/20 bg-night-900/70 pl-9 pr-3 py-3 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400/50"
             />
           </div>
@@ -80,7 +81,7 @@ export function TrackingPanel({ onSimulateClick }: { onSimulateClick: () => void
             className="shrink-0 bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-ink-950 text-sm font-semibold px-4 sm:px-5 py-3 rounded-xl transition-colors inline-flex items-center gap-2"
           >
             {loading ? <Loader2 size={16} className="animate-spin" /> : <Package size={16} />}
-            Suivre
+            {tr('Suivre')}
           </button>
         </form>
         {erreurs.trackingId && (
@@ -93,10 +94,10 @@ export function TrackingPanel({ onSimulateClick }: { onSimulateClick: () => void
           <button
             type="button"
             onClick={onSimulateClick}
-            className="w-full bg-cargo-500 hover:bg-cargo-400 text-ink-950 text-sm font-semibold px-5 py-3 rounded-xl shadow-glow-cargo transition-colors inline-flex items-center justify-center gap-2"
+            className="w-full bg-cargo-500 hover:bg-cargo-400 text-ink-950 text-sm font-semibold px-5 py-3 rounded-xl transition-colors inline-flex items-center justify-center gap-2"
           >
             <Calculator size={16} />
-            Simuler mon Tarif
+            {tr('Simuler mon tarif')}
           </button>
         </Magnetic>
       </div>
@@ -135,10 +136,10 @@ export function TrackingPanel({ onSimulateClick }: { onSimulateClick: () => void
                   </div>
                   {result.lot?.estimatedArrival && (
                     <p className="text-xs text-right text-slate-300">
-                      {result.transport === 'MARITIME' ? 'Arrivée au port' : 'ETA Conakry'}
+                      {result.transport === 'MARITIME' ? tr('Arrivée au port') : 'ETA Conakry'}
                       <br />
                       <span className="text-slate-100">
-                        {new Date(result.lot.estimatedArrival).toLocaleDateString('fr-FR')}
+                        {new Date(result.lot.estimatedArrival).toLocaleDateString(LOCALE)}
                       </span>
                     </p>
                   )}

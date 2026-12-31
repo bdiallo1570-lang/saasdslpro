@@ -7,9 +7,12 @@ import { getActivePricingRule, PricingError } from './pricing';
 import { CreateColisInput } from './colis.schema';
 import { sendConfirmationReception } from '@/lib/whatsapp/notifications';
 import { ensureFactureForColis } from '@/modules/factures/factures.service';
+import { proformaPourMessage } from '@/modules/corridors/proformaColis';
+import { factureParCorridor, facturerColis } from '@/modules/corridors/facturationLot';
 import { corridorCourant, transportCourant } from '@/lib/corridorContexte';
 import { getProfil, getTarifs } from '@/modules/corridors/corridors.service';
-import { prixMaritime, volumeM3 } from './volumeMaritime';
+import { cbmDuColis, prixMaritime, refusTarifM3 } from './volumeMaritime';
+import { compterPaiements, verrouillerPrix } from './verrouPrix';
 
 export { PricingError };
 
@@ -23,18 +26,25 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
         : 'La catégorie « Maritime » est réservée à l’onglet Maritime.',
     );
   }
-  if (maritime && !(input.longueurCm && input.largeurCm && input.hauteurCm)) {
-    throw new PricingError('Indiquez la longueur, la largeur et la hauteur du colis : il est facturé au m³.');
+  const nombrePieces = maritime ? (input.nombrePieces ?? 1) : 1;
+  const cbm = maritime ? cbmDuColis(input) : null;
+  if (maritime && cbm === null) {
+    throw new PricingError('Indiquez le CBM du colis, ou ses trois dimensions pour le calculer.');
   }
+  if (!maritime && !input.poidsReelKg) {
+    throw new PricingError('Le poids réel doit être supérieur à 0.');
+  }
+  // Maritime : le poids n'entre pas dans le prix, il est facultatif (0 = non pesé)
+  const poidsReelKg = input.poidsReelKg ?? 0;
   const [divisor, billingMode] = await Promise.all([getVolumetricDivisor(), getBillingMode()]);
 
   const poidsVolumetriqueKg =
     input.longueurCm && input.largeurCm && input.hauteurCm
-      ? computeVolumetricWeightKg(input.longueurCm, input.largeurCm, input.hauteurCm, divisor)
+      ? computeVolumetricWeightKg(input.longueurCm, input.largeurCm, input.hauteurCm, divisor) * nombrePieces
       : 0;
 
-  const poidsTaxableKg = computeTaxableWeightKg(input.poidsReelKg, poidsVolumetriqueKg);
-  const poidsFactureKg = billingMode === 'poids_taxable' ? poidsTaxableKg : input.poidsReelKg;
+  const poidsTaxableKg = computeTaxableWeightKg(poidsReelKg, poidsVolumetriqueKg);
+  const poidsFactureKg = billingMode === 'poids_taxable' ? poidsTaxableKg : poidsReelKg;
 
   const colis = await prisma.$transaction(async (tx) => {
     const client = await tx.client.findFirst({ where: { id: input.clientId, deletedAt: null } });
@@ -54,9 +64,13 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
       if (!tarifs.maritimeM3) {
         throw new PricingError('Aucun tarif maritime pour cette destination : renseignez-le dans les Réglages.');
       }
-      const volume = volumeM3(input.longueurCm!, input.largeurCm!, input.hauteurCm!);
+      const volume = cbm!;
       const minimum = profil.minimumM3 === null ? null : Number(profil.minimumM3);
-      maritimePrix = { volume, ...prixMaritime(volume, minimum, tarifs.maritimeM3) };
+      if (input.tarifM3) {
+        const refus = refusTarifM3(input.tarifM3, tarifs.maritimeM3, profil.devise);
+        if (refus) throw new PricingError(refus);
+      }
+      maritimePrix = { volume, ...prixMaritime(volume, minimum, input.tarifM3 ?? tarifs.maritimeM3) };
       currency = profil.devise;
     } else if (input.categorieTarif === 'PERSONNALISE') {
       if (!input.tarifManuelParKg || !input.motifTarifManuel) {
@@ -114,10 +128,11 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
         trackingId,
         clientId: input.clientId,
         description: input.description,
-        poidsReelKg: input.poidsReelKg,
+        poidsReelKg,
         longueurCm: input.longueurCm ?? null,
         largeurCm: input.largeurCm ?? null,
         hauteurCm: input.hauteurCm ?? null,
+        nombrePieces,
         poidsVolumetriqueKg,
         poidsTaxableKg,
         categorieTarif: input.categorieTarif,
@@ -151,6 +166,7 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
           ...(input.dateReception ? { dateReceptionManuelle: input.dateReception } : {}),
           // Prix négocié tracé au journal (qui l'a accordé, à quel prix)
           ...(input.categorieTarif === 'GROS_VOLUME' ? { tarifGrosVolumeParKg: pricePerKg } : {}),
+          ...(maritime && input.tarifM3 ? { tarifAccordeM3: input.tarifM3 } : {}),
         },
       },
     });
@@ -160,13 +176,23 @@ export async function createColis(input: CreateColisInput, createdByUserId: stri
 
   const phone = colis.client.phoneWhatsapp || colis.client.phoneGn;
   if (phone) {
-    sendConfirmationReception(
-      colis.client.id,
-      phone,
-      colis.trackingId,
-      Number(colis.montantEstime),
-      colis.currency,
-    ).catch((err) => console.error('Échec envoi confirmation WhatsApp :', err));
+    // Sans proforma (erreur imprévue), la confirmation part quand même
+    proformaPourMessage(colis)
+      .catch((err) => {
+        console.error('Proforma indisponible pour', colis.trackingId, err);
+        return undefined;
+      })
+      .then((proforma) =>
+        sendConfirmationReception(
+          colis.client.id,
+          phone,
+          colis.trackingId,
+          Number(colis.montantEstime),
+          colis.currency,
+          proforma,
+        ),
+      )
+      .catch((err) => console.error('Échec envoi confirmation WhatsApp :', err));
   }
 
   return colis;
@@ -258,6 +284,13 @@ export async function updateColisStatus(trackingId: string, status: string, user
     throw new PricingError(`Impossible de revenir en arrière : le colis est déjà au statut « ${colis.status} ».`, 400);
   }
 
+  // Colis réglé par les documents du corridor (hors Guinée, ou maritime) : disponible à l'entrepôt, il
+  // doit avoir sa facture, sinon sa sortie serait bloquée même payée. Émise avant le changement de
+  // statut : si elle est impossible, l'équipe voit pourquoi.
+  if (status === 'DISPONIBLE_ENTREPOT' && factureParCorridor(colis) && !colis.corridorFactureId) {
+    await facturerColis(colis.id, userId);
+  }
+
   return prisma.$transaction(async (tx) => {
     const updated = await tx.colis.update({
       where: { id: colis.id },
@@ -278,7 +311,8 @@ export async function updateColisStatus(trackingId: string, status: string, user
     // Facturation automatique 1 colis = 1 facture (module Agent Guinée) — dès que le colis
     // arrive à Conakry, il devient facturable/payable, indépendamment du dédouanement.
     // Guinée seulement : les factures des autres corridors (TVA, mentions légales) viennent ensuite.
-    if (status === 'ARRIVE' && colis.corridor === 'GN' && colis.transport === 'AERIEN') {
+    // Dès « arrivé » et au-delà : un colis passé directement à une étape suivante est facturé aussi.
+    if (targetIndex >= STATUTS_MODIFIABLES_MANUELLEMENT.indexOf('ARRIVE') && !factureParCorridor(colis)) {
       await ensureFactureForColis(colis.id, tx);
     }
 
@@ -312,10 +346,18 @@ export async function updateColisPrice(trackingId: string, nouveauMontant: numbe
     throw new PricingError('Impossible de modifier le prix : un paiement a déjà été enregistré sur ce colis.', 409);
   }
 
+  if (colis.corridorFactureId) {
+    throw new PricingError('La facture de ce colis est déjà émise : corrigez le montant sur la facture.', 409);
+  }
+
   const ancienMontant = Number(colis.montantEstime);
   const delta = nouveauMontant - ancienMontant;
 
   return prisma.$transaction(async (tx) => {
+    await verrouillerPrix(tx, colis);
+    if ((await compterPaiements(tx, colis)) > 0) {
+      throw new PricingError('Impossible de modifier le prix : un paiement vient d’être enregistré sur ce colis.', 409);
+    }
     await tx.colis.update({
       where: { id: colis.id },
       data: { montantEstime: nouveauMontant },

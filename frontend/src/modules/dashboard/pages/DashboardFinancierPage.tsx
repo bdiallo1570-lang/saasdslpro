@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -37,10 +38,10 @@ const PILL_STATUSES: Record<PillKey, string[]> = {
 };
 
 const PILL_LABELS: Record<PillKey, string> = {
-  ATTENTE: 'En attente',
-  VOL: 'En vol',
-  DOUANE: 'En douane',
-  LIVRE: 'Livré',
+  ATTENTE: tr('En attente'),
+  VOL: tr('En vol'),
+  DOUANE: tr('En douane'),
+  LIVRE: tr('Livré'),
 };
 
 const PILL_DOTS: Record<PillKey, string> = {
@@ -112,7 +113,7 @@ export default function DashboardFinancierPage() {
     setUpdatingStatus(true);
     try {
       await updateColisStatus(statusModalColis.trackingId, newStatus);
-      notify.success('Statut mis à jour.');
+      notify.success(tr('Statut mis à jour.'));
       setStatusModalColis(null);
       if (selectedPill) await loadPillColis(selectedPill);
       await refresh();
@@ -134,8 +135,10 @@ export default function DashboardFinancierPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Dashboard Financier"
-        description="Vue d'ensemble en temps réel du corridor Chine → Guinée : colis, lots, caisse et créances. Les autres corridors sont dans leur espace et dans la Vue globale."
+        title={tr('Dashboard Financier')}
+        description={tr(
+          "Vue d'ensemble en temps réel du corridor Chine → Guinée : colis, lots, caisse et créances. Les autres corridors sont dans leur espace et dans la Vue globale.",
+        )}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -144,11 +147,11 @@ export default function DashboardFinancierPage() {
             variants={container}
             initial="hidden"
             animate="show"
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-4"
           >
             <motion.div variants={item}>
               <StatCard
-                label="CA encaissé"
+                label={tr('CA encaissé')}
                 value={overview?.caEncaisse ?? 0}
                 formatter={formatGnf}
                 tone="green"
@@ -158,7 +161,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Impayés"
+                label={tr('Impayés')}
                 value={overview?.totalImpayes ?? 0}
                 formatter={formatGnf}
                 tone="red"
@@ -168,7 +171,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Colis en transit"
+                label={tr('Colis en transit')}
                 value={overview?.colisEnTransit ?? 0}
                 tone="sky"
                 icon={<Package size={18} />}
@@ -177,7 +180,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Lots actifs"
+                label={tr('Lots actifs')}
                 value={overview?.lotsActifs ?? 0}
                 tone="cargo"
                 icon={<Boxes size={18} />}
@@ -186,7 +189,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Livrés aujourd'hui"
+                label={tr("Livrés aujourd'hui")}
                 value={overview?.colisLivresAujourdhui ?? 0}
                 tone="green"
                 icon={<PackageCheck size={18} />}
@@ -195,7 +198,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Factures impayées"
+                label={tr('Factures impayées')}
                 value={overview?.nombreFacturesImpayees ?? 0}
                 tone="red"
                 icon={<AlertTriangle size={18} />}
@@ -204,7 +207,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Caisse du jour (GNF)"
+                label={tr('Caisse du jour (GNF)')}
                 value={overview?.caisseDuJourGnf ?? 0}
                 formatter={formatGnf}
                 tone="neutral"
@@ -214,7 +217,7 @@ export default function DashboardFinancierPage() {
             </motion.div>
             <motion.div variants={item}>
               <StatCard
-                label="Caisses ouvertes"
+                label={tr('Caisses ouvertes')}
                 value={overview?.nombreCaissesOuvertes ?? 0}
                 tone="sky"
                 icon={<Landmark size={18} />}
@@ -258,14 +261,14 @@ export default function DashboardFinancierPage() {
               <Card className="mt-3 overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
                   <h2 className="font-medium text-night-800 dark:text-slate-100">
-                    {PILL_LABELS[selectedPill]} — {pillColis.length} colis
+                    {trx('{0} — {1} colis', PILL_LABELS[selectedPill], pillColis.length)}
                   </h2>
                 </div>
                 {loadingPillColis ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
                 ) : pillColis.length === 0 ? (
                   <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
-                    Aucun colis dans cette catégorie.
+                    {tr('Aucun colis dans cette catégorie.')}
                   </p>
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-night-700 max-h-96 overflow-y-auto">
@@ -280,7 +283,7 @@ export default function DashboardFinancierPage() {
                           </Badge>
                         </div>
                         <Button variant="secondary" size="sm" onClick={() => openStatusModal(c)}>
-                          Mettre à jour le statut
+                          {tr('Mettre à jour le statut')}
                         </Button>
                       </div>
                     ))}
@@ -297,16 +300,16 @@ export default function DashboardFinancierPage() {
             className="flex flex-wrap gap-3"
           >
             <Link to="/creances">
-              <Button variant="cargo">Suivi des créances &amp; impayés</Button>
+              <Button variant="cargo">{tr('Suivi des créances & impayés')}</Button>
             </Link>
             <Link to="/lots">
-              <Button variant="secondary">Voir les lots</Button>
+              <Button variant="secondary">{tr('Voir les lots')}</Button>
             </Link>
             <Link to="/caisse/consultation">
-              <Button variant="secondary">Voir la caisse</Button>
+              <Button variant="secondary">{tr('Voir la caisse')}</Button>
             </Link>
             <Link to="/reception/consultation">
-              <Button variant="secondary">Voir la réception</Button>
+              <Button variant="secondary">{tr('Voir la réception')}</Button>
             </Link>
           </motion.div>
         </div>
@@ -324,11 +327,11 @@ export default function DashboardFinancierPage() {
       <Modal
         open={!!statusModalColis}
         onClose={() => setStatusModalColis(null)}
-        title={`Mettre à jour ${statusModalColis?.trackingId ?? ''}`}
+        title={tr('Mettre à jour {0}', statusModalColis?.trackingId ?? '')}
         maxWidthClassName="max-w-sm"
       >
         <div className="space-y-4">
-          <Select label="Nouveau statut" value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
+          <Select label={tr('Nouveau statut')} value={newStatus} onChange={(e) => setNewStatus(e.target.value)}>
             {UPDATABLE_STATUSES.map((s) => (
               <option key={s} value={s}>
                 {COLIS_STATUS_LABELS[s] ?? s}
@@ -336,7 +339,7 @@ export default function DashboardFinancierPage() {
             ))}
           </Select>
           <Button variant="cargo" fullWidth loading={updatingStatus} onClick={handleUpdateStatus}>
-            Confirmer
+            {tr('Confirmer')}
           </Button>
         </div>
       </Modal>

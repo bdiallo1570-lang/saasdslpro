@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Wallet, PackageCheck, Receipt, TrendingUp, FileDown } from 'lucide-react';
@@ -54,7 +55,7 @@ export function VueEnsembleTab({
   const maritime = lot.transport === 'MARITIME';
   const mesure = (c: Colis) =>
     maritime
-      ? `${Number(c.volumeFactureM3 ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })} m³`
+      ? `${Number(c.volumeFactureM3 ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 3 })} m³`
       : `${c.poidsReelKg} kg`;
   // Chiffres du lot dans sa devise (GNF en Guinée, devise du corridor ailleurs)
   const formatGnf = (value: number) => formatMontantLot(value, rentabilite?.devise);
@@ -84,7 +85,7 @@ export function VueEnsembleTab({
       await assignColisToLot(lot.id, selectedColisIds);
       setSelectedColisIds([]);
       await onRefresh();
-      notify.success(maritime ? 'Colis mis dans le conteneur.' : 'Colis assignés au lot avec succès.');
+      notify.success(maritime ? tr('Colis mis dans le conteneur.') : tr('Colis assignés au lot avec succès.'));
     } finally {
       setSaving(false);
     }
@@ -92,8 +93,8 @@ export function VueEnsembleTab({
 
   const vVol = useValidation(
     z.object({
-      flightNumber: z.string().trim().min(1, 'Le numéro de vol est requis.'),
-      departureDate: z.string().min(1, "La date d'embarquement est requise."),
+      flightNumber: z.string().trim().min(1, tr('Le numéro de vol est requis.')),
+      departureDate: z.string().min(1, tr("La date d'embarquement est requise.")),
     }),
   );
 
@@ -104,10 +105,10 @@ export function VueEnsembleTab({
     try {
       await setLotFlightInfo(lot.id, flightNumber, new Date(departureDate).toISOString());
       await onRefresh();
-      notify.success('Informations de vol enregistrées.');
+      notify.success(tr('Informations de vol enregistrées.'));
     } catch {
-      setError("Impossible d'enregistrer les informations de vol.");
-      notify.error("Impossible d'enregistrer les informations de vol.");
+      setError(tr("Impossible d'enregistrer les informations de vol."));
+      notify.error(tr("Impossible d'enregistrer les informations de vol."));
     } finally {
       setSaving(false);
     }
@@ -115,13 +116,13 @@ export function VueEnsembleTab({
 
   const vMer = useValidation(
     z.object({
-      navire: z.string().trim().min(2, 'Le nom du navire est requis.'),
-      numeroConteneur: z.string().trim().min(4, 'Le numéro de conteneur est requis.'),
-      departureDate: z.string().min(1, 'La date de départ est requise.'),
+      navire: z.string().trim().min(2, tr('Le nom du navire est requis.')),
+      numeroConteneur: z.string().trim().min(4, tr('Le numéro de conteneur est requis.')),
+      departureDate: z.string().min(1, tr('La date de départ est requise.')),
       transitJours: z.string().refine((v) => {
         const n = Number(v);
         return Number.isInteger(n) && n > 0 && n <= 120;
-      }, 'Durée en jours, de 1 à 120.'),
+      }, tr('Durée en jours, de 1 à 120.')),
     }),
   );
 
@@ -138,7 +139,7 @@ export function VueEnsembleTab({
         transitJours: Number(transitJours),
       });
       await onRefresh();
-      notify.success('Embarquement enregistré : le conteneur est en mer.');
+      notify.success(tr('Embarquement enregistré : le conteneur est en mer.'));
     } catch (err) {
       const message = extractErrorMessage(err);
       setError(message);
@@ -151,9 +152,12 @@ export function VueEnsembleTab({
   async function handleAdvanceStatus(next: LotStatus) {
     setSaving(true);
     try {
-      await updateLotStatus(lot.id, next);
+      const { avertissement } = await updateLotStatus(lot.id, next);
       await onRefresh();
-      notify.success(`Statut du lot mis à jour : « ${libelleLot(next)} ».`);
+      if (avertissement) notify.error(avertissement);
+      notify.success(tr('Statut du lot mis à jour : « {0} ».', libelleLot(next)));
+    } catch (err) {
+      notify.error(extractErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -174,7 +178,7 @@ export function VueEnsembleTab({
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatCard
-              label="CA facturé"
+              label={tr('CA facturé')}
               value={rentabilite?.revenus.caFactureGnf ?? 0}
               formatter={formatGnf}
               tone="sky"
@@ -182,7 +186,7 @@ export function VueEnsembleTab({
               loading={rentabiliteLoading}
             />
             <StatCard
-              label="Encaissé"
+              label={tr('Encaissé')}
               value={rentabilite?.revenus.encaissementsGnf ?? 0}
               formatter={formatGnf}
               tone="green"
@@ -190,7 +194,7 @@ export function VueEnsembleTab({
               loading={rentabiliteLoading}
             />
             <StatCard
-              label="Dépenses"
+              label={tr('Dépenses')}
               value={rentabilite?.depenses.totalGnf ?? 0}
               formatter={formatGnf}
               tone="cargo"
@@ -198,7 +202,7 @@ export function VueEnsembleTab({
               loading={rentabiliteLoading}
             />
             <StatCard
-              label="Marge brute"
+              label={tr('Marge brute')}
               value={margeBrute}
               formatter={formatGnf}
               tone={margeBrute >= 0 ? 'green' : 'red'}
@@ -206,55 +210,53 @@ export function VueEnsembleTab({
               loading={rentabiliteLoading}
             />
           </div>
-          {enGuinee && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-3"
-              loading={exportingRapport}
-              onClick={handleExportRapport}
-            >
-              <FileDown size={14} className="mr-1.5" />
-              Télécharger le rapport du lot (PDF)
-            </Button>
-          )}
         </motion.div>
+      )}
+
+      {/* Rapport PDF : lots de tous les espaces et conteneurs maritimes */}
+      {(user?.role === 'Admin' || user?.role === (enGuinee ? 'Agent Guinée' : 'Agent destination')) && (
+        <div className="-mt-3">
+          <Button variant="secondary" size="sm" loading={exportingRapport} onClick={handleExportRapport}>
+            <FileDown size={14} className="mr-1.5" />
+            {maritime ? tr('Télécharger le rapport du conteneur (PDF)') : tr('Télécharger le rapport du lot (PDF)')}
+          </Button>
+        </div>
       )}
 
       {maritime ? (
         <Card className="p-5">
-          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Embarquement</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">{tr('Embarquement')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Navire"
+              label={tr('Navire')}
               type="text"
               value={navire}
               error={vMer.erreurs.navire}
-              placeholder="Ex : MSC Aurora"
+              placeholder={tr('Ex : MSC Aurora')}
               onChange={(e) => {
                 setNavire(e.target.value);
                 vMer.effacer('navire');
               }}
             />
             <Input
-              label="N° de conteneur"
+              label={tr('N° de conteneur')}
               type="text"
               value={numeroConteneur}
               error={vMer.erreurs.numeroConteneur}
-              placeholder="Ex : MSCU1234567"
+              placeholder={tr('Ex : MSCU1234567')}
               onChange={(e) => {
                 setNumeroConteneur(e.target.value.toUpperCase());
                 vMer.effacer('numeroConteneur');
               }}
             />
             <Input
-              label="N° de connaissement (BL, optionnel)"
+              label={tr('N° de connaissement (BL, optionnel)')}
               type="text"
               value={numeroBl}
               onChange={(e) => setNumeroBl(e.target.value.toUpperCase())}
             />
             <Input
-              label="Date de départ"
+              label={tr('Date de départ')}
               type="datetime-local"
               value={departureDate}
               error={vMer.erreurs.departureDate}
@@ -264,7 +266,7 @@ export function VueEnsembleTab({
               }}
             />
             <Input
-              label="Durée de traversée (jours)"
+              label={tr('Durée de traversée (jours)')}
               type="number"
               min="1"
               max="120"
@@ -277,16 +279,16 @@ export function VueEnsembleTab({
             />
             <div className="flex items-end">
               <Button variant="primary" loading={saving} disabled={saving} onClick={handleEmbarquement} fullWidth>
-                Enregistrer
+                {tr('Enregistrer')}
               </Button>
             </div>
           </div>
           {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
           {lot.estimatedArrival && (
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">
-              Arrivée estimée au port :{' '}
+              {tr('Arrivée estimée au port :')}{' '}
               <span className="font-medium text-night-700 dark:text-slate-200">
-                {new Date(lot.estimatedArrival).toLocaleDateString('fr-FR', {
+                {new Date(lot.estimatedArrival).toLocaleDateString(LOCALE, {
                   day: 'numeric',
                   month: 'long',
                   year: 'numeric',
@@ -295,16 +297,18 @@ export function VueEnsembleTab({
             </p>
           )}
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-            À l'étape « {libelleLot('EN_ENTREPOT')} », chaque client reçoit sa facture maritime (fret au m³
-            {enGuinee ? ', dédouanement compris' : ''}).
+            {trx(
+              "À l'étape « {0} », chaque client reçoit sa facture maritime (fret au m³, dédouanement inclus).",
+              libelleLot('EN_ENTREPOT'),
+            )}
           </p>
         </Card>
       ) : (
         <Card className="p-5">
-          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">Informations de vol</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">{tr('Informations de vol')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Input
-              label="Numéro de vol"
+              label={tr('Numéro de vol')}
               type="text"
               value={flightNumber}
               error={vVol.erreurs.flightNumber}
@@ -314,7 +318,7 @@ export function VueEnsembleTab({
               }}
             />
             <Input
-              label="Date d'embarquement"
+              label={tr("Date d'embarquement")}
               type="datetime-local"
               value={departureDate}
               error={vVol.erreurs.departureDate}
@@ -325,22 +329,22 @@ export function VueEnsembleTab({
             />
             <div className="flex items-end">
               <Button variant="primary" loading={saving} disabled={saving} onClick={handleSetFlightInfo} fullWidth>
-                Enregistrer
+                {tr('Enregistrer')}
               </Button>
             </div>
           </div>
           {error && <p className="text-sm text-red-500 mt-2">{error}</p>}
           {lot.estimatedArrival && (
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-3">
-              ETA Conakry estimée :{' '}
+              {tr('ETA Conakry estimée :')}{' '}
               <span className="font-medium text-night-700 dark:text-slate-200">
-                {new Date(lot.estimatedArrival).toLocaleString('fr-FR')}
+                {new Date(lot.estimatedArrival).toLocaleString(LOCALE)}
               </span>
             </p>
           )}
           {user?.role === 'Admin' && lot.tauxVersGnfFige && (
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Taux figé de ce lot :{' '}
+              {tr('Taux figé de ce lot :')}{' '}
               <span className="font-medium text-night-700 dark:text-slate-200">
                 1 {lot.tauxDeviseOrigine} = {formatNumber(Number(lot.tauxVersGnfFige))} GNF
               </span>
@@ -351,7 +355,7 @@ export function VueEnsembleTab({
 
       <Card className="p-5">
         <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
-          {maritime ? 'Statut du conteneur' : 'Statut du lot'}
+          {maritime ? tr('Statut du conteneur') : tr('Statut du lot')}
         </h2>
         <div className="flex flex-wrap gap-2">
           {etapes.map((s, idx) => (
@@ -368,14 +372,14 @@ export function VueEnsembleTab({
             onClick={() => handleAdvanceStatus(nextStatus)}
             className="mt-4"
           >
-            Passer à « {libelleLot(nextStatus)} »
+            {trx('Passer à « {0} »', libelleLot(nextStatus))}
           </Button>
         )}
       </Card>
 
       <Card className="p-5">
         <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
-          {maritime ? 'Colis du conteneur' : 'Colis du manifeste'} ({lot.colis?.length ?? 0})
+          {maritime ? tr('Colis du conteneur') : tr('Colis du manifeste')} ({lot.colis?.length ?? 0})
         </h2>
         {lot.colis && lot.colis.length > 0 ? (
           <div className="divide-y divide-slate-100 dark:divide-night-700">
@@ -386,7 +390,7 @@ export function VueEnsembleTab({
                 </span>
                 <span className="text-slate-500 dark:text-slate-400">
                   {mesure(c)} ·{' '}
-                  {new Date(dateReceptionEffective(c)).toLocaleDateString('fr-FR', {
+                  {new Date(dateReceptionEffective(c)).toLocaleDateString(LOCALE, {
                     day: '2-digit',
                     month: '2-digit',
                     year: 'numeric',
@@ -397,17 +401,17 @@ export function VueEnsembleTab({
           </div>
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {maritime ? 'Aucun colis dans ce conteneur.' : 'Aucun colis assigné à ce lot.'}
+            {maritime ? tr('Aucun colis dans ce conteneur.') : tr('Aucun colis assigné à ce lot.')}
           </p>
         )}
       </Card>
 
       <Card className="p-5">
         <h2 className="font-medium text-night-800 dark:text-slate-100 mb-3">
-          {maritime ? 'Mettre des colis maritimes en conteneur' : 'Assigner des colis en attente'}
+          {maritime ? tr('Mettre des colis maritimes en conteneur') : tr('Assigner des colis en attente')}
         </h2>
         {unassignedColis.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Aucun colis en attente d'assignation.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{tr("Aucun colis en attente d'assignation.")}</p>
         ) : (
           <>
             <div className="divide-y divide-slate-100 dark:divide-night-700 max-h-64 overflow-y-auto mb-3">
@@ -438,7 +442,7 @@ export function VueEnsembleTab({
               disabled={saving || selectedColisIds.length === 0}
               onClick={handleAssign}
             >
-              {maritime ? 'Mettre en conteneur' : 'Assigner au lot'} ({selectedColisIds.length})
+              {maritime ? tr('Mettre en conteneur') : tr('Assigner au lot')} ({selectedColisIds.length})
             </Button>
           </>
         )}

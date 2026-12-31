@@ -1,5 +1,30 @@
 import { prisma } from '@/lib/prisma';
-import { computePaiementColis } from '@/modules/colis/colis.presenter';
+import { computePaiementColis, partDeFacture } from '@/modules/colis/colis.presenter';
+
+const avecColis = {
+  include: {
+    paiements: { where: { deletedAt: null } },
+    colis: { where: { deletedAt: null }, select: { montantEstime: true } },
+  },
+} as const;
+
+type ColisFacture = {
+  montantEstime: unknown;
+  facture: (NonNullable<Parameters<typeof computePaiementColis>[0]> & { colis: { montantEstime: unknown }[] }) | null;
+};
+
+// Une facture peut couvrir plusieurs colis : chacun n'en porte que sa part, pour que les totaux du lot
+// et du client ne la comptent qu'une fois
+function paiementDuColis(c: ColisFacture) {
+  const p = computePaiementColis(c.facture);
+  const part = c.facture ? partDeFacture(c, c.facture.colis) : 1;
+  return {
+    montantDuGnf: p.montantDuGnf * part,
+    montantPayeGnf: p.montantPayeGnf * part,
+    resteAPayerGnf: p.resteAPayerGnf * part,
+    statutPaiement: p.statutPaiement,
+  };
+}
 
 export async function listPaiementsByLot(lotId: string) {
   return prisma.paiement.findMany({
@@ -17,7 +42,7 @@ export async function getPaiementsParClient(lotId: string) {
     where: { lotId, deletedAt: null },
     include: {
       client: true,
-      facture: { include: { paiements: { where: { deletedAt: null } } } },
+      facture: avecColis,
     },
     orderBy: { trackingId: 'asc' },
   });
@@ -47,7 +72,7 @@ export async function getPaiementsParClient(lotId: string) {
   >();
 
   for (const c of colisDuLot) {
-    const { montantDuGnf, montantPayeGnf, resteAPayerGnf, statutPaiement } = computePaiementColis(c.facture);
+    const { montantDuGnf, montantPayeGnf, resteAPayerGnf, statutPaiement } = paiementDuColis(c);
 
     const entry = byClient.get(c.clientId) ?? {
       client: {
@@ -91,7 +116,7 @@ export async function getPaiementsParLot() {
     include: {
       client: true,
       lot: true,
-      facture: { include: { paiements: { where: { deletedAt: null } } } },
+      facture: avecColis,
     },
     orderBy: { trackingId: 'asc' },
   });
@@ -118,7 +143,7 @@ export async function getPaiementsParLot() {
 
   for (const c of colis) {
     if (!c.lot) continue;
-    const { montantDuGnf, montantPayeGnf, resteAPayerGnf, statutPaiement } = computePaiementColis(c.facture);
+    const { montantDuGnf, montantPayeGnf, resteAPayerGnf, statutPaiement } = paiementDuColis(c);
 
     const entry = byLot.get(c.lot.id) ?? {
       lot: {

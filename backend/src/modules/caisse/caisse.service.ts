@@ -1,5 +1,5 @@
 import { Currency, CashTransactionType, PaymentMethod, Prisma } from '@prisma/client';
-import { prisma } from '@/lib/prisma';
+import { prisma, TxClient } from '@/lib/prisma';
 import { corridorCourant } from '@/lib/corridorContexte';
 import { AppError } from '@/lib/errors';
 
@@ -50,6 +50,11 @@ export async function getClosureById(id: string) {
   });
 }
 
+// Verrou de ligne sur la caisse : une entrée enregistrée pendant la clôture serait sinon absente du
+// solde théorique, et deux clôtures simultanées s'écraseraient
+export const verrouillerCaisse = (tx: TxClient, id: string) =>
+  tx.$queryRaw`SELECT id FROM cash_register_closures WHERE id = ${id} FOR UPDATE`;
+
 export async function createTransaction(input: {
   closureId: string;
   type: CashTransactionType;
@@ -60,28 +65,31 @@ export async function createTransaction(input: {
   method?: PaymentMethod;
   createdByUserId: string;
 }) {
-  const closure = await prisma.cashRegisterClosure.findFirst({
-    where: { id: input.closureId, status: 'OUVERTE' },
-  });
-  if (!closure) throw new CaisseError('Caisse introuvable ou déjà clôturée.', 404);
+  return prisma.$transaction(async (tx) => {
+    await verrouillerCaisse(tx, input.closureId);
+    const closure = await tx.cashRegisterClosure.findFirst({
+      where: { id: input.closureId, status: 'OUVERTE' },
+    });
+    if (!closure) throw new CaisseError('Caisse introuvable ou déjà clôturée.', 404);
 
-  if (closure.currency !== input.currency) {
-    throw new CaisseError(
-      `Cette caisse est en ${closure.currency} ; impossible d'y enregistrer une transaction en ${input.currency}.`,
-    );
-  }
+    if (closure.currency !== input.currency) {
+      throw new CaisseError(
+        `Cette caisse est en ${closure.currency} ; impossible d'y enregistrer une transaction en ${input.currency}.`,
+      );
+    }
 
-  return prisma.cashTransaction.create({
-    data: {
-      closureId: input.closureId,
-      type: input.type,
-      category: input.category || null,
-      label: input.label,
-      montant: input.montant,
-      currency: input.currency,
-      method: input.method,
-      createdByUserId: input.createdByUserId,
-    },
+    return tx.cashTransaction.create({
+      data: {
+        closureId: input.closureId,
+        type: input.type,
+        category: input.category || null,
+        label: input.label,
+        montant: input.montant,
+        currency: input.currency,
+        method: input.method,
+        createdByUserId: input.createdByUserId,
+      },
+    });
   });
 }
 
@@ -97,25 +105,28 @@ export function computeSoldeTheorique(
 
 // Clôture de caisse quotidienne avec comptage physique et calcul de l'écart.
 export async function closeClosure(closureId: string, comptagePhysique: number, userId: string) {
-  const closure = await prisma.cashRegisterClosure.findFirst({
-    where: { id: closureId, status: 'OUVERTE' },
-    include: { transactions: { where: { deletedAt: null } } },
-  });
-  if (!closure) throw new CaisseError('Caisse introuvable ou déjà clôturée.', 404);
+  return prisma.$transaction(async (tx) => {
+    await verrouillerCaisse(tx, closureId);
+    const closure = await tx.cashRegisterClosure.findFirst({
+      where: { id: closureId, status: 'OUVERTE' },
+      include: { transactions: { where: { deletedAt: null } } },
+    });
+    if (!closure) throw new CaisseError('Caisse introuvable ou déjà clôturée.', 404);
 
-  const soldeTheorique = computeSoldeTheorique(Number(closure.fondOuverture), closure.transactions);
-  const ecart = comptagePhysique - soldeTheorique;
+    const soldeTheorique = computeSoldeTheorique(Number(closure.fondOuverture), closure.transactions);
+    const ecart = comptagePhysique - soldeTheorique;
 
-  return prisma.cashRegisterClosure.update({
-    where: { id: closureId },
-    data: {
-      status: 'CLOTUREE',
-      soldeTheorique,
-      comptagePhysique,
-      ecart,
-      closedByUserId: userId,
-      closedAt: new Date(),
-    },
-    include: { transactions: true },
+    return tx.cashRegisterClosure.update({
+      where: { id: closureId },
+      data: {
+        status: 'CLOTUREE',
+        soldeTheorique,
+        comptagePhysique,
+        ecart,
+        closedByUserId: userId,
+        closedAt: new Date(),
+      },
+      include: { transactions: { where: { deletedAt: null } } },
+    });
   });
 }

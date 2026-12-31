@@ -1,15 +1,18 @@
+import { locale, tr } from '@/lib/langue';
 import PDFDocument from 'pdfkit';
 import { join } from 'node:path';
 import { Colis, Client, Facture, Lot, User } from '@prisma/client';
 
 function formatMontant(value: number): string {
-  return value.toLocaleString('fr-FR').replace(/ /g, ' ');
+  return value.toLocaleString(locale()).replace(/ /g, ' ');
 }
 
 export interface BonSortieData {
   colis: Colis & { lot?: Lot | null };
   client: Client;
   facture: Facture | null;
+  // Colis maritime : facture du conteneur, dans la devise du corridor (déjà mise en forme)
+  factureMaritime?: { numero: string; montant: string; soldee: boolean } | null;
   agentLivreur: User | null;
   nomMandataire?: string;
   pieceIdentite?: string;
@@ -27,10 +30,13 @@ const COLOR_BG_SOFT = '#f8fafc';
 const COLOR_WHITE = '#ffffff';
 const COLOR_GREEN = '#059669';
 
+const TAGLINE_MARITIME = 'Fret maritime Chine - Guinée';
+
 const COMPANY = {
   name: 'DSL Air Cargo',
   tagline: 'Fret aérien Chine - Guinée (Guangzhou - Conakry)',
-  addressConakry: 'Madina, Gare voitures Liberia, en face du Centre Ariboyah, Centre Sidy, 2ème étage, Boutique C6, Conakry',
+  addressConakry:
+    'Madina, Gare voitures Liberia, en face du Centre Ariboyah, Centre Sidy, 2ème étage, Boutique C6, Conakry',
   whatsapp: '+224 628 67 48 95',
   website: 'www.dslcargo.com',
 };
@@ -39,6 +45,7 @@ export function generateBonSortiePdf({
   colis,
   client,
   facture,
+  factureMaritime,
   agentLivreur,
   nomMandataire,
   pieceIdentite,
@@ -49,6 +56,7 @@ export function generateBonSortiePdf({
     doc.on('data', (chunk) => chunks.push(chunk));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
+    const maritime = colis.transport === 'MARITIME';
 
     const pageWidth = doc.page.width;
     const marginX = 40;
@@ -74,13 +82,15 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_SKY)
       .fontSize(9)
       .font('Helvetica')
-      .text(COMPANY.tagline.toUpperCase(), marginX + 66, 46, { characterSpacing: 0.6 });
+      .text(tr(maritime ? TAGLINE_MARITIME : COMPANY.tagline).toUpperCase(), marginX + 66, 46, {
+        characterSpacing: 0.6,
+      });
 
     doc
       .fillColor(COLOR_SLATE_LIGHT)
       .fontSize(7.5)
       .font('Helvetica')
-      .text(`Entrepôt Conakry : ${COMPANY.addressConakry}`, marginX + 66, 62, { width: 320 });
+      .text(tr('Entrepôt Conakry : {0}', tr(COMPANY.addressConakry)), marginX + 66, 62, { width: 320 });
 
     doc
       .fillColor(COLOR_WHITE)
@@ -95,7 +105,7 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_CARGO)
       .fontSize(15)
       .font('Helvetica-Bold')
-      .text("BON DE SORTIE D'ENTREPÔT & LIVRAISON", marginX, y, {
+      .text(tr("BON DE SORTIE D'ENTREPÔT & LIVRAISON"), marginX, y, {
         width: contentWidth,
         align: 'center',
         characterSpacing: 0.8,
@@ -103,7 +113,7 @@ export function generateBonSortiePdf({
 
     y += 24;
 
-    const dateLivraison = new Date().toLocaleDateString('fr-FR', {
+    const dateLivraison = new Date().toLocaleDateString(locale(), {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
@@ -115,7 +125,7 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_SLATE)
       .fontSize(8.5)
       .font('Helvetica')
-      .text(`Délivré le ${dateLivraison} à l'entrepôt de Madina (Conakry)`, marginX, y, {
+      .text(tr("Délivré le {0} à l'entrepôt de Madina (Conakry)", dateLivraison), marginX, y, {
         width: contentWidth,
         align: 'center',
       });
@@ -132,7 +142,7 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_SLATE)
       .fontSize(7.5)
       .font('Helvetica-Bold')
-      .text('CLIENT DESTINATAIRE :', marginX + 12, y + 10);
+      .text(tr('CLIENT DESTINATAIRE :'), marginX + 12, y + 10);
 
     doc
       .fillColor(COLOR_NIGHT)
@@ -140,13 +150,17 @@ export function generateBonSortiePdf({
       .font('Helvetica-Bold')
       .text(`${client.fullName}  (${client.clientCode})`, marginX + 12, y + 22);
 
-    const contactStr = [...new Set([client.phoneGn, client.phoneWhatsapp].filter(Boolean))].join(' / ') || 'Non renseigné';
+    const contactStr =
+      [...new Set([client.phoneGn, client.phoneWhatsapp].filter(Boolean))].join(' / ') || tr('Non renseigné');
     doc
       .fillColor(COLOR_SLATE)
       .fontSize(8)
       .font('Helvetica')
       .text(`Contact : ${contactStr}`, marginX + 12, y + 37)
-      .text(`Adresse : ${client.address || 'Conakry, Guinée'}`, marginX + 12, y + 50, { width: boxW - 24, ellipsis: true });
+      .text(tr('Adresse : {0}', client.address || tr('Conakry, Guinée')), marginX + 12, y + 50, {
+        width: boxW - 24,
+        ellipsis: true,
+      });
 
     // Cartouche Droit : Référence expédition & Vol
     const rightBoxX = marginX + boxW + 12;
@@ -155,29 +169,37 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_SLATE)
       .fontSize(7.5)
       .font('Helvetica-Bold')
-      .text('RÉFÉRENCE CORRIDOR & ARRIVÉE :', rightBoxX + 12, y + 10);
+      .text(tr('RÉFÉRENCE CORRIDOR & ARRIVÉE :'), rightBoxX + 12, y + 10);
 
     doc
       .fillColor(COLOR_NIGHT)
       .fontSize(10.5)
       .font('Helvetica-Bold')
-      .text(`Lot : ${colis.lot?.lotNumber || 'Non assigné'}`, rightBoxX + 12, y + 22);
+      .text(
+        `${maritime ? tr('Conteneur') : 'Lot'} : ${colis.lot?.lotNumber || tr('Non assigné')}`,
+        rightBoxX + 12,
+        y + 22,
+      );
 
     doc
       .fillColor(COLOR_SLATE)
       .fontSize(8)
       .font('Helvetica')
-      .text(`Vol : ${colis.lot?.flightNumber || 'N/A'}`, rightBoxX + 12, y + 37)
-      .text(`Corridor : Guangzhou (Chine) - Conakry (Guinée)`, rightBoxX + 12, y + 50);
+      .text(
+        maritime ? tr('Navire : {0}', colis.lot?.navire || 'N/A') : tr('Vol : {0}', colis.lot?.flightNumber || 'N/A'),
+        rightBoxX + 12,
+        y + 37,
+      )
+      .text(
+        tr('Corridor : {0} - Conakry (Guinée)', maritime ? tr('Chine') : tr('Guangzhou (Chine)')),
+        rightBoxX + 12,
+        y + 50,
+      );
 
     y += infoBoxH + 18;
 
     // ─── Détail des marchandises délivrées ──────────────────────────────────
-    doc
-      .fillColor(COLOR_NIGHT)
-      .fontSize(11)
-      .font('Helvetica-Bold')
-      .text('COLIS DÉLIVRÉ(S) CONFORME(S)', marginX, y);
+    doc.fillColor(COLOR_NIGHT).fontSize(11).font('Helvetica-Bold').text(tr('COLIS DÉLIVRÉ(S) CONFORME(S)'), marginX, y);
 
     y += 16;
 
@@ -185,10 +207,10 @@ export function generateBonSortiePdf({
     doc.rect(marginX, y, contentWidth, tableH).fill(COLOR_NIGHT);
 
     doc.fillColor(COLOR_WHITE).fontSize(8).font('Helvetica-Bold');
-    doc.text('N° SUIVI / LTA', marginX + 10, y + 7, { width: 110 });
-    doc.text('DESCRIPTION DU COLIS', marginX + 125, y + 7, { width: 230 });
-    doc.text('POIDS CONSTATÉ', marginX + 360, y + 7, { width: 75, align: 'right' });
-    doc.text('STATUT', marginX + 445, y + 7, { width: contentWidth - 445, align: 'center' });
+    doc.text(tr('N° SUIVI / LTA'), marginX + 10, y + 7, { width: 110 });
+    doc.text(tr('DESCRIPTION DU COLIS'), marginX + 125, y + 7, { width: 230 });
+    doc.text(tr('POIDS CONSTATÉ'), marginX + 360, y + 7, { width: 75, align: 'right' });
+    doc.text(tr('STATUT'), marginX + 445, y + 7, { width: contentWidth - 445, align: 'center' });
 
     y += tableH;
 
@@ -202,10 +224,12 @@ export function generateBonSortiePdf({
     doc.text(colis.description, marginX + 125, y + 10, { width: 230, ellipsis: true });
 
     doc.fillColor(COLOR_NIGHT).font('Helvetica-Bold').fontSize(9);
-    doc.text(`${Number(colis.poidsReelKg).toFixed(2)} kg`, marginX + 360, y + 10, { width: 75, align: 'right' });
+    // Colis maritime non pesé : poids à 0
+    const poids = Number(colis.poidsReelKg);
+    doc.text(poids > 0 ? `${poids.toFixed(2)} kg` : '—', marginX + 360, y + 10, { width: 75, align: 'right' });
 
     doc.fillColor(COLOR_GREEN).fontSize(8.5);
-    doc.text('LIVRÉ', marginX + 445, y + 10, { width: contentWidth - 445, align: 'center' });
+    doc.text(tr('LIVRÉ'), marginX + 445, y + 10, { width: contentWidth - 445, align: 'center' });
 
     y += rowH + 18;
 
@@ -217,18 +241,35 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_SLATE)
       .fontSize(7.5)
       .font('Helvetica-Bold')
-      .text('CONTRÔLE FINANCIER & AUTORISATION DE SORTIE :', marginX + 12, y + 10);
+      .text(tr('CONTRÔLE FINANCIER & AUTORISATION DE SORTIE :'), marginX + 12, y + 10);
 
-    const numFacture = facture ? facture.factureNumber : 'Facture non trouvée';
+    const numFacture = facture ? facture.factureNumber : tr('Facture non trouvée');
     const estSolde = facture?.status === 'PAYE';
     const estDebloqueManuel = facture?.livraisonDebloqueeManuel;
 
-    let certifTitre = 'MARCHANDISE ACQUITTÉE ET CONFORME';
-    let certifDetail = `Facture associée : ${numFacture}  —  Montant total : ${facture ? formatMontant(Number(facture.montantTotal)) : 0} GNF (Intégralement soldé).`;
+    let certifTitre = tr('MARCHANDISE ACQUITTÉE ET CONFORME');
+    let certifDetail = tr(
+      'Facture associée : {0}  —  Montant total : {1} GNF (Intégralement soldé).',
+      numFacture,
+      facture ? formatMontant(Number(facture.montantTotal)) : 0,
+    );
 
-    if (!estSolde && estDebloqueManuel) {
-      certifTitre = 'DÉBLOCAGE ADMIN EXCEPTIONNEL AUTORISÉ';
-      certifDetail = `Facture : ${numFacture}  —  Débloqué par l'Administration. Motif consigné : « ${facture?.livraisonDeblocageMotif || 'Autorisation gérance'} ».`;
+    if (maritime) {
+      certifDetail = factureMaritime
+        ? tr(
+            'Facture associée : {0}  —  Montant total : {1}{2}.',
+            factureMaritime.numero,
+            factureMaritime.montant,
+            factureMaritime.soldee ? ' ' + tr('(Intégralement soldé)') : '',
+          )
+        : tr('Facture du conteneur : non trouvée.');
+    } else if (!estSolde && estDebloqueManuel) {
+      certifTitre = tr('DÉBLOCAGE ADMIN EXCEPTIONNEL AUTORISÉ');
+      certifDetail = tr(
+        "Facture : {0}  —  Débloqué par l'Administration. Motif consigné : « {1} ».",
+        numFacture,
+        facture?.livraisonDeblocageMotif || tr('Autorisation gérance'),
+      );
     }
 
     doc
@@ -242,7 +283,11 @@ export function generateBonSortiePdf({
       .fontSize(8)
       .font('Helvetica')
       .text(certifDetail, marginX + 12, y + 38)
-      .text("Ce document certifie la sortie régulière des marchandises de l'entrepôt sous douane de Conakry.", marginX + 12, y + 50);
+      .text(
+        tr("Ce document certifie la sortie régulière des marchandises de l'entrepôt sous douane de Conakry."),
+        marginX + 12,
+        y + 50,
+      );
 
     y += financeBoxH + 24;
 
@@ -251,7 +296,7 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_NIGHT)
       .fontSize(10.5)
       .font('Helvetica-Bold')
-      .text('ÉMARGEMENT & DÉCHARGE DE LIVRAISON', marginX, y);
+      .text(tr('ÉMARGEMENT & DÉCHARGE DE LIVRAISON'), marginX, y);
 
     y += 16;
 
@@ -265,23 +310,26 @@ export function generateBonSortiePdf({
       .fillColor(COLOR_NIGHT)
       .fontSize(8.5)
       .font('Helvetica-Bold')
-      .text("POUR DSL AIR CARGO (AGENT ENTREPÔT) :", marginX + 12, y + 12);
+      .text(tr('POUR DSL AIR CARGO (AGENT ENTREPÔT) :'), marginX + 12, y + 12);
 
-    const agentNom = agentLivreur?.fullName || 'Agent Entrepôt Conakry';
+    const agentNom = agentLivreur?.fullName || tr('Agent Entrepôt Conakry');
     doc
       .fillColor(COLOR_SLATE)
       .fontSize(8)
       .font('Helvetica')
-      .text(`Agent : ${agentNom}`, marginX + 12, y + 30)
-      .text(`Date : ${new Date().toLocaleDateString('fr-FR')}`, marginX + 12, y + 44);
+      .text(tr('Agent : {0}', agentNom), marginX + 12, y + 30)
+      .text(tr('Date : {0}', new Date().toLocaleDateString(locale())), marginX + 12, y + 44);
 
     doc
       .fillColor(COLOR_SLATE_LIGHT)
       .fontSize(7)
       .font('Helvetica-Oblique')
-      .text('Cachet et Visa de remise :', marginX + 12, y + 68);
+      .text(tr('Cachet et Visa de remise :'), marginX + 12, y + 68);
 
-    doc.rect(marginX + 12, y + 84, signBoxW - 24, 52).dash(2, { space: 2 }).stroke(COLOR_BORDER);
+    doc
+      .rect(marginX + 12, y + 84, signBoxW - 24, 52)
+      .dash(2, { space: 2 })
+      .stroke(COLOR_BORDER);
     doc.undash();
 
     // Cadre Droit : Destinataire ou Mandataire
@@ -290,27 +338,30 @@ export function generateBonSortiePdf({
 
     doc
       .fillColor(COLOR_NIGHT)
-      .fontSize(8.5)
+      .fontSize(7.8)
       .font('Helvetica-Bold')
-      .text('LE RÉCEPTIONNAIRE (DESTINATAIRE OU MANDATAIRE) :', rightSignX + 12, y + 12);
+      .text(tr('LE RÉCEPTIONNAIRE (DESTINATAIRE OU MANDATAIRE) :'), rightSignX + 12, y + 12);
 
     const nomRecepteur = nomMandataire || client.fullName;
     doc
       .fillColor(COLOR_SLATE)
       .fontSize(8)
       .font('Helvetica')
-      .text(`Nom : ${nomRecepteur}`, rightSignX + 12, y + 30)
-      .text(`N° Pièce d'identité : ${pieceIdentite || 'Présentée et vérifiée'}`, rightSignX + 12, y + 44);
+      .text(tr('Nom : {0}', nomRecepteur), rightSignX + 12, y + 30)
+      .text(tr("N° Pièce d'identité : {0}", pieceIdentite || tr('Présentée et vérifiée')), rightSignX + 12, y + 44);
 
     doc
       .fillColor(COLOR_CARGO)
       .fontSize(7.5)
       .font('Helvetica-Bold')
-      .text('Mention manuscrite obligatoire : « Reçu conforme et en bon état »', rightSignX + 12, y + 62, {
+      .text(tr('Mention manuscrite obligatoire : « Reçu conforme et en bon état »'), rightSignX + 12, y + 62, {
         width: signBoxW - 24,
       });
 
-    doc.rect(rightSignX + 12, y + 84, signBoxW - 24, 52).dash(2, { space: 2 }).stroke(COLOR_BORDER);
+    doc
+      .rect(rightSignX + 12, y + 84, signBoxW - 24, 52)
+      .dash(2, { space: 2 })
+      .stroke(COLOR_BORDER);
     doc.undash();
 
     // ─── Pied de page de décharge ───────────────────────────────────────────
@@ -322,8 +373,13 @@ export function generateBonSortiePdf({
       .fontSize(6.5)
       .font('Helvetica')
       .text(
-        "Important : La remise du colis et l'émargement du présent bon de sortie transfèrent la garde matérielle des marchandises au destinataire et valent acceptation sans réserve. " +
-          "DSL Air Cargo décline toute réclamation ultérieure relative au nombre, au poids ou à l'état des colis après sortie d'entrepôt.",
+        tr(
+          "Important : La remise du colis et l'émargement du présent bon de sortie transfèrent la garde matérielle des marchandises au destinataire et valent acceptation sans réserve.",
+        ) +
+          ' ' +
+          tr(
+            "DSL Air Cargo décline toute réclamation ultérieure relative au nombre, au poids ou à l'état des colis après sortie d'entrepôt.",
+          ),
         marginX,
         footerY + 10,
         { width: contentWidth, align: 'center', lineGap: 2 },

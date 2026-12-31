@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Landmark, Plane, Plus, Ship, Trash2 } from 'lucide-react';
@@ -26,12 +27,12 @@ import {
 
 // Boutons d'ajout de ligne, selon la voie du document (aérien : au kilo ; maritime : au m³)
 const BOUTONS: Record<LigneType, { label: string; icone: typeof Plane }> = {
-  AERIEN_STANDARD: { label: 'Avion Standard', icone: Plane },
-  AERIEN_SENSIBLE: { label: 'Avion Sensible', icone: Plane },
-  AERIEN_GROS_VOLUME: { label: 'Avion Gros volume', icone: Plane },
-  MARITIME: { label: 'Fret maritime', icone: Ship },
-  DEDOUANEMENT: { label: 'Dédouanement', icone: Landmark },
-  LIBRE: { label: 'Livraison / autre', icone: Plus },
+  AERIEN_STANDARD: { label: tr('Avion Standard'), icone: Plane },
+  AERIEN_SENSIBLE: { label: tr('Avion Sensible'), icone: Plane },
+  AERIEN_GROS_VOLUME: { label: tr('Avion Gros volume'), icone: Plane },
+  MARITIME: { label: tr('Fret maritime'), icone: Ship },
+  DEDOUANEMENT: { label: tr('Dédouanement'), icone: Landmark },
+  LIBRE: { label: tr('Livraison / autre'), icone: Plus },
 };
 
 // Saisie d'un devis (création, modification) ou d'une facture (directe, ou depuis un devis
@@ -69,7 +70,7 @@ function dansJours(n: number): string {
 // Mêmes règles que le serveur (backend corridors.schema.ts et corridors.calcul.ts)
 const schema = z
   .object({
-    clientId: z.string().min(1, 'Choisissez le client dans la liste, ou créez-le avec « Créer le client ».'),
+    clientId: z.string().min(1, tr('Choisissez le client dans la liste, ou créez-le avec « Créer le client ».')),
     validUntil: z.string(),
     mode: z.enum(['devis', 'facture', 'modification']),
     motif: z.string(),
@@ -88,47 +89,51 @@ const schema = z
         ctx.addIssue({
           code: 'custom',
           path: ['motif'],
-          message: 'Indiquez le motif de la modification (5 caractères au moins).',
+          message: tr('Indiquez le motif de la modification (5 caractères au moins).'),
         });
       }
       if (d.totalTtc < d.paye) {
         ctx.addIssue({
           code: 'custom',
           path: ['remise'],
-          message: 'Le total ne peut pas être inférieur à ce qui a déjà été encaissé.',
+          message: tr('Le total ne peut pas être inférieur à ce qui a déjà été encaissé.'),
         });
       }
     }
     if (d.mode === 'devis' && !d.validUntil) {
-      ctx.addIssue({ code: 'custom', path: ['validUntil'], message: 'Indiquez la date de fin de validité.' });
+      ctx.addIssue({ code: 'custom', path: ['validUntil'], message: tr('Indiquez la date de fin de validité.') });
     }
     const remise = d.remise.trim() === '' ? 0 : nombre(d.remise);
     if (!(remise >= 0))
-      ctx.addIssue({ code: 'custom', path: ['remise'], message: 'La remise ne peut pas être négative.' });
+      ctx.addIssue({ code: 'custom', path: ['remise'], message: tr('La remise ne peut pas être négative.') });
     else if (remise > d.sousTotal) {
-      ctx.addIssue({ code: 'custom', path: ['remise'], message: 'La remise ne peut pas dépasser le sous-total.' });
+      ctx.addIssue({ code: 'custom', path: ['remise'], message: tr('La remise ne peut pas dépasser le sous-total.') });
     }
     d.lignes.forEach((l, i) => {
       if (!(nombre(l.quantite) > 0)) {
-        ctx.addIssue({ code: 'custom', path: ['lignes', i, 'quantite'], message: 'Quantité supérieure à 0.' });
+        ctx.addIssue({ code: 'custom', path: ['lignes', i, 'quantite'], message: tr('Quantité supérieure à 0.') });
       }
       const prix = l.prixUnitaire.trim() === '' ? NaN : nombre(l.prixUnitaire);
       if (l.type === 'LIBRE') {
         if (!l.libelle.trim()) {
-          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'libelle'], message: 'Indiquez la désignation.' });
+          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'libelle'], message: tr('Indiquez la désignation.') });
         }
         if (!(prix >= 0)) {
-          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'prixUnitaire'], message: 'Prix unitaire (0 ou plus).' });
+          ctx.addIssue({
+            code: 'custom',
+            path: ['lignes', i, 'prixUnitaire'],
+            message: tr('Prix unitaire (0 ou plus).'),
+          });
         }
       }
       if (l.type === 'AERIEN_GROS_VOLUME') {
         if (!(prix > 0)) {
-          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'prixUnitaire'], message: 'Prix négocié au kilo.' });
+          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'prixUnitaire'], message: tr('Prix négocié au kilo.') });
         } else if (d.standardKg && prix > d.standardKg) {
           ctx.addIssue({
             code: 'custom',
             path: ['lignes', i, 'prixUnitaire'],
-            message: 'Pas plus que le tarif Standard.',
+            message: tr('Pas plus que le tarif Standard.'),
           });
         }
       }
@@ -195,7 +200,7 @@ export function DocumentEditor({
       standardKg: du('AERIEN_STANDARD') ?? tarifs?.standardKg ?? null,
       sensibleKg: du('AERIEN_SENSIBLE') ?? tarifs?.sensibleKg ?? null,
       maritimeM3: du('MARITIME') ?? tarifs?.maritimeM3 ?? null,
-      dedouanementM3: du('DEDOUANEMENT') ?? tarifs?.dedouanementM3 ?? null,
+      dedouanementM3: du('DEDOUANEMENT'),
     };
   }, [mode, devis, facture, tarifs]);
   // Voie du document : celle du devis ou de la facture repris, sinon celle de la section
@@ -291,14 +296,14 @@ export function DocumentEditor({
           dateEcheance: dateEcheance ? `${dateEcheance}T23:59:59` : undefined,
           motif: motif.trim(),
         });
-        notify.success(`Facture ${f.numero} modifiée. La modification est enregistrée dans son historique.`);
+        notify.success(tr('Facture {0} modifiée. La modification est enregistrée dans son historique.', f.numero));
       } else if (mode === 'devis') {
         const d = await saveDevis(
           corridor,
           { ...commun, validUntil: `${validUntil}T23:59:59`, transport: voie },
           devis?.id,
         );
-        notify.success(devis ? `Devis ${d.numero} mis à jour.` : `Devis ${d.numero} créé.`);
+        notify.success(devis ? tr('Devis {0} mis à jour.', d.numero) : tr('Devis {0} créé.', d.numero));
       } else {
         const f = await createFacture(corridor, {
           ...commun,
@@ -306,7 +311,7 @@ export function DocumentEditor({
           dateEcheance: dateEcheance ? `${dateEcheance}T23:59:59` : undefined,
           transport: voie,
         });
-        notify.success(`Facture ${f.numero} émise.`);
+        notify.success(tr('Facture {0} émise.', f.numero));
       }
       onSaved();
     } catch (err) {
@@ -318,30 +323,36 @@ export function DocumentEditor({
 
   const titre =
     mode === 'modification' && facture
-      ? `Modifier la facture ${facture.numero}`
+      ? tr('Modifier la facture {0}', facture.numero)
       : mode === 'devis'
         ? devis
-          ? `Modifier ${devis.numero}`
-          : 'Nouveau devis'
+          ? tr('Modifier {0}', devis.numero)
+          : tr('Nouveau devis')
         : devis
-          ? `Facturer le devis ${devis.numero}`
-          : 'Nouvelle facture';
+          ? tr('Facturer le devis {0}', devis.numero)
+          : tr('Nouvelle facture');
 
   return (
     <Modal open={open} onClose={onClose} title={titre} maxWidthClassName="max-w-3xl">
       <div className="space-y-5">
         {mode === 'modification' && facture && (
           <p className="rounded-lg bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
-            La facture garde son numéro. Chaque modification est enregistrée dans son historique (avant → après, motif,
-            auteur, date) et mentionnée sur le PDF.
-            {facture.paye > 0 &&
-              ` Déjà encaissé : ${montant(facture.paye, facture.devise)}. Le nouveau total ne peut pas être inférieur ; les reçus déjà émis ne changent pas.`}
+            {trx(
+              'La facture garde son numéro. Chaque modification est enregistrée dans son historique (avant → après, motif, auteur, date) et mentionnée sur le PDF.{0}',
+              facture.paye > 0 &&
+                ' ' +
+                  tr(
+                    'Déjà encaissé : {0}. Le nouveau total ne peut pas être inférieur ; les reçus déjà émis ne changent pas.',
+                    montant(facture.paye, facture.devise),
+                  ),
+            )}
           </p>
         )}
         {mode === 'facture' && (
           <p className="rounded-lg bg-sky-500/10 p-3 text-sm text-sky-800 dark:text-sky-200">
-            Une facture émise ne se modifie plus : vérifiez les quantités (poids réel) avant de l’émettre. En cas
-            d’erreur, elle pourra être annulée avec un motif tant qu’aucun paiement n’y est rattaché.
+            {tr(
+              'Une facture émise ne se modifie plus : vérifiez les quantités (poids réel) avant de l’émettre. En cas d’erreur, elle pourra être annulée avec un motif tant qu’aucun paiement n’y est rattaché.',
+            )}
           </p>
         )}
 
@@ -359,7 +370,7 @@ export function DocumentEditor({
           />
           {mode === 'devis' ? (
             <Input
-              label="Valable jusqu'au"
+              label={tr("Valable jusqu'au")}
               type="date"
               value={validUntil}
               error={v.erreurs.validUntil}
@@ -370,7 +381,7 @@ export function DocumentEditor({
             />
           ) : (
             <Input
-              label="Échéance (facultatif)"
+              label={tr('Échéance (facultatif)')}
               type="date"
               value={dateEcheance}
               onChange={(e) => setDateEcheance(e.target.value)}
@@ -379,7 +390,7 @@ export function DocumentEditor({
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium text-night-800 dark:text-slate-200">Lignes</p>
+          <p className="mb-2 text-sm font-medium text-night-800 dark:text-slate-200">{tr('Lignes')}</p>
           <div className="space-y-2">
             <AnimatePresence initial={false}>
               {lignes.map((l, i) => {
@@ -405,7 +416,7 @@ export function DocumentEditor({
                           );
                         }}
                         disabled={lignes.length === 1}
-                        aria-label="Retirer la ligne"
+                        aria-label={tr('Retirer la ligne')}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-30"
                       >
                         <Trash2 size={14} />
@@ -416,10 +427,10 @@ export function DocumentEditor({
                         <Input
                           placeholder={
                             l.type === 'LIBRE'
-                              ? 'Désignation (ex. livraison à domicile Montréal)'
-                              : 'Précision facultative (ex. chaussures)'
+                              ? tr('Désignation (ex. livraison à domicile Montréal)')
+                              : tr('Précision facultative (ex. chaussures)')
                           }
-                          aria-label={l.type === 'LIBRE' ? 'Désignation' : 'Précision'}
+                          aria-label={l.type === 'LIBRE' ? tr('Désignation') : tr('Précision')}
                           value={l.libelle}
                           error={errLigne(i, 'libelle')}
                           onChange={(e) => modifier(i, { libelle: e.target.value })}
@@ -427,16 +438,16 @@ export function DocumentEditor({
                       </div>
                       <Input
                         inputMode="decimal"
-                        placeholder={`Quantité (${l.unite})`}
-                        aria-label={`Quantité (${l.unite})`}
+                        placeholder={tr('Quantité ({0})', l.unite)}
+                        aria-label={tr('Quantité ({0})', l.unite)}
                         value={l.quantite}
                         error={errLigne(i, 'quantite')}
                         onChange={(e) => modifier(i, { quantite: e.target.value })}
                       />
                       {l.type === 'LIBRE' ? (
                         <Input
-                          placeholder="Unité"
-                          aria-label="Unité"
+                          placeholder={tr('Unité')}
+                          aria-label={tr('Unité')}
                           value={l.unite}
                           onChange={(e) => modifier(i, { unite: e.target.value })}
                         />
@@ -446,8 +457,12 @@ export function DocumentEditor({
                       {prixSaisi(l.type) ? (
                         <Input
                           inputMode="decimal"
-                          placeholder={l.type === 'LIBRE' ? `Prix unitaire ${devise}` : `Prix négocié ${devise}/kg`}
-                          aria-label={l.type === 'LIBRE' ? `Prix unitaire (${devise})` : `Prix négocié (${devise}/kg)`}
+                          placeholder={
+                            l.type === 'LIBRE' ? tr('Prix unitaire {0}', devise) : tr('Prix négocié {0}/kg', devise)
+                          }
+                          aria-label={
+                            l.type === 'LIBRE' ? tr('Prix unitaire ({0})', devise) : tr('Prix négocié ({0}/kg)', devise)
+                          }
                           value={l.prixUnitaire}
                           error={errLigne(i, 'prixUnitaire')}
                           onChange={(e) => modifier(i, { prixUnitaire: e.target.value })}
@@ -457,7 +472,9 @@ export function DocumentEditor({
                           <span className="text-slate-700 dark:text-slate-200">
                             {pu !== null ? montant(pu, devise) : '—'}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400">par {l.unite}</span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {trx('par {0}', l.unite)}
+                          </span>
                         </div>
                       )}
                     </div>
@@ -482,20 +499,22 @@ export function DocumentEditor({
           {manquants.length > 0 && (
             <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-              Aucun tarif n’est saisi pour certaines lignes. L’Admin doit le renseigner dans l’onglet « Réglages ».
+              {tr(
+                'Aucun tarif n’est saisi pour certaines lignes. L’Admin doit le renseigner dans l’onglet « Réglages ».',
+              )}
             </p>
           )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
           <Textarea
-            label={`Note (imprimée sur ${mode === 'devis' ? 'le devis' : 'la facture'})`}
+            label={tr('Note (imprimée sur {0})', mode === 'devis' ? tr('le devis') : tr('la facture'))}
             rows={2}
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
           <Input
-            label={`Remise HT (${devise})`}
+            label={tr('Remise HT ({0})', devise)}
             inputMode="decimal"
             placeholder="0"
             value={remise}
@@ -509,9 +528,9 @@ export function DocumentEditor({
 
         {mode === 'modification' && (
           <Textarea
-            label="Motif de la modification (obligatoire, gardé dans l’historique)"
+            label={tr('Motif de la modification (obligatoire, gardé dans l’historique)')}
             rows={2}
-            placeholder="Ex. poids réel constaté à l’arrivée, erreur de quantité, changement de client…"
+            placeholder={tr('Ex. poids réel constaté à l’arrivée, erreur de quantité, changement de client…')}
             value={motif}
             error={v.erreurs.motif}
             onChange={(e) => {
@@ -524,30 +543,36 @@ export function DocumentEditor({
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-night-700 sm:flex-row sm:items-end sm:justify-between">
           <div className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
             <p>
-              Sous-total HT {montant(apercu.sousTotal, devise)}
-              {nombre(remise) > 0 ? ` · remise ${montant(nombre(remise), devise)}` : ''}
+              {trx(
+                'Sous-total HT {0}{1}',
+                montant(apercu.sousTotal, devise),
+                nombre(remise) > 0 ? ' ' + tr('· remise {0}', montant(nombre(remise), devise)) : '',
+              )}
             </p>
             <p>
-              Total HT {montant(apercu.totalHt, devise)} ·{' '}
-              {taux > 0 ? `${libelleTaxe} ${taux} % : ${montant(apercu.taxe, devise)}` : `sans ${libelleTaxe}`}
+              {trx(
+                'Total HT {0} · {1}',
+                montant(apercu.totalHt, devise),
+                taux > 0 ? `${libelleTaxe} ${taux} % : ${montant(apercu.taxe, devise)}` : tr('sans {0}', libelleTaxe),
+              )}
             </p>
             <p className="mt-1 text-2xl font-bold text-night-900 dark:text-white">
               {montant(apercu.totalTtc, devise)}{' '}
-              {taux > 0 && <span className="text-sm font-semibold text-slate-500">TTC</span>}
+              {taux > 0 && <span className="text-sm font-semibold text-slate-500">{tr('TTC')}</span>}
             </p>
           </div>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuler
+              {tr('Annuler')}
             </Button>
             <Button loading={saving} onClick={enregistrer}>
               {mode === 'modification'
-                ? 'Enregistrer les modifications'
+                ? tr('Enregistrer les modifications')
                 : mode === 'facture'
-                  ? 'Émettre la facture'
+                  ? tr('Émettre la facture')
                   : devis
-                    ? 'Enregistrer'
-                    : 'Créer le devis'}
+                    ? tr('Enregistrer')
+                    : tr('Créer le devis')}
             </Button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { simulatePrice, PriceSimulationResult } from '@/modules/colis/colis.api';
@@ -36,8 +37,10 @@ export default function PortailClientPage() {
     <AppShell>
       <div className="max-w-2xl mx-auto">
         <PageHeader
-          title="Espace Client"
-          description="Vos factures et reçus, l'estimation du prix de vos envois et l'adresse de notre entrepôt en Chine."
+          title={tr('Espace Client')}
+          description={tr(
+            "Vos factures et reçus, l'estimation du prix de vos envois et l'adresse de notre entrepôt en Chine.",
+          )}
         />
 
         <motion.div
@@ -50,40 +53,40 @@ export default function PortailClientPage() {
 
           <Card className="p-6">
             <h2 className="text-lg font-semibold text-night-900 dark:text-slate-100 mb-1">
-              Simuler le prix de mon envoi
+              {tr('Simuler le prix de mon envoi')}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mb-5">
-              Estimation indicative — le montant final est confirmé lors de la réception à
-              l'entrepôt de Guangzhou.
+              {tr(
+                "Estimation indicative — le montant final est confirmé lors de la réception à l'entrepôt de Guangzhou.",
+              )}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <Select
-                label="Catégorie"
+                label={tr('Catégorie')}
                 value={categorie}
                 onChange={(e) => setCategorie(e.target.value as 'STANDARD' | 'RISQUE')}
               >
-                <option value="STANDARD">Standard</option>
-                <option value="RISQUE">Sensible / à risque</option>
+                <option value="STANDARD">{tr('Standard')}</option>
+                <option value="RISQUE">{tr('Sensible / à risque')}</option>
               </Select>
               <Input
-                label="Poids (kg)"
+                label={tr('Poids (kg)')}
                 type="number"
                 min="0.01"
                 step="0.01"
                 value={poidsKg}
                 onChange={(e) => setPoidsKg(e.target.value)}
-                placeholder="Ex : 5"
+                placeholder={tr('Ex : 5')}
               />
             </div>
 
             <div className="bg-cargo-50 border border-cargo-200 dark:bg-cargo-500/10 dark:border-cargo-500/30 rounded-xl px-5 py-4 flex items-center justify-between">
               <div>
-                <p className="text-sm text-cargo-700 dark:text-cargo-300">Total estimé</p>
+                <p className="text-sm text-cargo-700 dark:text-cargo-300">{tr('Total estimé')}</p>
                 {result && (
                   <p className="text-xs text-cargo-600/80 dark:text-cargo-400/80">
-                    {result.poidsKg} kg × {formatNumber(Number(result.pricePerKg))}{' '}
-                    {result.currency}/kg
+                    {result.poidsKg} kg × {formatNumber(Number(result.pricePerKg))} {result.currency}/kg
                   </p>
                 )}
               </div>
@@ -109,15 +112,13 @@ export default function PortailClientPage() {
           {/* Empilé sur mobile : le bouton (texte insécable) débordait de 44 px à 390 px de large */}
           <Card className="p-6 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-medium text-night-800 dark:text-slate-100">
-                Envoyer un colis vers la Chine ?
-              </p>
+              <p className="font-medium text-night-800 dark:text-slate-100">{tr('Envoyer un colis vers la Chine ?')}</p>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Récupérez l'adresse de notre entrepôt à Guangzhou.
+                {tr("Récupérez l'adresse de notre entrepôt à Guangzhou.")}
               </p>
             </div>
             <Button variant="cargo" onClick={() => setAddressModalOpen(true)} className="sm:whitespace-nowrap">
-              Obtenir l'adresse de l'entrepôt en Chine
+              {tr("Obtenir l'adresse de l'entrepôt en Chine")}
             </Button>
           </Card>
         </motion.div>

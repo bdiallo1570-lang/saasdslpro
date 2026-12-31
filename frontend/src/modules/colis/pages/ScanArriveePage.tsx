@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Keyboard, QrCode } from 'lucide-react';
@@ -73,8 +74,8 @@ export default function ScanArriveePage() {
       setWeightSignaled(true);
       notify.success(
         discrepancy.depasseSeuil
-          ? "Écart signalé — au-delà du seuil, une alerte a été envoyée à l'Admin."
-          : 'Écart signalé et journalisé (sous le seuil, aucune alerte nécessaire).',
+          ? tr("Écart signalé — au-delà du seuil, une alerte a été envoyée à l'Admin.")
+          : tr('Écart signalé et journalisé (sous le seuil, aucune alerte nécessaire).'),
       );
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -90,7 +91,7 @@ export default function ScanArriveePage() {
       // Colis maritime : relance de sa facture maritime (reste à payer en USD), sinon solde GNF du client
       if (maritime && result.facture) await relancerFacture(result.colis.corridor ?? 'GN', result.facture.id);
       else await relancerClient(result.client.id);
-      notify.success('Message de relance envoyé sur WhatsApp.');
+      notify.success(tr('Message de relance envoyé sur WhatsApp.'));
     } catch (err) {
       setError(extractErrorMessage(err));
       notify.error(extractErrorMessage(err));
@@ -104,7 +105,7 @@ export default function ScanArriveePage() {
     setLoading(true);
     try {
       await debloquerLivraison(result.facture.id, motifDeblocage);
-      notify.success("Livraison débloquée — motif tracé au journal d'audit.");
+      notify.success(tr("Livraison débloquée — motif tracé au journal d'audit."));
       const refreshed = await scanColis(result.colis.trackingId);
       setResult(refreshed);
       setShowDeblocageForm(false);
@@ -123,7 +124,10 @@ export default function ScanArriveePage() {
     try {
       await updateColisStatus(result.colis.trackingId, nextStatus);
       notify.success(
-        `Statut mis à jour : « ${libelleStatutColis(nextStatus, result.colis.corridor, result.colis.transport)} ».`,
+        tr(
+          'Statut mis à jour : « {0} ».',
+          libelleStatutColis(nextStatus, result.colis.corridor, result.colis.transport),
+        ),
       );
       const refreshed = await scanColis(result.colis.trackingId);
       setResult(refreshed);
@@ -139,7 +143,7 @@ export default function ScanArriveePage() {
     setLoading(true);
     try {
       await marquerColisLivre(result.colis.trackingId);
-      notify.success('Colis marqué comme livré.');
+      notify.success(tr('Colis marqué comme livré.'));
       const refreshed = await scanColis(result.colis.trackingId);
       setResult(refreshed);
     } catch (err) {
@@ -151,6 +155,8 @@ export default function ScanArriveePage() {
   }
 
   const maritime = result?.colis.transport === 'MARITIME';
+  // Colis maritime payé d'avance : il ne sort qu'une fois disponible à l'entrepôt
+  const pasEncoreArrive = maritime && !['DISPONIBLE_ENTREPOT', 'LIVRE'].includes(result?.colis.status ?? '');
   const libelleStatut = (status: string) => libelleStatutColis(status, result?.colis.corridor, result?.colis.transport);
 
   return (
@@ -168,7 +174,7 @@ export default function ScanArriveePage() {
             }}
           >
             <QrCode size={18} className="mr-2" />
-            Scanner (QR Code)
+            {tr('Scanner (QR Code)')}
           </Button>
           <Button
             variant="secondary"
@@ -181,7 +187,7 @@ export default function ScanArriveePage() {
             }}
           >
             <Keyboard size={18} className="mr-2" />
-            Saisir manuellement
+            {tr('Saisir manuellement')}
           </Button>
         </div>
       )}
@@ -190,7 +196,7 @@ export default function ScanArriveePage() {
         <div className="space-y-3">
           <QrScanner active={scanning} onScan={handleScan} />
           <Button variant="secondary" fullWidth onClick={() => setScanning(false)}>
-            Annuler
+            {tr('Annuler')}
           </Button>
         </div>
       )}
@@ -200,8 +206,10 @@ export default function ScanArriveePage() {
           <Input
             type="text"
             autoFocus
-            label="Numéro de suivi du colis"
-            placeholder={estCheminMaritime(window.location.pathname) ? 'Ex : MAR-2026-00042' : 'Ex : DSL-2026-00042'}
+            label={tr('Numéro de suivi du colis')}
+            placeholder={
+              estCheminMaritime(window.location.pathname) ? tr('Ex : MAR-2026-00042') : tr('Ex : DSL-2026-00042')
+            }
             value={manualTrackingId}
             error={vScan.erreurs.trackingId}
             onChange={(e) => {
@@ -211,7 +219,7 @@ export default function ScanArriveePage() {
           />
           <div className="flex gap-2">
             <Button type="submit" variant="cargo" fullWidth loading={loading}>
-              Rechercher le colis
+              {tr('Rechercher le colis')}
             </Button>
             <Button
               type="button"
@@ -222,13 +230,13 @@ export default function ScanArriveePage() {
                 setManualTrackingId('');
               }}
             >
-              Annuler
+              {tr('Annuler')}
             </Button>
           </div>
         </form>
       )}
 
-      {loading && <p className="text-center text-sm text-slate-400">Traitement en cours…</p>}
+      {loading && <p className="text-center text-sm text-slate-400">{tr('Traitement en cours…')}</p>}
 
       {error && (
         <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 dark:bg-red-500/10 dark:border-red-500/30 dark:text-red-300">
@@ -247,7 +255,7 @@ export default function ScanArriveePage() {
           >
             <Card className="p-5 space-y-4">
               <div className="text-center">
-                <p className="text-xs text-slate-400">Colis</p>
+                <p className="text-xs text-slate-400">{tr('Colis')}</p>
                 <p className="text-xl font-bold text-night-900 dark:text-slate-100">{result.colis.trackingId}</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">{result.colis.description}</p>
                 {/* Fiche complète : paiement, reçus, documents, message au client… */}
@@ -255,28 +263,30 @@ export default function ScanArriveePage() {
                   trackingId={result.colis.trackingId}
                   className="mt-2 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
                 >
-                  Ouvrir la fiche du colis (paiement, reçus, documents)
+                  {tr('Ouvrir la fiche du colis (paiement, reçus, documents)')}
                 </LienColis>
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3">
-                  <p className="text-xs text-slate-400">Client</p>
+                  <p className="text-xs text-slate-400">{tr('Client')}</p>
                   <p className="font-medium text-night-900 dark:text-slate-100">{result.client.fullName}</p>
                   <p className="text-xs text-slate-400">{result.client.clientCode}</p>
                 </div>
                 {maritime ? (
                   <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3">
-                    <p className="text-xs text-slate-400">Colis maritime · volume facturé</p>
+                    <p className="text-xs text-slate-400">{tr('Colis maritime · volume facturé')}</p>
                     <p className="font-medium text-night-900 dark:text-slate-100">
-                      {Number(result.colis.volumeFactureM3 ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}{' '}
+                      {Number(result.colis.volumeFactureM3 ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 3 })}{' '}
                       m³
                     </p>
                   </div>
                 ) : (
                   <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3">
-                    <p className="text-xs text-slate-400">Poids saisi en Chine (lecture seule)</p>
-                    <p className="font-medium text-night-900 dark:text-slate-100">{result.colis.poidsReelKg} kg</p>
+                    <p className="text-xs text-slate-400">{tr('Poids saisi en Chine (lecture seule)')}</p>
+                    <p className="font-medium text-night-900 dark:text-slate-100">
+                      {Number(result.colis.poidsReelKg) > 0 ? `${result.colis.poidsReelKg} kg` : tr('Non pesé')}
+                    </p>
                   </div>
                 )}
               </div>
@@ -284,16 +294,16 @@ export default function ScanArriveePage() {
               {/* Contrôle du poids : aérien seulement (un colis maritime est facturé au volume) */}
               {!maritime && (
                 <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3 space-y-2">
-                  <p className="text-xs text-slate-400">Poids constaté à Conakry (contrôle)</p>
+                  <p className="text-xs text-slate-400">{tr('Poids constaté à Conakry (contrôle)')}</p>
                   {weightSignaled ? (
-                    <p className="text-sm text-green-700 dark:text-emerald-300">Écart signalé et journalisé.</p>
+                    <p className="text-sm text-green-700 dark:text-emerald-300">{tr('Écart signalé et journalisé.')}</p>
                   ) : (
                     <div className="flex gap-2">
                       <Input
                         type="number"
                         step="0.01"
                         min="0.01"
-                        placeholder="Poids constaté (kg)"
+                        placeholder={tr('Poids constaté (kg)')}
                         value={poidsGuinee}
                         onChange={(e) => setPoidsGuinee(e.target.value)}
                         className="flex-1"
@@ -305,7 +315,7 @@ export default function ScanArriveePage() {
                         loading={signalingWeight}
                         onClick={handleSignalerEcart}
                       >
-                        Signaler l'écart
+                        {tr("Signaler l'écart")}
                       </Button>
                     </div>
                   )}
@@ -314,7 +324,7 @@ export default function ScanArriveePage() {
 
               <div className="bg-slate-50 dark:bg-night-700 rounded-lg p-3 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs text-slate-400">Statut du colis</p>
+                  <p className="text-xs text-slate-400">{tr('Statut du colis')}</p>
                   <p className="font-medium text-night-900 dark:text-slate-100">{libelleStatut(result.colis.status)}</p>
                 </div>
                 {user?.role !== 'Caissier' && STATUT_SUIVANT_GUINEE[result.colis.status] && (
@@ -324,30 +334,36 @@ export default function ScanArriveePage() {
                     loading={updatingStatus}
                     onClick={() => handleAvancerStatut(STATUT_SUIVANT_GUINEE[result.colis.status]!)}
                   >
-                    Passer à « {libelleStatut(STATUT_SUIVANT_GUINEE[result.colis.status]!)} »
+                    {trx('Passer à « {0} »', libelleStatut(STATUT_SUIVANT_GUINEE[result.colis.status]!))}
                   </Button>
                 )}
               </div>
 
               {!result.livraisonAutorisee ? (
                 <div className="rounded-lg p-4 text-center bg-red-50 border-2 border-red-400 dark:bg-red-500/10 dark:border-red-500/50">
-                  <p className="font-bold text-red-700 dark:text-red-300 text-base">⚠️ IMPAYÉ — LIVRAISON BLOQUÉE</p>
+                  <p className="font-bold text-red-700 dark:text-red-300 text-base">
+                    {tr('⚠️ IMPAYÉ — LIVRAISON BLOQUÉE')}
+                  </p>
                   {!maritime && result.client.outstandingBalance !== undefined && (
                     <p className="text-sm text-red-600 dark:text-red-400 mt-1">
-                      Solde restant : {formatNumber(Number(result.client.outstandingBalance))} GNF
+                      {trx('Solde restant : {0} GNF', formatNumber(Number(result.client.outstandingBalance)))}
                     </p>
                   )}
                   {result.facture ? (
                     <p className="text-xs text-red-500 dark:text-red-400 mt-1">
-                      Facture {maritime ? 'maritime ' : ''}
-                      {result.facture.factureNumber} —{' '}
-                      {result.facture.status === 'PARTIEL' ? 'paiement partiel' : 'impayée'}
+                      {trx(
+                        'Facture {0}{1} — {2}',
+                        maritime ? 'maritime ' : '',
+                        result.facture.factureNumber,
+                        result.facture.status === 'PARTIEL' ? tr('paiement partiel') : tr('impayée'),
+                      )}
                     </p>
                   ) : (
                     maritime && (
                       <p className="text-xs text-red-500 dark:text-red-400 mt-1">
-                        Pas encore facturé : la facture est émise à l'arrivée du conteneur. Le client peut verser un
-                        acompte depuis la fiche du colis.
+                        {tr(
+                          'Pas encore facturé : la facture est émise dès que le colis est entièrement réglé, ou quand il passe « disponible ». Encaissez depuis la fiche du colis.',
+                        )}
                       </p>
                     )
                   )}
@@ -359,7 +375,7 @@ export default function ScanArriveePage() {
                       className="flex-1 !bg-white dark:!bg-night-800 border border-red-300 dark:border-red-500/40 !text-red-700 dark:!text-red-300"
                       onClick={handleRelance}
                     >
-                      Relancer sur WhatsApp
+                      {tr('Relancer sur WhatsApp')}
                     </Button>
                     {user?.role === 'Admin' && !maritime && (
                       <Button
@@ -368,7 +384,7 @@ export default function ScanArriveePage() {
                         className="flex-1"
                         onClick={() => setShowDeblocageForm((v) => !v)}
                       >
-                        Débloquer la livraison
+                        {tr('Débloquer la livraison')}
                       </Button>
                     )}
                   </div>
@@ -376,11 +392,11 @@ export default function ScanArriveePage() {
                   {showDeblocageForm && (
                     <div className="mt-3 text-left space-y-2">
                       <Input
-                        label="Motif du déblocage (obligatoire, tracé à l'audit)"
+                        label={tr("Motif du déblocage (obligatoire, tracé à l'audit)")}
                         type="text"
                         value={motifDeblocage}
                         onChange={(e) => setMotifDeblocage(e.target.value)}
-                        placeholder="Motif du déblocage"
+                        placeholder={tr('Motif du déblocage')}
                         className="border-red-300 dark:border-red-500/40"
                       />
                       <Button
@@ -390,7 +406,7 @@ export default function ScanArriveePage() {
                         loading={loading}
                         onClick={handleDeblocage}
                       >
-                        Confirmer le déblocage
+                        {tr('Confirmer le déblocage')}
                       </Button>
                     </div>
                   )}
@@ -398,10 +414,14 @@ export default function ScanArriveePage() {
               ) : (
                 <div className="rounded-lg p-4 text-center bg-green-50 border border-green-200 dark:bg-emerald-500/10 dark:border-emerald-500/30">
                   <p className="font-semibold text-green-700 dark:text-emerald-300">
-                    ✅ {result.paymentStatus === 'NON_FACTURE' ? 'Pas encore facturé' : 'Payé intégralement'}
+                    ✅ {result.paymentStatus === 'NON_FACTURE' ? tr('Pas encore facturé') : tr('Payé intégralement')}
                   </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Sortie / livraison autorisée.</p>
-                  {result.colis.status !== 'LIVRE' && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                    {pasEncoreArrive
+                      ? tr('Pas encore disponible à l’entrepôt : la sortie sera possible à son arrivée.')
+                      : tr('Sortie / livraison autorisée.')}
+                  </p>
+                  {result.colis.status !== 'LIVRE' && !pasEncoreArrive && (
                     <Button
                       variant="cargo"
                       fullWidth
@@ -410,7 +430,7 @@ export default function ScanArriveePage() {
                       loading={loading}
                       onClick={handleMarquerLivre}
                     >
-                      Marquer comme livré
+                      {tr('Marquer comme livré')}
                     </Button>
                   )}
                 </div>
@@ -424,7 +444,7 @@ export default function ScanArriveePage() {
                   setError(null);
                 }}
               >
-                Contrôler un autre colis
+                {tr('Contrôler un autre colis')}
               </Button>
             </Card>
           </motion.div>

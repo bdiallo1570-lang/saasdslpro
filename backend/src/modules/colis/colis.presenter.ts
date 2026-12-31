@@ -45,6 +45,13 @@ export function livraisonMaritimeAutorisee(facture: { status: string } | null | 
   return facture?.status === 'PAYEE';
 }
 
+// Part d'un colis dans une facture qui en couvre plusieurs, au prorata des montants (1 si elle n'en a qu'un)
+export function partDeFacture(colis: { montantEstime: unknown }, colisFactures: { montantEstime: unknown }[]): number {
+  if (colisFactures.length <= 1) return 1;
+  const total = colisFactures.reduce((t, c) => t + Number(c.montantEstime), 0);
+  return total > 0 ? Number(colis.montantEstime) / total : 1 / colisFactures.length;
+}
+
 export type StatutPaiementColis = 'IMPAYE' | 'PARTIEL' | 'SOLDE' | 'TROP_PERCU';
 
 // Calcule montant dû/payé/reste/trop-perçu en GNF pour un colis, à partir de sa facture
@@ -87,8 +94,10 @@ export function computePaiementColis(facture: FactureAvecPaiements | null | unde
   const montantDuGnf =
     facture.currency === 'GNF' ? Number(facture.montantTotal) : Number(facture.montantTotal) * referenceTaux;
   const montantPayeGnf = facture.paiements.reduce((sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf), 0);
-  const resteAPayerGnf = Math.max(0, montantDuGnf - montantPayeGnf);
-  const tropPercuGnf = Math.max(0, montantPayeGnf - montantDuGnf);
+  // Moins d'un franc d'écart vient de la conversion d'un paiement en devise : ni dû, ni trop-perçu
+  const ecart = Math.abs(montantDuGnf - montantPayeGnf) < 1 ? 0 : montantDuGnf - montantPayeGnf;
+  const resteAPayerGnf = Math.max(0, ecart);
+  const tropPercuGnf = Math.max(0, -ecart);
 
   let statutPaiement: StatutPaiementColis;
   if (tropPercuGnf > 0) statutPaiement = 'TROP_PERCU';

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { AppShell } from '@/layout/AppShell';
 import { espaceInfo, useEspace } from '@/layout/espaces';
 import { PageHeader } from '@/ui';
@@ -14,11 +15,11 @@ export default function ReceptionPage() {
     <AppShell>
       <div className="max-w-md mx-auto">
         <PageHeader
-          title={`${maritime ? 'Réception maritime' : 'Réception'} — ${espaceInfo(espace).label}`}
+          title={`${maritime ? tr('Réception maritime') : tr('Réception')} — ${espaceInfo(espace).label}`}
           description={
             maritime
-              ? 'Enregistrer un colis qui part par bateau : dimensions et volume facturé au m³'
-              : "Enregistrer un nouveau colis reçu à l'entrepôt de Guangzhou"
+              ? tr('Enregistrer un colis qui part par bateau : le prix se calcule sur le CBM (m³)')
+              : tr("Enregistrer un nouveau colis reçu à l'entrepôt de Guangzhou")
           }
         />
         {maritime ? (

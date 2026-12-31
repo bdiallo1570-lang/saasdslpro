@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 // Géographie simplifiée de la route maritime Guangzhou → Conakry. Les tracés sont des contours
 // grossiers (longitude, latitude) projetés à plat : ils ne servent qu'à dessiner une carte en
 // pointillés, pas à naviguer. Cadre : longitudes -30 → 125, latitudes 40 → -40.
@@ -250,12 +251,12 @@ export const LAND_PATHS = [AFRICA, MADAGASCAR, ASIA, ...ISLANDS].map(polygon);
 // Escales et passages notables, dans l'ordre du voyage. `at` = position le long de la route
 // (0 → 1), mesurée sur le tracé au premier rendu.
 export const WAYPOINTS: { id: string; label: string; detail: string; lonLat: LonLat }[] = [
-  { id: 'gz', label: 'Port de Nansha', detail: 'Guangzhou · chargement du conteneur', lonLat: [113.6, 22.6] },
-  { id: 'sg', label: 'Détroit de Malacca', detail: 'Singapour', lonLat: [103.6, 1.1] },
-  { id: 'lk', label: 'Océan Indien', detail: 'Au large du Sri Lanka', lonLat: [80.5, 4.5] },
-  { id: 'cape', label: 'Cap de Bonne-Espérance', detail: 'Pointe de l’Afrique du Sud', lonLat: [18.5, -36] },
-  { id: 'gulf', label: 'Golfe de Guinée', detail: 'Remontée de la côte ouest', lonLat: [0, -2] },
-  { id: 'cky', label: 'Port autonome de Conakry', detail: 'Déchargement · dédouanement', lonLat: [-13.9, 9.4] },
+  { id: 'gz', label: tr('Port de Nansha'), detail: tr('Guangzhou · chargement du conteneur'), lonLat: [113.6, 22.6] },
+  { id: 'sg', label: tr('Détroit de Malacca'), detail: tr('Singapour'), lonLat: [103.6, 1.1] },
+  { id: 'lk', label: tr('Océan Indien'), detail: tr('Au large du Sri Lanka'), lonLat: [80.5, 4.5] },
+  { id: 'cape', label: tr('Cap de Bonne-Espérance'), detail: tr('Pointe de l’Afrique du Sud'), lonLat: [18.5, -36] },
+  { id: 'gulf', label: tr('Golfe de Guinée'), detail: tr('Remontée de la côte ouest'), lonLat: [0, -2] },
+  { id: 'cky', label: tr('Port autonome de Conakry'), detail: tr('Déchargement · dédouanement'), lonLat: [-13.9, 9.4] },
 ];
 
 // Route en mer (lissée en courbes) : mer de Chine → Malacca → océan Indien → au sud de
@@ -366,13 +367,14 @@ export const TRAVERSEE_GN: Traversee = {
   paralleles: [-20, 0, 20],
   route: ROUTE_PATH,
   escales: WAYPOINTS,
-  depart: { titre: 'GUANGZHOU', sous: 'Chine', align: 'end' },
-  arrivee: { titre: 'CONAKRY', sous: 'Guinée', align: 'start' },
+  depart: { titre: 'GUANGZHOU', sous: tr('Chine'), align: 'end' },
+  arrivee: { titre: 'CONAKRY', sous: tr('Guinée'), align: 'start' },
   jours: 90,
-  libelleDuree: '3 mois',
-  texte:
+  libelleDuree: tr('3 mois'),
+  texte: tr(
     'Meubles, machines, stock de boutique : quand le kilo coûte trop cher, le conteneur prend le relais. Facturé au mètre cube, de Guangzhou jusqu’à notre entrepôt de Madina.',
-  arriveeTitre: 'Arrivé à Conakry',
-  arriveeDetail: 'Dédouanement, puis retrait à l’entrepôt de Madina',
-  description: 'Route maritime de Guangzhou à Conakry par le Cap de Bonne-Espérance',
+  ),
+  arriveeTitre: tr('Arrivé à Conakry'),
+  arriveeDetail: tr('Dédouanement, puis retrait à l’entrepôt de Madina'),
+  description: tr('Route maritime de Guangzhou à Conakry par le Cap de Bonne-Espérance'),
 };

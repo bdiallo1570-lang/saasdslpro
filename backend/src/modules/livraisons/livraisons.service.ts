@@ -184,7 +184,8 @@ export async function depart(colisId: string, input: DepartInput, userId: string
       create: { colisId, corridor, ...depart },
       update: depart,
     });
-    await tx.colis.update({ where: { id: colisId }, data: { status: 'EN_LIVRAISON' } });
+    const { count } = await tx.colis.updateMany({ where: { id: colisId, status: 'DISPONIBLE_ENTREPOT' }, data: { status: 'EN_LIVRAISON' } });
+    if (count === 0) throw new LivraisonError('Ce colis vient déjà d’être mis à jour : actualisez la page.', 409);
     // Nouveau transporteur : ajouté à la liste du corridor pour les prochains envois
     if (!connu) {
       await tx.corridorProfil.update({
@@ -228,7 +229,8 @@ export async function livrer(colisId: string, input: LivreInput, userId: string)
       where: { colisId },
       data: { livreAt: input.dateLivraison ?? new Date(), livreParId: userId, note: input.note || null },
     });
-    await tx.colis.update({ where: { id: colisId }, data: { status: 'LIVRE' } });
+    const { count } = await tx.colis.updateMany({ where: { id: colisId, status: 'EN_LIVRAISON' }, data: { status: 'LIVRE' } });
+    if (count === 0) throw new LivraisonError('Ce colis vient déjà d’être mis à jour : actualisez la page.', 409);
     await tx.auditLog.create({
       data: {
         userId,

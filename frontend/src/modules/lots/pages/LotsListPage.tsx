@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -27,8 +28,8 @@ export default function LotsListPage() {
   const { espace, voie } = useEspace();
   const maritime = voie === 'MARITIME';
   const { user } = useAuth();
-  // Bilan de rentabilité (GNF) : aérien de la Guinée seulement (le maritime a sa rentabilité par période)
-  const peutVoirRapport = hasPermission(user?.role, 'finance:read_margins') && espace === 'GN' && !maritime;
+  // Rapport PDF du lot ou du conteneur : tous les espaces, aérien et maritime (montants dans la devise du lot)
+  const peutVoirRapport = hasPermission(user?.role, 'finance:read_margins');
   const [lots, setLots] = useState<Lot[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -81,9 +82,11 @@ export default function LotsListPage() {
   return (
     <AppShell>
       <PageHeader
-        title={maritime ? 'Conteneurs groupés' : 'Gestion des lots / Manifeste aérien'}
+        title={maritime ? tr('Conteneurs groupés') : tr('Gestion des lots / Manifeste aérien')}
         description={
-          maritime ? 'Un conteneur regroupe les colis maritimes de plusieurs clients, de Guangzhou au port.' : undefined
+          maritime
+            ? tr('Un conteneur regroupe les colis maritimes de plusieurs clients, de Guangzhou au port.')
+            : undefined
         }
       />
 
@@ -93,36 +96,36 @@ export default function LotsListPage() {
             <>
               <div className="flex-1">
                 <Input
-                  label="Nouveau conteneur — n° (optionnel)"
+                  label={tr('Nouveau conteneur — n° (optionnel)')}
                   type="text"
                   value={numeroConteneur}
                   onChange={(e) => setNumeroConteneur(e.target.value.toUpperCase())}
-                  placeholder="Ex : MSCU1234567"
+                  placeholder={tr('Ex : MSCU1234567')}
                 />
               </div>
               <div className="flex-1">
                 <Input
-                  label="Navire (optionnel)"
+                  label={tr('Navire (optionnel)')}
                   type="text"
                   value={navire}
                   onChange={(e) => setNavire(e.target.value)}
-                  placeholder="Ex : MSC Aurora"
+                  placeholder={tr('Ex : MSC Aurora')}
                 />
               </div>
             </>
           ) : (
             <div className="flex-1">
               <Input
-                label="Nouveau lot — numéro de vol (optionnel)"
+                label={tr('Nouveau lot — numéro de vol (optionnel)')}
                 type="text"
                 value={flightNumber}
                 onChange={(e) => setFlightNumber(e.target.value)}
-                placeholder="Ex : CZ6043"
+                placeholder={tr('Ex : CZ6043')}
               />
             </div>
           )}
           <Button variant="cargo" loading={creating} onClick={handleCreateLot}>
-            {maritime ? '+ Créer un conteneur' : '+ Créer un lot'}
+            {maritime ? tr('+ Créer un conteneur') : tr('+ Créer un lot')}
           </Button>
         </div>
       </Card>
@@ -135,7 +138,7 @@ export default function LotsListPage() {
         </Card>
       ) : lots.length === 0 ? (
         <p className="text-slate-400 text-sm">
-          {maritime ? 'Aucun conteneur pour le moment.' : 'Aucun lot pour le moment.'}
+          {maritime ? tr('Aucun conteneur pour le moment.') : tr('Aucun lot pour le moment.')}
         </p>
       ) : (
         <motion.div
@@ -163,12 +166,15 @@ export default function LotsListPage() {
                 <div>
                   <p className="font-medium text-night-800 dark:text-slate-100">{lot.lotNumber}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {maritime
-                      ? [lot.numeroConteneur ?? 'Conteneur à renseigner', lot.navire].filter(Boolean).join(' · ')
-                      : lot.flightNumber
-                        ? `Vol ${lot.flightNumber}`
-                        : 'Vol non assigné'}{' '}
-                    · {lot._count?.colis ?? 0} colis
+                    {trx(
+                      '{0} · {1} colis',
+                      maritime
+                        ? [lot.numeroConteneur ?? tr('Conteneur à renseigner'), lot.navire].filter(Boolean).join(' · ')
+                        : lot.flightNumber
+                          ? tr('Vol {0}', lot.flightNumber)
+                          : tr('Vol non assigné'),
+                      lot._count?.colis ?? 0,
+                    )}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -180,7 +186,7 @@ export default function LotsListPage() {
                       onClick={(e) => handleExportRapport(e, lot)}
                     >
                       <FileDown size={14} className="mr-1.5" />
-                      Rapport
+                      {tr('Rapport')}
                     </Button>
                   )}
                   <Badge tone={STATUS_TONE[lot.status]}>{libelleStatutLot(lot.status, espace, lot.transport)}</Badge>

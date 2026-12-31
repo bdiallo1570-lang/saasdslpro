@@ -1,6 +1,9 @@
 import { Request, Response } from 'express';
 import * as rentabiliteService from './rentabilite.service';
-import { generateLotBalanceReportPdf } from '@/lib/pdf/lotBalanceReport';
+import type { CorridorCode } from '@prisma/client';
+import { generateRapportLotPdf } from '@/lib/pdf/lotBalanceReport';
+import { getRapportLot } from '../rapport/rapportLot.service';
+import { getProfil } from '@/modules/corridors/corridors.service';
 import { handleError } from '@/lib/errors';
 
 export async function getRentabiliteHandler(req: Request, res: Response) {
@@ -14,17 +17,14 @@ export async function getRentabiliteHandler(req: Request, res: Response) {
 
 export async function downloadBilanPdfHandler(req: Request, res: Response) {
   try {
-    const rentabilite = await rentabiliteService.getRentabiliteLot(req.params.lotId);
-    // Rapport rédigé en GNF : lots de la Guinée seulement
-    if (rentabilite.devise !== 'GNF') {
-      return res
-        .status(400)
-        .json({ success: false, data: null, error: 'Le rapport PDF n’est disponible que pour les lots de la Guinée.' });
-    }
-    const pdfBuffer = await generateLotBalanceReportPdf(rentabilite);
+    // Rapport complet du lot (ou du conteneur), dans sa devise : fiche, chiffres clés, clients,
+    // colis et dépenses (voir lib/pdf/lotBalanceReport.ts)
+    const rapport = await getRapportLot(req.params.lotId);
+    const profil = await getProfil(rapport.lot.corridor as CorridorCode);
+    const pdfBuffer = await generateRapportLotPdf(rapport, { nom: profil.nom, fuseau: profil.fuseau });
 
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="bilan-${rentabilite.lotNumber}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="rapport-${rapport.lot.numero}.pdf"`);
     return res.send(pdfBuffer);
   } catch (error) {
     return handleError(res, error);

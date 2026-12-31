@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { ClientPicker } from '@/modules/clients/components/ClientPicker';
@@ -17,31 +18,44 @@ const DIMENSIONS = ['longueur', 'largeur', 'hauteur'] as const;
 // l'enregistrement d'un colis (trois dimensions ou aucune, prix négocié plafonné)
 const schema = z
   .object({
-    description: texteRequis('La description est requise.', 2),
-    poids: nombrePositif('Le poids réel doit être supérieur à 0.'),
-    longueur: nombrePositifFacultatif('La longueur doit être supérieure à 0.'),
-    largeur: nombrePositifFacultatif('La largeur doit être supérieure à 0.'),
-    hauteur: nombrePositifFacultatif('La hauteur doit être supérieure à 0.'),
+    description: texteRequis(tr('La description est requise.'), 2),
+    poids: nombrePositif(tr('Le poids réel doit être supérieur à 0.')),
+    longueur: nombrePositifFacultatif(tr('La longueur doit être supérieure à 0.')),
+    largeur: nombrePositifFacultatif(tr('La largeur doit être supérieure à 0.')),
+    hauteur: nombrePositifFacultatif(tr('La hauteur doit être supérieure à 0.')),
     categorie: z.string(),
     prixNegocie: z.string(),
     tarifStandard: z.number().nullable(),
     date: z.string(),
-    motif: z.string().trim().min(3, 'Indiquez le motif de la modification (3 caractères minimum).'),
+    motif: z.string().trim().min(3, tr('Indiquez le motif de la modification (3 caractères minimum).')),
   })
   .superRefine((d, ctx) => {
     const manquantes = DIMENSIONS.filter((k) => d[k] === undefined);
     if (manquantes.length > 0 && manquantes.length < 3) {
-      ctx.addIssue({ code: 'custom', path: [manquantes[0]], message: 'Renseignez les trois dimensions, ou aucune.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: [manquantes[0]],
+        message: tr('Renseignez les trois dimensions, ou aucune.'),
+      });
     }
     if (d.categorie === 'GROS_VOLUME') {
       const prix = Number(d.prixNegocie.replace(',', '.'));
-      if (!(prix > 0)) ctx.addIssue({ code: 'custom', path: ['prixNegocie'], message: 'Indiquez le prix négocié au kilo.' });
+      if (!(prix > 0))
+        ctx.addIssue({ code: 'custom', path: ['prixNegocie'], message: tr('Indiquez le prix négocié au kilo.') });
       else if (d.tarifStandard && prix > d.tarifStandard) {
-        ctx.addIssue({ code: 'custom', path: ['prixNegocie'], message: 'Le prix négocié ne peut pas dépasser le tarif Standard.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['prixNegocie'],
+          message: tr('Le prix négocié ne peut pas dépasser le tarif Standard.'),
+        });
       }
     }
     if (d.date && new Date(d.date).getTime() > Date.now() + 60_000) {
-      ctx.addIssue({ code: 'custom', path: ['date'], message: 'La date de réception ne peut pas être dans le futur.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['date'],
+        message: tr('La date de réception ne peut pas être dans le futur.'),
+      });
     }
   });
 
@@ -163,7 +177,7 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
     setSaving(true);
     try {
       const updated = await modifierColis(colis.trackingId, { ...changements, motif: motif.trim() });
-      notify.success('Modification enregistrée dans l’historique du colis.');
+      notify.success(tr('Modification enregistrée dans l’historique du colis.'));
       setMotif('');
       onUpdated(updated);
     } catch (err) {
@@ -183,19 +197,20 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
     <div className="space-y-4">
       {paye && (
         <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-          Un paiement a déjà été enregistré : seules la description et la date de réception peuvent encore être
-          modifiées.
+          {tr(
+            'Un paiement a déjà été enregistré : seules la description et la date de réception peuvent encore être modifiées.',
+          )}
         </p>
       )}
 
       <div>
         <p className="mb-1.5 flex items-center justify-between text-sm font-medium text-night-700 dark:text-slate-300">
-          Client {clientVerrouille && verrou}
+          {trx('Client {0}', clientVerrouille && verrou)}
         </p>
         {clientVerrouille ? (
           <p className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-500 dark:border-night-600 dark:text-slate-400">
             {colis.client.fullName} ({colis.client.clientCode})
-            {!paye && colis.facture ? ` · déjà sur la facture ${colis.facture.factureNumber}` : ''}
+            {!paye && colis.facture ? ' ' + tr('· déjà sur la facture {0}', colis.facture.factureNumber) : ''}
           </p>
         ) : (
           <ClientPicker selectedClient={client} onSelect={setClient} />
@@ -203,7 +218,7 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
       </div>
 
       <Textarea
-        label="Description"
+        label={tr('Description')}
         rows={2}
         value={description}
         error={erreurs.description}
@@ -216,7 +231,7 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
       <fieldset disabled={paye} className="space-y-4 disabled:opacity-60">
         <div className="grid grid-cols-2 gap-3">
           <Input
-            label="Poids réel (kg)"
+            label={tr('Poids réel (kg)')}
             type="number"
             step="0.01"
             min="0.01"
@@ -228,23 +243,23 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
             }}
           />
           <Select
-            label="Catégorie"
+            label={tr('Catégorie')}
             value={categorie}
             onChange={(e) => {
               setCategorie(e.target.value as Categorie);
               effacer('prixNegocie');
             }}
           >
-            <option value="STANDARD">Standard</option>
-            <option value="RISQUE">Sensible / à risque</option>
-            <option value="GROS_VOLUME">Gros volume</option>
-            {colis.categorieTarif === 'PERSONNALISE' && <option value="PERSONNALISE">Personnalisé</option>}
+            <option value="STANDARD">{tr('Standard')}</option>
+            <option value="RISQUE">{tr('Sensible / à risque')}</option>
+            <option value="GROS_VOLUME">{tr('Gros volume')}</option>
+            {colis.categorieTarif === 'PERSONNALISE' && <option value="PERSONNALISE">{tr('Personnalisé')}</option>}
           </Select>
         </div>
         {categorie === 'GROS_VOLUME' && (
           <div>
             <Input
-              label="Prix négocié (GNF/kg)"
+              label={tr('Prix négocié (GNF/kg)')}
               type="number"
               min="1"
               value={prixNegocie}
@@ -255,21 +270,26 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
               }}
             />
             {tarifDuJour !== null && (
-              <p className={`mt-1 text-xs ${depassePlafond ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`}>
-                Tarif Standard : {formatNumber(tarifDuJour)} GNF/kg
-                {depassePlafond ? ' · le prix négocié ne peut pas le dépasser' : ''}
+              <p
+                className={`mt-1 text-xs ${depassePlafond ? 'text-red-600 dark:text-red-400' : 'text-slate-600 dark:text-slate-400'}`}
+              >
+                {trx(
+                  'Tarif Standard : {0} GNF/kg{1}',
+                  formatNumber(tarifDuJour),
+                  depassePlafond ? ' ' + tr('· le prix négocié ne peut pas le dépasser') : '',
+                )}
               </p>
             )}
           </div>
         )}
         <div>
-          <p className="mb-1.5 text-sm font-medium text-night-700 dark:text-slate-300">Dimensions (cm)</p>
+          <p className="mb-1.5 text-sm font-medium text-night-700 dark:text-slate-300">{tr('Dimensions (cm)')}</p>
           <div className="grid grid-cols-3 gap-2">
             <Input
               type="number"
               min="0"
-              placeholder="Longueur"
-              aria-label="Longueur (cm)"
+              placeholder={tr('Longueur')}
+              aria-label={tr('Longueur (cm)')}
               aria-invalid={erreurDimensions ? true : undefined}
               className={erreurDimensions ? 'border-red-400' : ''}
               value={longueur}
@@ -281,8 +301,8 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
             <Input
               type="number"
               min="0"
-              placeholder="Largeur"
-              aria-label="Largeur (cm)"
+              placeholder={tr('Largeur')}
+              aria-label={tr('Largeur (cm)')}
               aria-invalid={erreurDimensions ? true : undefined}
               className={erreurDimensions ? 'border-red-400' : ''}
               value={largeur}
@@ -294,8 +314,8 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
             <Input
               type="number"
               min="0"
-              placeholder="Hauteur"
-              aria-label="Hauteur (cm)"
+              placeholder={tr('Hauteur')}
+              aria-label={tr('Hauteur (cm)')}
               aria-invalid={erreurDimensions ? true : undefined}
               className={erreurDimensions ? 'border-red-400' : ''}
               value={hauteur}
@@ -314,7 +334,7 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
       </fieldset>
 
       <Input
-        label="Date de réception"
+        label={tr('Date de réception')}
         type="datetime-local"
         value={date}
         error={erreurs.date}
@@ -326,31 +346,25 @@ export function ModifierColisForm({ colis, onUpdated }: Props) {
 
       {!paye && montantApercu !== montantInitial && (
         <p className="rounded-lg bg-cargo-500/10 px-3 py-2 text-sm text-night-800 dark:text-slate-200">
-          Montant : {formatNumber(montantInitial)} →{' '}
+          {trx('Montant : {0} →', formatNumber(montantInitial))}{' '}
           <span className="font-semibold">{formatNumber(montantApercu)} GNF</span>
-          {colis.facture ? ' (la facture et le solde du client seront ajustés)' : ''}
+          {colis.facture ? ' ' + tr('(la facture et le solde du client seront ajustés)') : ''}
         </p>
       )}
 
       <Input
-        label="Motif de la modification (obligatoire)"
+        label={tr('Motif de la modification (obligatoire)')}
         value={motif}
         error={erreurs.motif}
         onChange={(e) => {
           setMotif(e.target.value);
           effacer('motif');
         }}
-        placeholder="Ex : erreur de pesée, mauvais client sélectionné"
+        placeholder={tr('Ex : erreur de pesée, mauvais client sélectionné')}
       />
 
-      <Button
-        variant="cargo"
-        fullWidth
-        loading={saving}
-        disabled={!aDesChangements}
-        onClick={enregistrer}
-      >
-        {aDesChangements ? 'Enregistrer la modification' : 'Aucune modification'}
+      <Button variant="cargo" fullWidth loading={saving} disabled={!aDesChangements} onClick={enregistrer}>
+        {aDesChangements ? tr('Enregistrer la modification') : tr('Aucune modification')}
       </Button>
     </div>
   );

@@ -1,8 +1,10 @@
+import { tr } from '@/lib/i18n';
 import { useState, useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Client, searchClients, createClient } from '../clients.api';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { useValidation } from '@/lib/validation';
+import { ChampLangue, LangueClient } from './ChampLangue';
 import { schemaClient } from '../clientSchema';
 import { Button, notify } from '@/ui';
 
@@ -24,6 +26,8 @@ const FIELD_BASE_SM =
   'transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-sky-400/50 focus:border-sky-400 ' +
   'dark:border-night-600 dark:bg-night-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400';
 
+const CLIENT_VIDE = { fullName: '', phoneGn: '', phoneWhatsapp: '', langue: 'fr' as LangueClient };
+
 // Recherche/création rapide de client — utilisé dans le formulaire de réception Chine.
 export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerProps) {
   const [query, setQuery] = useState('');
@@ -32,7 +36,7 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
   const [showDropdown, setShowDropdown] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [newClient, setNewClient] = useState({ fullName: '', phoneGn: '', phoneWhatsapp: '' });
+  const [newClient, setNewClient] = useState(CLIENT_VIDE);
   const { erreurs, valider, effacer } = useValidation(schemaClient);
   const debounceRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -63,11 +67,11 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
     try {
       const client = await createClient(newClient);
       onSelect(client);
-      notify.success('Client créé avec succès.');
+      notify.success(tr('Client créé avec succès.'));
       setShowCreateForm(false);
       setShowDropdown(false);
       setQuery('');
-      setNewClient({ fullName: '', phoneGn: '', phoneWhatsapp: '' });
+      setNewClient(CLIENT_VIDE);
     } catch (err) {
       // Auparavant silencieux : un refus du serveur ne laissait aucun message
       notify.error(extractErrorMessage(err));
@@ -88,7 +92,7 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
           onClick={() => onSelect(null as unknown as Client)}
           className="text-xs text-sky-600 dark:text-sky-400 hover:underline"
         >
-          Changer
+          {tr('Changer')}
         </button>
       </div>
     );
@@ -104,8 +108,8 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
           setShowDropdown(true);
         }}
         onFocus={() => setShowDropdown(true)}
-        placeholder="Rechercher un client (nom, code, téléphone)…"
-        aria-label="Rechercher un client"
+        placeholder={tr('Rechercher un client (nom, code, téléphone)…')}
+        aria-label={tr('Rechercher un client')}
         aria-invalid={erreur ? true : undefined}
         className={`${FIELD_BASE} ${erreur ? 'border-red-400' : ''}`}
       />
@@ -119,7 +123,7 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
             transition={{ duration: 0.15 }}
             className="absolute z-10 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg dark:bg-night-800 dark:border-night-600 max-h-64 overflow-y-auto"
           >
-            {loading && <div className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">Recherche…</div>}
+            {loading && <div className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">{tr('Recherche…')}</div>}
 
             {!loading &&
               results.map((client) => (
@@ -149,7 +153,7 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
                 }}
                 className="w-full text-left px-3 py-2 text-sm text-sky-600 dark:text-sky-400 hover:bg-sky-50 dark:hover:bg-sky-500/10"
               >
-                + Créer un nouveau client
+                {tr('+ Créer un nouveau client')}
               </button>
             )}
 
@@ -158,8 +162,8 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
                 <div>
                   <input
                     type="text"
-                    placeholder="Nom complet *"
-                    aria-label="Nom complet"
+                    placeholder={tr('Nom complet *')}
+                    aria-label={tr('Nom complet')}
                     aria-invalid={erreurs.fullName ? true : undefined}
                     value={newClient.fullName}
                     onChange={(e) => {
@@ -177,8 +181,8 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
                 <div>
                   <input
                     type="tel"
-                    placeholder="Téléphone Guinée (+224…)"
-                    aria-label="Téléphone Guinée (+224…)"
+                    placeholder={tr('Téléphone Guinée (+224…)')}
+                    aria-label={tr('Téléphone Guinée (+224…)')}
                     aria-invalid={erreurs.phoneGn ? true : undefined}
                     value={newClient.phoneGn}
                     onChange={(e) => {
@@ -212,6 +216,7 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
                     </p>
                   )}
                 </div>
+                <ChampLangue value={newClient.langue} onChange={(langue) => setNewClient((c) => ({ ...c, langue }))} />
                 <div className="flex gap-2">
                   <Button
                     type="button"
@@ -222,10 +227,10 @@ export function ClientPicker({ selectedClient, onSelect, erreur }: ClientPickerP
                     onClick={handleCreate}
                     className="flex-1"
                   >
-                    {creating ? 'Création…' : 'Créer'}
+                    {creating ? tr('Création…') : tr('Créer')}
                   </Button>
                   <Button type="button" variant="ghost" size="sm" onClick={() => setShowCreateForm(false)}>
-                    Annuler
+                    {tr('Annuler')}
                   </Button>
                 </div>
               </div>

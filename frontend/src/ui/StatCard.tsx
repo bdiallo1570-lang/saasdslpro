@@ -62,10 +62,16 @@ export function StatCard({
             </div>
           )}
         </div>
-        <p className={`relative mt-3 text-2xl font-bold tabular-nums tracking-tight ${TONE_TEXT[tone]}`}>
-          <StatCounter value={value} formatter={formatter} duration={1.4} />
-          {suffix && <span className="text-base font-medium ml-1 dark:opacity-70">{suffix}</span>}
-        </p>
+        {/* Taille liée à la largeur de la carte (cqi) et devise qui passe à la ligne : un grand montant
+            n'est jamais coupé, même à deux cartes par rangée sur téléphone */}
+        <div className="relative mt-3 [container-type:inline-size]">
+          <p
+            className={`flex flex-wrap items-baseline gap-x-1 text-[clamp(1rem,14cqi,1.5rem)] font-bold leading-[1.35] tabular-nums tracking-tight ${TONE_TEXT[tone]}`}
+          >
+            <StatCounter value={value} formatter={formatter} duration={1.4} />
+            {suffix && <span className="text-[0.67em] font-medium dark:opacity-70">{suffix}</span>}
+          </p>
+        </div>
       </Spotlight>
     </Card>
   );

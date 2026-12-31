@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
@@ -60,15 +61,13 @@ export function LotsAReglerTab() {
   return (
     <Card className="overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-        <h2 className="font-medium text-night-800 dark:text-slate-100">
-          Lots à régler ({groupes.length})
-        </h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100">{trx('Lots à régler ({0})', groupes.length)}</h2>
       </div>
       {loading ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
       ) : groupes.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
-          Aucun colis facturé pour le moment.
+          {tr('Aucun colis facturé pour le moment.')}
         </p>
       ) : (
         <div className="divide-y divide-slate-100 dark:divide-night-700">
@@ -86,22 +85,27 @@ export function LotsAReglerTab() {
                     </motion.div>
                     <div className="min-w-0">
                       <p className="font-medium text-night-800 dark:text-slate-100 truncate">
-                        {g.lot.lotNumber}
-                        {g.lot.flightNumber ? ` · Vol ${g.lot.flightNumber}` : ''} — {g.colis.length} colis
+                        {trx(
+                          '{0}{1} — {2} colis',
+                          g.lot.lotNumber,
+                          g.lot.flightNumber ? ' ' + tr('· Vol {0}', g.lot.flightNumber) : '',
+                          g.colis.length,
+                        )}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        Dû : {formatNumber(Math.round(g.dûGnf))} · Payé :{' '}
-                        {formatNumber(Math.round(g.payéGnf))} · Reste :{' '}
-                        {formatNumber(Math.round(g.resteGnf))} GNF
+                        {trx(
+                          'Dû : {0} · Payé : {1} · Reste : {2} GNF',
+                          formatNumber(Math.round(g.dûGnf)),
+                          formatNumber(Math.round(g.payéGnf)),
+                          formatNumber(Math.round(g.resteGnf)),
+                        )}
                       </p>
                     </div>
                   </div>
                   {g.solde ? (
-                    <Badge tone="green">Lot traité</Badge>
+                    <Badge tone="green">{tr('Lot traité')}</Badge>
                   ) : (
-                    <Badge tone="red">
-                      Reste {formatNumber(Math.round(g.resteGnf))} GNF
-                    </Badge>
+                    <Badge tone="red">{trx('Reste {0} GNF', formatNumber(Math.round(g.resteGnf)))}</Badge>
                   )}
                 </button>
 
@@ -125,13 +129,10 @@ export function LotsAReglerTab() {
                             {c.trackingId} — {c.client.fullName}
                           </span>
                           <span className="tabular-nums text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                            {formatNumber(Math.round(c.dûGnf))} /{' '}
-                            {formatNumber(Math.round(c.payéGnf))} /{' '}
+                            {formatNumber(Math.round(c.dûGnf))} / {formatNumber(Math.round(c.payéGnf))} /{' '}
                             {formatNumber(Math.round(c.resteGnf))}
                           </span>
-                          <Badge tone={STATUT_TONE[c.statutPaiement]}>
-                            {STATUT_PAIEMENT_LABELS[c.statutPaiement]}
-                          </Badge>
+                          <Badge tone={STATUT_TONE[c.statutPaiement]}>{STATUT_PAIEMENT_LABELS[c.statutPaiement]}</Badge>
                         </button>
                       ))}
                     </motion.div>
@@ -143,11 +144,7 @@ export function LotsAReglerTab() {
         </div>
       )}
 
-      <ColisActionsModal
-        colis={selectedColis}
-        onClose={() => setSelectedColis(null)}
-        onUpdated={() => refresh()}
-      />
+      <ColisActionsModal colis={selectedColis} onClose={() => setSelectedColis(null)} onUpdated={() => refresh()} />
     </Card>
   );
 }

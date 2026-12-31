@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { listAlertes, Alerte } from '@/modules/alertes/alertes.api';
@@ -38,12 +39,14 @@ export function AlertesTab({ lotId }: AlertesTabProps) {
   return (
     <Card className="overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-        <h2 className="font-medium text-night-800 dark:text-slate-100">Alertes du lot ({alertes.length})</h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100">
+          {trx('Alertes du lot ({0})', alertes.length)}
+        </h2>
       </div>
       {loading ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
       ) : alertes.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Aucune alerte active sur ce lot.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Aucune alerte active sur ce lot.')}</p>
       ) : (
         <motion.div
           variants={listContainer}

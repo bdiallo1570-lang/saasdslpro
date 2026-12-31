@@ -10,6 +10,8 @@ export const createClientSchema = z.object({
   phoneCn: z.string().trim().optional(),
   phoneWhatsapp: z.string().trim().optional(),
   address: z.string().trim().optional(),
+  // Langue de ses documents et messages ; absente = inchangée (français à la création)
+  langue: z.enum(['fr', 'en']).optional(),
 });
 
 export const updateClientSchema = createClientSchema;

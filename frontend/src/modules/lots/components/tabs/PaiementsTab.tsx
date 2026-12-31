@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, useMemo, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown } from 'lucide-react';
@@ -32,11 +33,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // Mêmes règles que le serveur (backend paiements.schema.ts) ; date ni vide ni future
 const schemaPaiement = z.object({
-  montant: nombrePositif('Le montant doit être supérieur à 0.'),
+  montant: nombrePositif(tr('Le montant doit être supérieur à 0.')),
   datePaiement: z
     .string()
-    .min(1, 'La date du paiement est requise.')
-    .refine((d) => d <= today(), 'La date du paiement ne peut pas être dans le futur.'),
+    .min(1, tr('La date du paiement est requise.'))
+    .refine((d) => d <= today(), tr('La date du paiement ne peut pas être dans le futur.')),
 });
 
 interface PaiementsTabProps {
@@ -136,7 +137,7 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
         datePaiement,
         commentaire: commentaire || undefined,
       });
-      notify.success('Paiement enregistré.');
+      notify.success(tr('Paiement enregistré.'));
       if (avertissement) notify.error(avertissement);
       setModalOpen(false);
       setHistoriqueParColis((prev) => {
@@ -155,17 +156,21 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
   return (
     <div className="space-y-6">
       <Button variant="cargo" onClick={openModal}>
-        + Enregistrer un paiement
+        {tr('+ Enregistrer un paiement')}
       </Button>
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-          <h2 className="font-medium text-night-800 dark:text-slate-100">Paiements par client ({groupes.length})</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100">
+            {trx('Paiements par client ({0})', groupes.length)}
+          </h2>
         </div>
         {loading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : groupes.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Aucun colis facturé pour ce lot.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
+            {tr('Aucun colis facturé pour ce lot.')}
+          </p>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-night-700">
             {groupes.map((g) => {
@@ -182,11 +187,15 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                       </motion.div>
                       <div className="min-w-0">
                         <p className="font-medium text-night-800 dark:text-slate-100 truncate">
-                          {g.client.fullName} — {g.colis.length} colis
+                          {trx('{0} — {1} colis', g.client.fullName, g.colis.length)}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          Dû : {formatNumber(Math.round(g.dûGnf))} · Payé : {formatNumber(Math.round(g.payéGnf))} ·
-                          Reste : {formatNumber(Math.round(g.resteGnf))}
+                          {trx(
+                            'Dû : {0} · Payé : {1} · Reste : {2}',
+                            formatNumber(Math.round(g.dûGnf)),
+                            formatNumber(Math.round(g.payéGnf)),
+                            formatNumber(Math.round(g.resteGnf)),
+                          )}
                         </p>
                       </div>
                     </div>
@@ -196,11 +205,11 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                       // ET payé). C'est la confusion qui a fait apparaître un client n'ayant
                       // rien payé comme "Soldé" alors que son colis n'avait simplement pas
                       // encore de facture.
-                      <Badge tone="slate">Non facturé</Badge>
+                      <Badge tone="slate">{tr('Non facturé')}</Badge>
                     ) : g.resteGnf > 0 ? (
-                      <Badge tone="red">Reste dû</Badge>
+                      <Badge tone="red">{tr('Reste dû')}</Badge>
                     ) : (
-                      <Badge tone="green">Soldé</Badge>
+                      <Badge tone="green">{tr('Soldé')}</Badge>
                     )}
                   </button>
 
@@ -232,13 +241,13 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                               <div className="mt-2 pl-3 border-l-2 border-slate-200 dark:border-night-600 space-y-1">
                                 {(historiqueParColis[c.colisId] ?? []).length === 0 ? (
                                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    Aucun paiement enregistré.
+                                    {tr('Aucun paiement enregistré.')}
                                   </p>
                                 ) : (
                                   historiqueParColis[c.colisId].map((p) => (
                                     <div key={p.id} className="flex items-center justify-between text-xs gap-2">
                                       <span className="text-slate-500 dark:text-slate-400">
-                                        {new Date(p.createdAt).toLocaleDateString('fr-FR')} ·{' '}
+                                        {new Date(p.createdAt).toLocaleDateString(LOCALE)} ·{' '}
                                         {MODE_PAIEMENT_LABELS[p.method]}
                                       </span>
                                       <span className="tabular-nums font-medium text-night-700 dark:text-slate-200">
@@ -249,7 +258,7 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                                           onClick={() => downloadRecuPaiement(p.id)}
                                           className="text-sky-600 dark:text-sky-400 hover:underline"
                                         >
-                                          Reçu
+                                          {tr('Reçu')}
                                         </button>
                                         <SendToClientButton type="recu" id={p.id} appearance="link" />
                                       </span>
@@ -273,14 +282,14 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Enregistrer un paiement"
+        title={tr('Enregistrer un paiement')}
         maxWidthClassName="max-w-md"
       >
         {!selectedColis ? (
           <div className="space-y-3">
             <Input
               type="text"
-              placeholder="Rechercher un colis (n° ou nom client)…"
+              placeholder={tr('Rechercher un colis (n° ou nom client)…')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -296,7 +305,7 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                   </p>
                   {c.resteAPayerGnf !== undefined && (
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Reste à payer : {formatNumber(Math.round(c.resteAPayerGnf))} GNF
+                      {trx('Reste à payer : {0} GNF', formatNumber(Math.round(c.resteAPayerGnf)))}
                     </p>
                   )}
                 </button>
@@ -310,29 +319,29 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                 {selectedColis.trackingId} — {selectedColis.client.fullName}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                Dû :{' '}
-                {selectedColis.montantDuGnf !== undefined ? formatNumber(Math.round(selectedColis.montantDuGnf)) : '—'}{' '}
-                · Déjà payé :{' '}
-                {selectedColis.montantPayeGnf !== undefined
-                  ? formatNumber(Math.round(selectedColis.montantPayeGnf))
-                  : '—'}{' '}
-                · Reste :{' '}
-                {selectedColis.resteAPayerGnf !== undefined
-                  ? formatNumber(Math.round(selectedColis.resteAPayerGnf))
-                  : '—'}
+                {trx(
+                  'Dû : {0} · Déjà payé : {1} · Reste : {2}',
+                  selectedColis.montantDuGnf !== undefined ? formatNumber(Math.round(selectedColis.montantDuGnf)) : '—',
+                  selectedColis.montantPayeGnf !== undefined
+                    ? formatNumber(Math.round(selectedColis.montantPayeGnf))
+                    : '—',
+                  selectedColis.resteAPayerGnf !== undefined
+                    ? formatNumber(Math.round(selectedColis.resteAPayerGnf))
+                    : '—',
+                )}
               </p>
               <button
                 type="button"
                 onClick={() => setSelectedColis(null)}
                 className="text-xs text-sky-600 dark:text-sky-400 hover:underline mt-1"
               >
-                Changer de colis
+                {tr('Changer de colis')}
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <Input
-                label="Montant"
+                label={tr('Montant')}
                 type="number"
                 inputMode="numeric"
                 min="0.01"
@@ -345,13 +354,13 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
                   v.effacer('montant');
                 }}
               />
-              <Select label="Devise" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              <Select label={tr('Devise')} value={currency} onChange={(e) => setCurrency(e.target.value)}>
                 <option value="GNF">GNF</option>
               </Select>
             </div>
             {currency !== 'GNF' && (
               <Input
-                label="Taux vers GNF"
+                label={tr('Taux vers GNF')}
                 type="number"
                 inputMode="numeric"
                 min="0.000001"
@@ -365,11 +374,15 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
               Number(montant) > selectedColis.resteAPayerGnf &&
               selectedColis.resteAPayerGnf > 0 && (
                 <p className="text-xs text-amber-600 dark:text-amber-400">
-                  Le montant saisi dépasse le reste à payer — l'excédent sera enregistré comme trop-perçu.
+                  {tr("Le montant saisi dépasse le reste à payer — l'excédent sera enregistré comme trop-perçu.")}
                 </p>
               )}
 
-            <Select label="Mode de paiement" value={method} onChange={(e) => setMethod(e.target.value as ModePaiement)}>
+            <Select
+              label={tr('Mode de paiement')}
+              value={method}
+              onChange={(e) => setMethod(e.target.value as ModePaiement)}
+            >
               {Object.entries(MODE_PAIEMENT_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -377,13 +390,13 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
               ))}
             </Select>
             <Input
-              label="Référence (optionnel)"
+              label={tr('Référence (optionnel)')}
               type="text"
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />
             <Input
-              label="Date"
+              label={tr('Date')}
               type="date"
               required
               max={today()}
@@ -395,14 +408,14 @@ export function PaiementsTab({ lotId, lotColis }: PaiementsTabProps) {
               }}
             />
             <Input
-              label="Commentaire (optionnel)"
+              label={tr('Commentaire (optionnel)')}
               type="text"
               value={commentaire}
               onChange={(e) => setCommentaire(e.target.value)}
             />
 
             <Button type="submit" variant="cargo" fullWidth size="lg" loading={submitting}>
-              Enregistrer le paiement
+              {tr('Enregistrer le paiement')}
             </Button>
           </form>
         )}

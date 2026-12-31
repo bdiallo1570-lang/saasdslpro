@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { Colis } from '@/modules/colis/colis.api';
 
@@ -25,25 +26,25 @@ export interface Lot {
 }
 
 export const LOT_STATUS_LABELS: Record<LotStatus, string> = {
-  EN_RECEPTION: 'En réception',
-  FERME: 'Fermé',
-  ENVOLE: 'Envolé',
-  ARRIVE: 'Arrivé',
-  EN_DEDOUANEMENT: 'En dédouanement',
-  EN_ENTREPOT: 'En entrepôt',
-  CLOTURE: 'Clôturé',
+  EN_RECEPTION: tr('En réception'),
+  FERME: tr('Fermé'),
+  ENVOLE: tr('Envolé'),
+  ARRIVE: tr('Arrivé'),
+  EN_DEDOUANEMENT: tr('En dédouanement'),
+  EN_ENTREPOT: tr('En entrepôt'),
+  CLOTURE: tr('Clôturé'),
 };
 
 // Libellés d'un conteneur (voie maritime) : le voyage se fait en mer, l'arrivée au port
 const LIBELLES_CONTENEUR: Partial<Record<LotStatus, string>> = {
-  ENVOLE: 'En mer',
-  ARRIVE: 'Arrivé au port',
+  ENVOLE: tr('En mer'),
+  ARRIVE: tr('Arrivé au port'),
 };
 
 // Libellé du statut d'un lot selon l'espace (hors Guinée, « En entrepôt » = « Prêt à livrer ») et sa voie
 export function libelleStatutLot(status: LotStatus, espace: string, transport?: string | null) {
   if (transport === 'MARITIME' && LIBELLES_CONTENEUR[status]) return LIBELLES_CONTENEUR[status]!;
-  return espace !== 'GN' && status === 'EN_ENTREPOT' ? 'Prêt à livrer' : LOT_STATUS_LABELS[status];
+  return espace !== 'GN' && status === 'EN_ENTREPOT' ? tr('Prêt à livrer') : LOT_STATUS_LABELS[status];
 }
 
 // Adresse de la liste des lots (ou d'un lot) de l'espace : lots aériens, ou conteneurs de l'onglet Maritime
@@ -98,7 +99,8 @@ export async function setLotFlightInfo(
   return res.data.data!;
 }
 
-export async function updateLotStatus(lotId: string, status: LotStatus): Promise<Lot> {
-  const res = await apiClient.patch<ApiResponse<Lot>>(`/lots/${lotId}/status`, { status });
+export async function updateLotStatus(lotId: string, status: LotStatus): Promise<Lot & { avertissement?: string }> {
+  // avertissement : lot bien passé, mais des factures n'ont pas pu être créées (avec la raison)
+  const res = await apiClient.patch<ApiResponse<Lot & { avertissement?: string }>>(`/lots/${lotId}/status`, { status });
   return res.data.data!;
 }

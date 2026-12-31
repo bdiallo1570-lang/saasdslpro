@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Eye } from 'lucide-react';
 import { Badge, Button, Input, Select, Textarea, notify } from '@/ui';
@@ -18,7 +19,7 @@ import {
 
 // Règlement d'un colis des corridors Europe, États-Unis, Canada (onglet « Paiement » du colis, page
 // Livraisons) : avant la facture, le client verse des acomptes dès la réception à Guangzhou (plafond :
-// estimation fret + dédouanement d'un colis maritime + livraison + taxe) ; ils sont déduits de la facture
+// estimation fret, dédouanement inclus en maritime, + livraison + taxe) ; ils sont déduits de la facture
 // émise à l'arrivée du lot ou du conteneur, sur
 // laquelle se font ensuite les paiements suivants. Chaque versement a son reçu.
 
@@ -28,7 +29,7 @@ const aujourdhui = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const dateCourte = (d: string) =>
-  new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  new Date(d).toLocaleDateString(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 interface ReglementColisProps {
   // Corridors hors Guinée, et la Guinée pour ses colis maritimes (en USD)
@@ -65,14 +66,15 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
   }, [charger]);
 
   if (erreurChargement) return <p className="text-sm text-red-600 dark:text-red-400">{erreurChargement}</p>;
-  if (!r) return <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>;
+  if (!r) return <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Chargement…')}</p>;
 
   const facture = r.facture;
 
   async function valider() {
     const m = nombre(valeur);
-    if (!(m > 0)) return setErreur('Le montant doit être supérieur à 0.');
-    if (m > r!.reste + 0.001) return setErreur(`Pas plus que le reste à payer (${montant(r!.reste, r!.devise)}).`);
+    if (!(m > 0)) return setErreur(tr('Le montant doit être supérieur à 0.'));
+    if (m > r!.reste + 0.001)
+      return setErreur(tr('Pas plus que le reste à payer ({0}).', montant(r!.reste, r!.devise)));
     setSaving(true);
     try {
       const input = {
@@ -86,7 +88,7 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
       setRecu(p);
       setReference('');
       setCommentaire('');
-      notify.success(`${facture ? 'Paiement' : 'Acompte'} enregistré — reçu ${p.numero}`);
+      notify.success(tr('{0} enregistré — reçu {1}', facture ? tr('Paiement') : tr('Acompte'), p.numero));
       await charger();
       onPaid?.();
     } catch (err) {
@@ -111,31 +113,38 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
         {facture ? (
           <>
             <p className="text-slate-600 dark:text-slate-300">
-              Facture {facture.numero} · total {montant(facture.totalTtc, r.devise)}
+              {trx('Facture {0} · total {1}', facture.numero, montant(facture.totalTtc, r.devise))}
             </p>
             <p className="mt-0.5 font-semibold text-night-900 dark:text-white">
-              {facture.reste > 0 ? `Reste à payer : ${montant(facture.reste, r.devise)}` : 'Facture soldée'}
+              {facture.reste > 0 ? tr('Reste à payer : {0}', montant(facture.reste, r.devise)) : tr('Facture soldée')}
             </p>
           </>
         ) : (
           <>
             <p className="text-slate-600 dark:text-slate-300">
-              Pas encore de facture : elle est émise à l’arrivée du lot, et les acomptes versés en sont déduits.
+              {tr(
+                'Pas encore de facture : elle est émise dès que le colis est entièrement réglé, ou à son arrivée. Les acomptes versés en sont déduits.',
+              )}
             </p>
             <p className="mt-1 tabular-nums text-slate-600 dark:text-slate-300">
-              Estimation : fret {montant(r.estimation.fret, r.devise)}
-              {!!r.estimation.dedouanement && <> + dédouanement {montant(r.estimation.dedouanement, r.devise)}</>}
-              {r.estimation.livraison > 0 && <> + livraison {montant(r.estimation.livraison, r.devise)}</>}
+              {trx(
+                'Estimation : fret{0} {1}',
+                r.colis.transport === 'MARITIME' ? ' ' + tr('(dédouanement inclus)') : '',
+                montant(r.estimation.fret, r.devise),
+              )}
+              {r.estimation.livraison > 0 && <> {trx('+ livraison {0}', montant(r.estimation.livraison, r.devise))}</>}
               {r.estimation.taxe > 0 && (
                 <>
                   {' '}
-                  + {r.estimation.libelleTaxe} {montant(r.estimation.taxe, r.devise)}
+                  + {tr(r.estimation.libelleTaxe)} {montant(r.estimation.taxe, r.devise)}
                 </>
               )}{' '}
               = <strong>{montant(r.estimation.ttc, r.devise)}</strong>
             </p>
             <p className="mt-0.5 font-semibold text-night-900 dark:text-white">
-              {r.reste > 0 ? `Reste à verser : ${montant(r.reste, r.devise)}` : 'Colis entièrement réglé par acompte'}
+              {r.reste > 0
+                ? tr('Reste à verser : {0}', montant(r.reste, r.devise))
+                : tr('Colis entièrement réglé par acompte')}
             </p>
           </>
         )}
@@ -150,14 +159,14 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
                 {dateCourte(v.datePaiement)} · {v.numero} · {METHODE_LABELS[v.methode]}
                 {v.acompte && (
                   <Badge tone="amber" className="ml-2">
-                    Acompte
+                    {tr('Acompte')}
                   </Badge>
                 )}
               </span>
               <span className="flex items-center gap-2">
                 <strong className="tabular-nums text-night-900 dark:text-white">{montant(v.montant, v.devise)}</strong>
                 <Button variant="secondary" size="sm" onClick={() => ouvrirRecu(v.id)}>
-                  <Eye size={14} className="mr-1" /> Reçu
+                  <Eye size={14} className="mr-1" /> {tr('Reçu')}
                 </Button>
               </span>
             </li>
@@ -168,9 +177,9 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
       {recu && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
           <span className="inline-flex items-center gap-2">
-            <CheckCircle2 size={16} /> Reçu {recu.numero} · {montant(recu.montant, recu.devise)}
+            <CheckCircle2 size={16} /> {trx('Reçu {0} · {1}', recu.numero, montant(recu.montant, recu.devise))}
           </span>
-          <SendToClientButton type="crecu" corridor={corridor} id={recu.id} label="Envoyer le reçu au client" />
+          <SendToClientButton type="crecu" corridor={corridor} id={recu.id} label={tr('Envoyer le reçu au client')} />
         </div>
       )}
 
@@ -178,7 +187,7 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
-              label={`${facture ? 'Montant reçu' : 'Acompte reçu'} (${r.devise})`}
+              label={`${facture ? tr('Montant reçu') : tr('Acompte reçu')} (${r.devise})`}
               inputMode="decimal"
               value={valeur}
               error={erreur}
@@ -187,7 +196,11 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
                 setErreur(undefined);
               }}
             />
-            <Select label="Moyen de paiement" value={methode} onChange={(e) => setMethode(e.target.value as Methode)}>
+            <Select
+              label={tr('Moyen de paiement')}
+              value={methode}
+              onChange={(e) => setMethode(e.target.value as Methode)}
+            >
               {(Object.keys(METHODE_LABELS) as Methode[]).map((k) => (
                 <option key={k} value={k}>
                   {METHODE_LABELS[k]}
@@ -195,13 +208,13 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
               ))}
             </Select>
             <Input
-              label="Référence (facultatif)"
-              placeholder="N° de virement, de chèque…"
+              label={tr('Référence (facultatif)')}
+              placeholder={tr('N° de virement, de chèque…')}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
             />
             <Input
-              label="Date du paiement"
+              label={tr('Date du paiement')}
               type="date"
               value={date}
               max={aujourdhui()}
@@ -209,14 +222,14 @@ export function ReglementColis({ corridor, colisId, onPaid }: ReglementColisProp
             />
           </div>
           <Textarea
-            label="Commentaire (facultatif, imprimé sur le reçu)"
+            label={tr('Commentaire (facultatif, imprimé sur le reçu)')}
             rows={2}
             value={commentaire}
             onChange={(e) => setCommentaire(e.target.value)}
           />
           <div className="flex justify-end">
             <Button variant="cargo" loading={saving} onClick={valider}>
-              {facture ? 'Enregistrer le paiement' : 'Enregistrer l’acompte'}
+              {facture ? tr('Enregistrer le paiement') : tr('Enregistrer l’acompte')}
             </Button>
           </div>
         </div>

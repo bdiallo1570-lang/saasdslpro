@@ -1,3 +1,4 @@
+import { tr } from '@/lib/langue';
 import { Router, Request, Response } from 'express';
 import { prisma } from '@/lib/prisma';
 import { asyncHandler } from '@/lib/asyncHandler';
@@ -82,7 +83,7 @@ portailRouter.get(
         reste: Math.max(0, Number(f.totalTtc) - paye),
         colis: f._count.colis,
         token: signDocumentToken('cfacture', f.id),
-        destination: `${DESTINATIONS[f.corridor]}${f.transport === 'MARITIME' ? ' · maritime' : ''}`,
+        destination: `${tr(DESTINATIONS[f.corridor])}${f.transport === 'MARITIME' ? ` ${tr('· maritime')}` : ''}`,
       } as (typeof facturesData)[number]);
       for (const p of f.paiements) {
         recus.push({

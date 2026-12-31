@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 
 // Devis et factures proforma : propositions de prix, sans effet comptable (voir backend
@@ -59,18 +60,18 @@ export interface DevisInput {
 }
 
 export const STATUS_LABELS: Record<DevisStatus, string> = {
-  BROUILLON: 'Brouillon',
-  ENVOYE: 'Envoyé',
-  ACCEPTE: 'Accepté',
-  REFUSE: 'Refusé',
+  BROUILLON: tr('Brouillon'),
+  ENVOYE: tr('Envoyé'),
+  ACCEPTE: tr('Accepté'),
+  REFUSE: tr('Refusé'),
 };
 
 export const LIGNE_LABELS: Record<DevisLigneType, string> = {
-  AERIEN_STANDARD: 'Avion, Cargo Standard',
-  AERIEN_SENSIBLE: 'Avion, Cargo Sensible',
-  AERIEN_GROS_VOLUME: 'Avion, Gros volume (prix négocié)',
-  MARITIME: 'Bateau',
-  LIBRE: 'Ligne libre',
+  AERIEN_STANDARD: tr('Avion, Cargo Standard'),
+  AERIEN_SENSIBLE: tr('Avion, Cargo Sensible'),
+  AERIEN_GROS_VOLUME: tr('Avion, Gros volume (prix négocié)'),
+  MARITIME: tr('Bateau'),
+  LIBRE: tr('Ligne libre'),
 };
 
 export async function listDevis(params: { q?: string; statut?: string }): Promise<Devis[]> {

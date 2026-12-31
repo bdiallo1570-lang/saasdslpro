@@ -1,12 +1,21 @@
 import { Request, Response } from 'express';
-import { prisma } from '@/lib/prisma';
+import { prisma, TxClient } from '@/lib/prisma';
+import { AppError } from '@/lib/errors';
 import {
   canReadPricing,
   computePaiementColis,
   livraisonAutorisee,
   livraisonMaritimeAutorisee,
 } from './colis.presenter';
+import { formatDevise } from '@/lib/pdf/brand';
 import { generateBonSortiePdf } from '@/lib/pdf/bonSortiePdf';
+
+// Double clic ou deux agents : une seule sortie est enregistrée
+async function verrouillerNonLivre(tx: TxClient, id: string) {
+  await tx.$queryRaw`SELECT id FROM colis WHERE id = ${id} FOR UPDATE`;
+  const c = await tx.colis.findUniqueOrThrow({ where: { id }, select: { status: true } });
+  if (c.status === 'LIVRE') throw new AppError('Ce colis a déjà été marqué comme livré.', 409);
+}
 
 // Marque un colis comme livré. Bloqué côté backend si la facture associée n'est pas
 // payée, sauf si un déblocage manuel admin a été tracé (règle 3.4 GEMINI.md).
@@ -44,7 +53,17 @@ export async function marquerLivreHandler(req: Request, res: Response) {
           : "Sortie bloquée — ce colis n'est pas encore facturé (arrivée du conteneur).",
       });
     }
+    // Un colis peut être payé d'avance : il ne sort qu'une fois arrivé à l'entrepôt
+    if (colis.status !== 'DISPONIBLE_ENTREPOT') {
+      return res.status(409).json({
+        success: false,
+        data: null,
+        error:
+          'Ce colis est payé, mais pas encore disponible à l’entrepôt : passez d’abord son conteneur (ou le colis) à « disponible ».',
+      });
+    }
     const livre = await prisma.$transaction(async (tx) => {
+      await verrouillerNonLivre(tx, colis.id);
       const c = await tx.colis.update({ where: { id: colis.id }, data: { status: 'LIVRE' } });
       await tx.auditLog.create({
         data: {
@@ -84,6 +103,7 @@ export async function marquerLivreHandler(req: Request, res: Response) {
   }
 
   const updated = await prisma.$transaction(async (tx) => {
+    await verrouillerNonLivre(tx, colis.id);
     const c = await tx.colis.update({
       where: { id: colis.id },
       data: { status: 'LIVRE' },
@@ -122,6 +142,7 @@ export async function bonDeSortiePdfHandler(req: Request, res: Response) {
       client: true,
       lot: true,
       facture: true,
+      corridorFacture: { select: { status: true, numero: true, totalTtc: true, devise: true } },
     },
   });
 
@@ -130,7 +151,11 @@ export async function bonDeSortiePdfHandler(req: Request, res: Response) {
   }
 
   // Autorisé si le colis est déjà livré OU si sa facture est soldée / débloquée manuellement
-  if (colis.status !== 'LIVRE' && !livraisonAutorisee(colis.facture)) {
+  const sortieAutorisee =
+    colis.transport === 'MARITIME'
+      ? livraisonMaritimeAutorisee(colis.corridorFacture)
+      : livraisonAutorisee(colis.facture);
+  if (colis.status !== 'LIVRE' && !sortieAutorisee) {
     return res.status(403).json({
       success: false,
       data: null,
@@ -154,6 +179,11 @@ export async function bonDeSortiePdfHandler(req: Request, res: Response) {
     colis,
     client: colis.client,
     facture: colis.facture,
+    factureMaritime: colis.corridorFacture && {
+      numero: colis.corridorFacture.numero,
+      montant: formatDevise(Number(colis.corridorFacture.totalTtc), colis.corridorFacture.devise),
+      soldee: colis.corridorFacture.status === 'PAYEE',
+    },
     agentLivreur: agent,
     nomMandataire,
     pieceIdentite,

@@ -9,7 +9,7 @@ import { startSmoothScroll, setScrollLocked, scrollToId, scrollToTop } from '@/l
 import { VideoScrollStory } from '@/modules/landing/sections/VideoScrollStory';
 import { HeroNetwork } from '@/modules/landing/network/HeroNetwork';
 import { DestinationsSection } from '@/modules/landing/network/DestinationsSection';
-import { PriceCalculator } from '@/modules/landing/sections/PriceCalculator';
+import { CalculateursSection } from '@/modules/landing/sections/CalculateursSection';
 import { MaritimeSection } from '@/modules/landing/maritime/MaritimeSection';
 import { FreightReveal } from '@/modules/landing/sections/FreightReveal';
 import { Testimonials } from '@/modules/landing/sections/Testimonials';
@@ -50,7 +50,6 @@ export default function HomePage() {
   // l'accueil. Corridor : titre et description propres à la destination.
   usePageMeta(destination === 'GN' ? { indexable: pathname === '/' } : metaCorridor(destination));
   const { isDark, toggle } = useLandingTheme(false);
-  const calculatorRef = useRef<HTMLDivElement>(null);
   // L'ouverture animée ne se joue qu'une fois par session (voir CinematicIntro) ; sinon, la page
   // est immédiatement prête. `heroReady` se déclenche dès que le rideau commence à s'ouvrir.
   const [introPlaying, setIntroPlaying] = useState(shouldPlayIntro);
@@ -94,7 +93,7 @@ export default function HomePage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className={`min-h-screen transition-colors duration-300 ${isDark ? 'bg-ink-950' : 'bg-paper'}`}>
+      <div className={`landing min-h-screen transition-colors duration-300 ${isDark ? 'bg-ink-950' : 'bg-paper'}`}>
         {introPlaying && <CinematicIntro onOpen={() => setHeroReady(true)} onDone={() => setIntroPlaying(false)} />}
         <Navbar
           isDark={isDark}
@@ -140,7 +139,7 @@ export default function HomePage() {
                 {HERO === 'video' && <ScrollMarquee isDark={isDark} />}
                 {/* Papier : où et combien */}
                 <DestinationsSection isDark={isDark} onSimulateClick={scrollToCalculator} />
-                <PriceCalculator isDark={isDark} ref={calculatorRef} />
+                <CalculateursSection isDark={isDark} />
                 {/* Nuit : l'avion, le bateau, la traversée */}
                 <FreightReveal />
                 <MaritimeSection isDark />

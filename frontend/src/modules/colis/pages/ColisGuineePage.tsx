@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import Fuse from 'fuse.js';
@@ -85,31 +86,33 @@ export default function ColisGuineePage() {
   return (
     <AppShell>
       <PageHeader
-        title="Colis"
-        description="Cliquez sur un colis pour encaisser un paiement, télécharger le reçu, relancer le client ou faire avancer le statut."
+        title={tr('Colis')}
+        description={tr(
+          'Cliquez sur un colis pour encaisser un paiement, télécharger le reçu, relancer le client ou faire avancer le statut.',
+        )}
       />
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700 space-y-3">
-          <h2 className="font-medium text-night-800 dark:text-slate-100">Colis ({filteredColis.length})</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100">{trx('Colis ({0})', filteredColis.length)}</h2>
           <div className="grid gap-3 sm:grid-cols-[1fr_15rem]">
             <Input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher par N° de suivi, Nom client, ou Téléphone..."
+              placeholder={tr('Rechercher par N° de suivi, Nom client, ou Téléphone...')}
             />
             <MoisSelect mois={tousLesMois} value={mois} onChange={setMois} />
           </div>
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : filteredColis.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
             {query.trim() || mois
-              ? 'Aucun colis ne correspond à cette recherche.'
-              : 'Aucun colis enregistré pour le moment.'}
+              ? tr('Aucun colis ne correspond à cette recherche.')
+              : tr('Aucun colis enregistré pour le moment.')}
           </p>
         ) : (
           <motion.div
@@ -135,8 +138,12 @@ export default function ColisGuineePage() {
                           {c.trackingId} · {c.client.fullName}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                          {c.description} · {c.poidsReelKg} kg · Reçu le{' '}
-                          {new Date(dateReceptionEffective(c)).toLocaleDateString('fr-FR')}
+                          {trx(
+                            '{0} · {1}Reçu le {2}',
+                            c.description,
+                            Number(c.poidsReelKg) > 0 ? `${c.poidsReelKg} kg · ` : '',
+                            new Date(dateReceptionEffective(c)).toLocaleDateString(LOCALE),
+                          )}
                         </p>
                       </div>
                       <Badge tone={STATUS_TONE[c.status] ?? 'slate'}>{COLIS_STATUS_LABELS[c.status] ?? c.status}</Badge>

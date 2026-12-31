@@ -1,25 +1,32 @@
+import { tr, trx } from '@/lib/i18n';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence, MotionValue, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { MessageCircle, Sun, Moon } from 'lucide-react';
 import { AuroraBackground } from './AuroraBackground';
+import { PHOTOS } from '../photos';
 
 interface FooterProps {
   isDark: boolean;
   onToggleTheme: () => void;
   // Thème réel de la page, pour le bouton clair/sombre (le pied de page peut rester en nuit)
   pageSombre?: boolean;
+  // Page d'un corridor : destination affichée (absente = la Guinée, page qui a la section Entrepôts)
+  corridor?: string;
+  // WhatsApp de la destination (absent = Conakry)
+  lienWhatsApp?: string;
 }
 
 const FOOTER_LINKS = [
-  { label: 'Calculateur', href: '#calculateur' },
-  { label: 'Espaces Entrepôts', href: '#entrepots' },
+  { label: tr('Calculateur'), href: '#calculateur', guinee: false },
+  { label: tr('Entrepôts'), href: '#entrepots', guinee: true },
 ];
 
 // Pages légales : ce sont des routes (et non des ancres de la page d'accueil)
 const LIENS_LEGAUX = [
-  { label: 'Conditions générales', to: '/conditions-generales' },
-  { label: 'Politique de confidentialité', to: '/confidentialite' },
+  { label: tr('Conditions générales'), to: '/conditions-generales' },
+  { label: tr('Politique de confidentialité'), to: '/confidentialite' },
+  { label: tr('Crédits photos'), to: '/conditions-generales#credits-photos' },
 ];
 
 const columnVariants = {
@@ -27,18 +34,39 @@ const columnVariants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'easeOut' } },
 };
 
-export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterProps) {
+export function Footer({
+  isDark,
+  onToggleTheme,
+  pageSombre = isDark,
+  corridor,
+  lienWhatsApp = 'https://wa.me/224628674895',
+}: FooterProps) {
   function scrollTo(href: string) {
     document.querySelector(href)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   return (
     <footer
+      data-nuit={isDark || undefined}
       className={`relative overflow-hidden border-t transition-colors duration-300 ${
         isDark ? 'bg-ink-950 border-white/10' : 'bg-white border-slate-200'
       }`}
     >
       <AuroraBackground isDark={isDark} />
+      {/* La Grande Muraille, très discrète derrière le nom de la marque : le point de départ, la Chine */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-[70%]">
+        <img
+          src={PHOTOS.cnMuraille.src}
+          style={{ objectPosition: PHOTOS.cnMuraille.position }}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className={`h-full w-full object-cover blur-[1px] ${isDark ? 'opacity-[0.16]' : 'opacity-[0.12] grayscale'}`}
+        />
+        <div
+          className={`absolute inset-0 bg-gradient-to-b ${isDark ? 'from-ink-950' : 'from-white'} via-transparent to-transparent`}
+        />
+      </div>
 
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-12">
         <motion.div
@@ -50,27 +78,23 @@ export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterPro
         >
           <motion.div variants={columnVariants}>
             <div className="flex items-center gap-2.5 mb-3">
-              <img
-                src="/images/backgrounds/dsl-logo-96.webp"
-                alt=""
-                className="h-9 w-9 rounded-full object-cover"
-              />
-              <span className={`font-semibold ${isDark ? 'text-white' : 'text-night-900'}`}>
-                DSL Air Cargo
-              </span>
+              <img src="/images/backgrounds/dsl-logo-96.webp" alt="" className="h-9 w-9 rounded-full object-cover" />
+              <span className={`font-semibold ${isDark ? 'text-white' : 'text-night-900'}`}>DSL Air Cargo</span>
             </div>
             <p className={`text-sm max-w-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Fret aérien et maritime Chine → Guinée. Réception, groupage, dédouanement, facturation et
-              livraison, centralisés dans une seule plateforme.
+              {trx(
+                'Fret aérien et maritime Chine → {0}. Réception, groupage, dédouanement, facturation et livraison, centralisés dans une seule plateforme.',
+                corridor ?? tr('Guinée'),
+              )}
             </p>
           </motion.div>
 
           <motion.div variants={columnVariants}>
             <p className={`text-sm font-semibold mb-3 ${isDark ? 'text-white' : 'text-night-900'}`}>
-              Liens rapides
+              {tr('Liens rapides')}
             </p>
             <ul className="space-y-0.5">
-              {FOOTER_LINKS.map((link) => (
+              {FOOTER_LINKS.filter((l) => !corridor || !l.guinee).map((link) => (
                 <li key={link.label}>
                   <motion.button
                     whileHover={{ x: 3 }}
@@ -102,13 +126,11 @@ export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterPro
           </motion.div>
 
           <motion.div variants={columnVariants}>
-            <p className={`text-sm font-semibold mb-3 ${isDark ? 'text-white' : 'text-night-900'}`}>
-              Contact
-            </p>
+            <p className={`text-sm font-semibold mb-3 ${isDark ? 'text-white' : 'text-night-900'}`}>{tr('Contact')}</p>
             <motion.a
               whileHover={{ scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
-              href="https://wa.me/224628674895"
+              href={lienWhatsApp}
               target="_blank"
               rel="noopener noreferrer"
               className={`inline-flex items-center gap-2 text-sm font-medium px-3 py-2 rounded-lg border transition-colors ${
@@ -118,7 +140,7 @@ export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterPro
               }`}
             >
               <MessageCircle size={16} />
-              Nous écrire sur WhatsApp
+              {tr('Nous écrire sur WhatsApp')}
             </motion.a>
           </motion.div>
         </motion.div>
@@ -133,7 +155,7 @@ export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterPro
           }`}
         >
           <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-            © {new Date().getFullYear()} DSL Air Cargo — Conakry, Guinée. Tous droits réservés.
+            {trx('© {0} DSL Air Cargo, Conakry, Guinée. Tous droits réservés.', new Date().getFullYear())}
           </p>
 
           <motion.button
@@ -158,12 +180,12 @@ export function Footer({ isDark, onToggleTheme, pageSombre = isDark }: FooterPro
                 {pageSombre ? <Sun size={13} /> : <Moon size={13} />}
               </motion.span>
             </AnimatePresence>
-            Mode {pageSombre ? 'clair' : 'sombre'}
+            {trx('Mode {0}', pageSombre ? tr('clair') : tr('sombre'))}
           </motion.button>
         </motion.div>
 
         {/* Signature de clôture : le nom de la marque en très grand. Les lettres proches du
-            pointeur se soulèvent et s'illuminent en or, comme une vague qui suit la souris. */}
+            pointeur se soulèvent et s’illuminent en or, comme une vague qui suit la souris. */}
         <ProximityWordmark text="DSL Air Cargo" isDark={isDark} />
       </div>
     </footer>
@@ -211,7 +233,17 @@ function ProximityWordmark({ text, isDark }: { text: string; isDark: boolean }) 
   );
 }
 
-function Letter({ char, px, py, isDark }: { char: string; px: MotionValue<number>; py: MotionValue<number>; isDark: boolean }) {
+function Letter({
+  char,
+  px,
+  py,
+  isDark,
+}: {
+  char: string;
+  px: MotionValue<number>;
+  py: MotionValue<number>;
+  isDark: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   // Influence de 0 (loin) à 1 (pointeur sur la lettre), lissée par un ressort
   const raw = useTransform([px, py], ([x, y]: number[]) => {
@@ -237,10 +269,7 @@ function Letter({ char, px, py, isDark }: { char: string; px: MotionValue<number
       <motion.span ref={ref} style={{ y, scale }} className="relative inline-block origin-bottom">
         <span className={isDark ? 'text-cream/[0.09]' : 'text-slate-900/[0.06]'}>{char}</span>
         {/* Copie dorée par-dessus, révélée par la proximité du pointeur */}
-        <motion.span
-          style={{ opacity: glow }}
-          className="absolute inset-0 bg-gradient-to-b from-ember-300 via-ember-400 to-ember-500/40 bg-clip-text text-transparent [filter:drop-shadow(0_0_24px_rgba(245,158,11,0.35))]"
-        >
+        <motion.span style={{ opacity: glow }} className="absolute inset-0 text-ember-400">
           {char}
         </motion.span>
       </motion.span>

@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { MapPin, MessageCircle, Search, Users } from 'lucide-react';
 import { Card, Input, notify } from '@/ui';
@@ -40,8 +41,8 @@ export function ClientsPanel({
         />
         <Input
           className="pl-9"
-          aria-label="Rechercher un client"
-          placeholder="Rechercher un nom, un code DSL-… ou un numéro…"
+          aria-label={tr('Rechercher un client')}
+          placeholder={tr('Rechercher un nom, un code DSL-… ou un numéro…')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -56,9 +57,9 @@ export function ClientsPanel({
       ) : clients.length === 0 ? (
         <Card className="p-10 text-center">
           <Users size={32} className="mx-auto text-slate-400" />
-          <p className="mt-3 font-medium text-night-900 dark:text-slate-100">Aucun client trouvé</p>
+          <p className="mt-3 font-medium text-night-900 dark:text-slate-100">{tr('Aucun client trouvé')}</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Enregistrez un client avec le bouton « Nouveau client ».
+            {tr('Enregistrez un client avec le bouton « Nouveau client ».')}
           </p>
         </Card>
       ) : (
@@ -83,7 +84,7 @@ export function ClientsPanel({
                       </span>
                     ) : (
                       <span className="text-amber-700 dark:text-amber-400">
-                        Adresse manquante (utile sur les factures)
+                        {tr('Adresse manquante (utile sur les factures)')}
                       </span>
                     )}
                   </p>
@@ -92,19 +93,24 @@ export function ClientsPanel({
                   {actif ? (
                     <>
                       <p className="text-slate-600 dark:text-slate-300">
-                        {c.devis} devis · {c.factures} facture{c.factures > 1 ? 's' : ''} · facturé{' '}
-                        {montant(c.facture, devise)}
+                        {trx(
+                          '{0} devis · {1} facture{2} · facturé {3}',
+                          c.devis,
+                          c.factures,
+                          c.factures > 1 ? 's' : '',
+                          montant(c.facture, devise),
+                        )}
                       </p>
                       <p
                         className={`mt-0.5 text-sm font-semibold ${
                           c.reste > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {c.reste > 0 ? `Doit ${montant(c.reste, devise)}` : 'À jour'}
+                        {c.reste > 0 ? tr('Doit {0}', montant(c.reste, devise)) : tr('À jour')}
                       </p>
                     </>
                   ) : (
-                    <p className="text-slate-500 dark:text-slate-400">Pas encore d’activité sur ce corridor</p>
+                    <p className="text-slate-500 dark:text-slate-400">{tr('Pas encore d’activité sur ce corridor')}</p>
                   )}
                 </div>
               </div>

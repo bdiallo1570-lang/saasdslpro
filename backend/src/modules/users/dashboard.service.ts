@@ -77,7 +77,8 @@ export async function getDashboardOverview() {
   >;
 
   // CA encaissé = somme des paiements réels (convertis en GNF au taux figé de chaque paiement).
-  const caEncaisse = facturesPayees.reduce(
+  // Paiements partiels compris : l'argent est reçu même si la facture n'est pas encore soldée.
+  const caEncaisse = [...facturesPayees, ...facturesImpayees].reduce(
     (sum, f) => sum + f.paiements.reduce((s, p) => s + Number(p.montant) * Number(p.tauxVersGnf), 0),
     0,
   );

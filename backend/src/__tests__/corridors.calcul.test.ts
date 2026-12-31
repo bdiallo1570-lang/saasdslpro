@@ -111,7 +111,13 @@ describe('corridors : totaux, taxe et statut', () => {
 });
 
 describe('corridors : voie maritime', () => {
-  it('chiffre le dédouanement au m³ et refuse sans tarif', () => {
+  it('inclut le dédouanement dans le fret', () => {
+    const [fret] = calc([{ type: 'MARITIME', quantite: 2 }]);
+    expect(fret).toMatchObject({ montant: 620, libelle: 'Fret maritime Chine - Europe, dédouanement inclus' });
+    expect(() => calc([{ type: 'DEDOUANEMENT', quantite: 1 }])).toThrow(/inclus/);
+  });
+
+  it('garde le dédouanement à part d’un ancien document', () => {
     const [fret, dedouanement] = calc(
       [
         { type: 'MARITIME', quantite: 2 },
@@ -119,10 +125,9 @@ describe('corridors : voie maritime', () => {
       ],
       { ...TARIFS, dedouanementM3: 45.25 },
     );
-    expect(fret.montant).toBe(620);
+    expect(fret).toMatchObject({ montant: 620, libelle: 'Fret maritime Chine - Europe' });
     expect(dedouanement).toMatchObject({ unite: 'm³', prixUnitaire: 45.25, montant: 90.5 });
     expect(dedouanement.libelle).toContain('Dédouanement');
-    expect(() => calc([{ type: 'DEDOUANEMENT', quantite: 1 }])).toThrow(CorridorCalculError);
   });
 
   it('sépare les lignes aériennes et maritimes selon la voie du document', () => {

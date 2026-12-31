@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState } from 'react';
 import { Colis, StatutPaiementColis, dateReceptionEffective } from '@/modules/colis/colis.api';
 import { ColisActionsModal } from '@/modules/colis/components/ColisActionsModal';
@@ -30,23 +31,23 @@ export function ColisTab({ colis }: ColisTabProps) {
   return (
     <Card className="overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-        <h2 className="font-medium text-night-800 dark:text-slate-100">Colis du lot ({colis.length})</h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100">{trx('Colis du lot ({0})', colis.length)}</h2>
       </div>
       {colis.length === 0 ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Aucun colis dans ce lot.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Aucun colis dans ce lot.')}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-night-700">
-                <th className="px-5 py-3 font-medium">Colis</th>
-                <th className="px-3 py-3 font-medium">Reçu le</th>
-                <th className="px-3 py-3 font-medium">Client</th>
-                <th className="px-3 py-3 font-medium">Statut</th>
-                <th className="px-3 py-3 font-medium text-right">Dû</th>
-                <th className="px-3 py-3 font-medium text-right">Payé</th>
-                <th className="px-3 py-3 font-medium text-right">Reste à payer</th>
-                <th className="px-5 py-3 font-medium">Paiement</th>
+                <th className="px-5 py-3 font-medium">{tr('Colis')}</th>
+                <th className="px-3 py-3 font-medium">{tr('Reçu le')}</th>
+                <th className="px-3 py-3 font-medium">{tr('Client')}</th>
+                <th className="px-3 py-3 font-medium">{tr('Statut')}</th>
+                <th className="px-3 py-3 font-medium text-right">{tr('Dû')}</th>
+                <th className="px-3 py-3 font-medium text-right">{tr('Payé')}</th>
+                <th className="px-3 py-3 font-medium text-right">{tr('Reste à payer')}</th>
+                <th className="px-5 py-3 font-medium">{tr('Paiement')}</th>
               </tr>
             </thead>
             <tbody>
@@ -60,7 +61,7 @@ export function ColisTab({ colis }: ColisTabProps) {
                 >
                   <td className="px-5 py-3 font-medium text-night-800 dark:text-slate-100">{c.trackingId}</td>
                   <td className="px-3 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                    {new Date(dateReceptionEffective(c)).toLocaleString('fr-FR', {
+                    {new Date(dateReceptionEffective(c)).toLocaleString(LOCALE, {
                       day: '2-digit',
                       month: '2-digit',
                       year: 'numeric',

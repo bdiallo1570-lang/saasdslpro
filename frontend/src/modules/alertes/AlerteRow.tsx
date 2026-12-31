@@ -1,3 +1,5 @@
+import { LOCALE, tr } from '@/lib/i18n';
+import { messageColisArrive } from '@/modules/documents/messagesClient';
 import { Link } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
 import { Alerte, NiveauAlerte } from './alertes.api';
@@ -10,9 +12,9 @@ const NIVEAU_TONE: Record<NiveauAlerte, 'red' | 'amber' | 'sky'> = {
 };
 
 const NIVEAU_LABELS: Record<NiveauAlerte, string> = {
-  CRITIQUE: 'Critique',
-  ATTENTION: 'Attention',
-  INFO: 'Info',
+  CRITIQUE: tr('Critique'),
+  ATTENTION: tr('Attention'),
+  INFO: tr('Info'),
 };
 
 // Message WhatsApp pré-rempli pour relancer un client sur une créance — lien wa.me cliquable,
@@ -22,11 +24,7 @@ function buildRelanceWhatsappUrl(alerte: Alerte): string | null {
   const numero = alerte.clientTelephone.replace(/\D/g, '');
   if (!numero) return null;
 
-  const message =
-    `Bonjour ${alerte.clientNom ?? ''}, votre colis` +
-    (alerte.lotNumber ? ` du lot ${alerte.lotNumber}` : '') +
-    ` est arrivé à Madina. ${alerte.message.includes('GNF') ? '' : ''}` +
-    ` Merci de passer récupérer votre marchandise. — DSL Air Cargo`;
+  const message = messageColisArrive(alerte.clientNom ?? '', alerte.lotNumber, alerte.clientLangue);
 
   return `https://wa.me/${numero}?text=${encodeURIComponent(message)}`;
 }
@@ -38,11 +36,7 @@ interface AlerteRowProps {
 // Ligne d'alerte réutilisable (onglet Alertes du lot + page globale /alertes) — cliquable vers
 // le colis/lot concerné, avec bouton de relance WhatsApp sur les alertes de créance.
 export function AlerteRow({ alerte }: AlerteRowProps) {
-  const lien = alerte.colisId
-    ? `/lots/${alerte.lotId}`
-    : alerte.lotId
-      ? `/lots/${alerte.lotId}`
-      : null;
+  const lien = alerte.colisId ? `/lots/${alerte.lotId}` : alerte.lotId ? `/lots/${alerte.lotId}` : null;
   const whatsappUrl = buildRelanceWhatsappUrl(alerte);
 
   return (
@@ -51,7 +45,7 @@ export function AlerteRow({ alerte }: AlerteRowProps) {
         <div className="flex items-center gap-2 mb-1">
           <Badge tone={NIVEAU_TONE[alerte.niveau]}>{NIVEAU_LABELS[alerte.niveau]}</Badge>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            {new Date(alerte.createdAt).toLocaleDateString('fr-FR')}
+            {new Date(alerte.createdAt).toLocaleDateString(LOCALE)}
           </span>
         </div>
         {lien ? (
@@ -70,7 +64,7 @@ export function AlerteRow({ alerte }: AlerteRowProps) {
           className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/25 transition-colors shrink-0"
         >
           <MessageCircle size={13} />
-          Relancer
+          {tr('Relancer')}
         </a>
       )}
     </div>

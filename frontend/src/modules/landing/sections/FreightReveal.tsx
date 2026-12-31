@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { motion, useMotionTemplate, useScroll, useSpring, useTransform, MotionValue } from 'framer-motion';
 import { Plane, Ship } from 'lucide-react';
@@ -36,15 +37,21 @@ export function FreightReveal() {
   const introY = useTransform(p, [0, 0.18], [0, -40]);
 
   return (
-    <section ref={ref} id="voies" aria-label="Deux voies : l'avion et le bateau" className="relative h-[260vh] bg-ink-950">
+    <section
+      ref={ref}
+      id="voies"
+      data-nuit
+      aria-label={tr('Deux voies : l’avion et le bateau')}
+      className="relative h-[260vh] bg-ink-950"
+    >
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         <motion.div
           style={{ opacity: introOpacity, y: introY }}
           className="absolute inset-x-0 top-[8%] z-20 px-4 text-center"
         >
-          <p className="font-label text-[11px] uppercase tracking-[0.3em] text-ember-400">Deux voies, une seule équipe</p>
-          <p className="mx-auto mt-3 max-w-2xl font-editorial text-4xl text-cream sm:text-5xl">
-            Choisissez la vitesse, ou le volume.
+          <p className="text-sm font-semibold text-ember-300">{tr('Deux voies, une seule équipe')}</p>
+          <p className="mx-auto mt-2 max-w-2xl text-balance font-editorial text-3xl leading-tight text-cream sm:mt-3 sm:text-5xl">
+            {tr('Choisissez la vitesse ou le volume')}
           </p>
         </motion.div>
 
@@ -70,9 +77,11 @@ export function FreightReveal() {
           range={[0.2, 0.32, 0.48, 0.56]}
           from={-80}
           icon={<Plane size={18} />}
-          eyebrow="Fret aérien"
-          title="Par les airs"
-          text="Pour ce qui ne peut pas attendre : vos colis sont pesés à Guangzhou, groupés et envolés vers Conakry."
+          eyebrow={tr('Fret aérien')}
+          title={tr('Par les airs')}
+          text={tr(
+            'Pour ce qui ne peut pas attendre : vos colis sont pesés à Guangzhou, groupés et envolés vers Conakry.',
+          )}
           align="left"
         />
         <Caption
@@ -80,9 +89,9 @@ export function FreightReveal() {
           range={[0.68, 0.8, 1.1, 1.2]}
           from={80}
           icon={<Ship size={18} />}
-          eyebrow="Fret maritime"
-          title="Ou par la mer"
-          text={`Pour les gros volumes : facturé au mètre cube, livré en ≈\u00A0${MARITIME.transitLabel}.`}
+          eyebrow={tr('Fret maritime')}
+          title={tr('Ou par la mer')}
+          text={tr('Pour les gros volumes : facturé au mètre cube, livré en ≈ {0}.', MARITIME.transitLabel)}
           align="right"
         />
       </div>
@@ -118,10 +127,10 @@ function Caption({
   return (
     <motion.div
       style={{ opacity, x, filter }}
-      className={`absolute bottom-[15%] sm:bottom-[10%] z-20 max-w-xl px-6 sm:px-12 ${align === 'left' ? 'left-0' : 'right-0 text-right sm:pr-24'}`}
+      className={`absolute bottom-[15%] sm:bottom-[10%] z-20 max-w-xl px-6 [text-shadow:0_2px_18px_rgba(5,6,8,0.85)] sm:max-w-3xl sm:px-12 ${align === 'left' ? 'left-0' : 'right-0 text-right sm:pr-24'}`}
     >
       <p
-        className={`flex items-center gap-2 font-label text-[11px] uppercase tracking-[0.3em] text-ember-400 ${
+        className={`flex items-center gap-2 text-sm font-semibold text-ember-300 ${
           align === 'right' ? 'justify-end' : ''
         }`}
       >
@@ -129,7 +138,11 @@ function Caption({
         {eyebrow}
       </p>
       <p className="mt-3 font-editorial text-6xl leading-none text-cream sm:text-8xl">{title}</p>
-      <p className="mt-4 text-base text-slate-300 [text-wrap:balance] sm:text-lg">{text}</p>
+      <p
+        className={`mt-4 text-base text-slate-200 [text-wrap:balance] sm:max-w-md sm:text-lg ${align === 'right' ? 'sm:ml-auto' : ''}`}
+      >
+        {text}
+      </p>
     </motion.div>
   );
 }

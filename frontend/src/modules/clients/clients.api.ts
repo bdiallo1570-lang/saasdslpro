@@ -8,6 +8,7 @@ export interface Client {
   phoneCn: string | null;
   phoneWhatsapp: string | null;
   address: string | null;
+  langue: 'fr' | 'en';
   totalSpent: string;
   outstandingBalance: string;
 }
@@ -18,6 +19,7 @@ export interface CreateClientInput {
   phoneCn?: string;
   phoneWhatsapp?: string;
   address?: string;
+  langue?: 'fr' | 'en';
 }
 
 export async function searchClients(query: string): Promise<Client[]> {
@@ -51,6 +53,7 @@ export interface ClientListItem {
   phoneGn: string | null;
   phoneCn: string | null;
   phoneWhatsapp: string | null;
+  langue: 'fr' | 'en';
   corridor: string;
   nombreColis: number;
 }

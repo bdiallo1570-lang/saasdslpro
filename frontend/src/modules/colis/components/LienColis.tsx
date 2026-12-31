@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { extractErrorMessage } from '@/lib/apiClient';
@@ -41,7 +42,7 @@ export function LienColis({ trackingId, onglet, onUpdated, className, children }
         type="button"
         onClick={ouvrir}
         disabled={chargement}
-        title="Ouvrir la fiche du colis : paiement, reçus, documents…"
+        title={tr('Ouvrir la fiche du colis : paiement, reçus, documents…')}
         className={
           className ??
           'font-medium text-sky-700 underline-offset-2 hover:underline disabled:opacity-60 dark:text-sky-400'

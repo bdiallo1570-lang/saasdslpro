@@ -15,6 +15,7 @@ export interface Alerte {
   clientId?: string;
   clientNom?: string;
   clientTelephone?: string;
+  clientLangue?: string;
   createdAt: Date;
 }
 
@@ -60,6 +61,7 @@ export async function listAlertes(filters?: { niveau?: NiveauAlerte; lotId?: str
         clientId: c.clientId,
         clientNom: c.client.fullName,
         clientTelephone: telephone,
+        clientLangue: c.client.langue,
         createdAt: c.createdAt,
       });
     }
@@ -75,6 +77,7 @@ export async function listAlertes(filters?: { niveau?: NiveauAlerte; lotId?: str
         clientId: c.clientId,
         clientNom: c.client.fullName,
         clientTelephone: telephone,
+        clientLangue: c.client.langue,
         createdAt: c.createdAt,
       });
     }
@@ -90,6 +93,7 @@ export async function listAlertes(filters?: { niveau?: NiveauAlerte; lotId?: str
         clientId: c.clientId,
         clientNom: c.client.fullName,
         clientTelephone: telephone,
+        clientLangue: c.client.langue,
         createdAt: c.createdAt,
       });
     }
@@ -105,6 +109,7 @@ export async function listAlertes(filters?: { niveau?: NiveauAlerte; lotId?: str
         clientId: c.clientId,
         clientNom: c.client.fullName,
         clientTelephone: telephone,
+        clientLangue: c.client.langue,
         createdAt: c.createdAt,
       });
     }
@@ -152,13 +157,16 @@ export async function listAlertes(filters?: { niveau?: NiveauAlerte; lotId?: str
   });
 
   for (const lot of lots) {
+    // Les dépenses d'un conteneur se saisissent par période (onglet Maritime), pas par lot : ses alertes
+    // de marge et de dépense manquante seraient toujours fausses
+    if (lot.transport === 'MARITIME') continue;
     const rentabilite = await getRentabiliteLot(lot.id);
 
     if (rentabilite.resultats.margeBruteGnf < 0) {
       alertes.push({
         code: 'LOT_DEFICITAIRE',
         niveau: 'CRITIQUE',
-        message: `Lot ${lot.lotNumber} déficitaire de ${Math.round(Math.abs(rentabilite.resultats.margeBruteGnf)).toLocaleString('fr-FR')} GNF`,
+        message: `Lot ${lot.lotNumber} déficitaire de ${Math.round(Math.abs(rentabilite.resultats.margeBruteGnf)).toLocaleString('fr-FR')} ${rentabilite.devise}`,
         lotId: lot.id,
         lotNumber: lot.lotNumber,
         createdAt: lot.updatedAt,
@@ -179,6 +187,8 @@ export async function listAlertes(filters?: { niveau?: NiveauAlerte; lotId?: str
 
     const categoriesPresentes = new Set(lot.depenses.map((d) => d.categorie));
     for (const categorieRequise of ['DEDOUANEMENT', 'TRANSPORT_AEROPORT_MADINA'] as const) {
+      // Le transport aéroport → Madina n'existe qu'en Guinée
+      if (categorieRequise === 'TRANSPORT_AEROPORT_MADINA' && lot.corridor !== 'GN') continue;
       if (!categoriesPresentes.has(categorieRequise)) {
         const libelle = categorieRequise === 'DEDOUANEMENT' ? 'dédouanement' : 'transport aéroport → Madina';
         alertes.push({

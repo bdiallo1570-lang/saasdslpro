@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 
 export type CategorieDepenseLot =
@@ -10,18 +11,18 @@ export type CategorieDepenseLot =
   | 'LIVRAISON_DOMICILE';
 
 export const CATEGORIE_DEPENSE_LABELS: Record<CategorieDepenseLot, string> = {
-  DEDOUANEMENT: 'Dédouanement',
-  TRANSPORT_AEROPORT_MADINA: 'Transport aéroport → Madina',
+  DEDOUANEMENT: tr('Dédouanement'),
+  TRANSPORT_AEROPORT_MADINA: tr('Transport aéroport → Madina'),
   MANUTENTION: 'Manutention',
-  STOCKAGE: 'Stockage',
-  DOCUMENTATION: 'Documentation',
-  DIVERS: 'Divers',
-  LIVRAISON_DOMICILE: 'Livraison à domicile',
+  STOCKAGE: tr('Stockage'),
+  DOCUMENTATION: tr('Documentation'),
+  DIVERS: tr('Divers'),
+  LIVRAISON_DOMICILE: tr('Livraison à domicile'),
 };
 
 // Libellé selon la devise du lot : hors Guinée, pas de Madina, et la livraison à domicile existe
 export function libelleCategorie(c: CategorieDepenseLot, devise = 'GNF') {
-  if (devise !== 'GNF' && c === 'TRANSPORT_AEROPORT_MADINA') return 'Transport aéroport → entrepôt';
+  if (devise !== 'GNF' && c === 'TRANSPORT_AEROPORT_MADINA') return tr('Transport aéroport → entrepôt');
   return CATEGORIE_DEPENSE_LABELS[c];
 }
 

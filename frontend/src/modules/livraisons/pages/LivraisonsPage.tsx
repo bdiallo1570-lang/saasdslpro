@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, HandCoins, LockOpen, MapPin, Package, Phone, Truck } from 'lucide-react';
 import { AppShell } from '@/layout/AppShell';
@@ -26,15 +27,14 @@ import {
 // par l'Admin (motif tracé) — même règle qu'à l'entrepôt de Madina.
 
 const ONGLETS: { key: EtatLivraison; label: string }[] = [
-  { key: 'a_livrer', label: 'À livrer' },
-  { key: 'en_livraison', label: 'En livraison' },
-  { key: 'livre', label: 'Livrés' },
+  { key: 'a_livrer', label: tr('À livrer') },
+  { key: 'en_livraison', label: tr('En livraison') },
+  { key: 'livre', label: tr('Livrés') },
 ];
 
 const montantDevise = (v: number, devise: string) =>
-  `${devise === 'GNF' ? formatNumber(v) : v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${devise}`;
-const jour = (d: string) =>
-  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  `${devise === 'GNF' ? formatNumber(v) : v.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${devise}`;
+const jour = (d: string) => new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
 
 export default function LivraisonsPage() {
@@ -71,8 +71,10 @@ export default function LivraisonsPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Livraisons à domicile"
-        description="Colis arrivés à remettre aux transporteurs. Un colis ne part qu’une fois payé, ou débloqué par l’Admin."
+        title={tr('Livraisons à domicile')}
+        description={tr(
+          'Colis arrivés à remettre aux transporteurs. Un colis ne part qu’une fois payé, ou débloqué par l’Admin.',
+        )}
       />
       <Tabs tabs={ONGLETS} active={onglet} onChange={(k) => setOnglet(k as EtatLivraison)} />
 
@@ -87,14 +89,14 @@ export default function LivraisonsPage() {
           <Package size={30} className="mx-auto text-slate-400" />
           <p className="mt-3 font-medium text-night-900 dark:text-slate-100">
             {onglet === 'a_livrer'
-              ? 'Aucun colis à livrer'
+              ? tr('Aucun colis à livrer')
               : onglet === 'en_livraison'
-                ? 'Aucun colis en cours de livraison'
-                : 'Aucun colis livré pour l’instant'}
+                ? tr('Aucun colis en cours de livraison')
+                : tr('Aucun colis livré pour l’instant')}
           </p>
           {onglet === 'a_livrer' && (
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Les colis apparaissent ici quand leur lot passe à l’étape « Prêt à livrer ».
+              {tr('Les colis apparaissent ici quand leur lot passe à l’étape « Prêt à livrer ».')}
             </p>
           )}
         </Card>
@@ -112,7 +114,9 @@ export default function LivraisonsPage() {
                     </span>
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {c.description} · {formatNumber(c.poidsReelKg)} kg{c.lotNumber ? ` · lot ${c.lotNumber}` : ''} ·{' '}
+                    {c.description}
+                    {c.poidsReelKg > 0 ? ` · ${formatNumber(c.poidsReelKg)} kg` : ''}
+                    {c.lotNumber ? ' ' + tr('· lot {0}', c.lotNumber) : ''} ·{' '}
                     {montantDevise(c.montantEstime, c.currency)}
                   </p>
                   <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
@@ -121,7 +125,7 @@ export default function LivraisonsPage() {
                       {adresse ? (
                         <span className="truncate">{adresse}</span>
                       ) : (
-                        <span className="text-amber-700 dark:text-amber-400">Adresse à renseigner</span>
+                        <span className="text-amber-700 dark:text-amber-400">{tr('Adresse à renseigner')}</span>
                       )}
                     </span>
                     {c.client.telephone && (
@@ -133,38 +137,42 @@ export default function LivraisonsPage() {
                   {c.livraison?.transporteur && (
                     <p className="inline-flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
                       <Truck size={12} /> {c.livraison.transporteur}
-                      {c.livraison.numeroSuivi ? ` · suivi ${c.livraison.numeroSuivi}` : ''}
+                      {c.livraison.numeroSuivi ? ' ' + tr('· suivi {0}', c.livraison.numeroSuivi) : ''}
                       {c.livraison.frais !== null && c.livraison.devise
-                        ? ` · frais ${montantDevise(c.livraison.frais, c.livraison.devise)}`
+                        ? ' ' + tr('· frais {0}', montantDevise(c.livraison.frais, c.livraison.devise))
                         : ''}
-                      {c.livraison.departAt ? ` · parti le ${jour(c.livraison.departAt)}` : ''}
-                      {c.livraison.livreAt ? ` · livré le ${jour(c.livraison.livreAt)}` : ''}
+                      {c.livraison.departAt ? ' ' + tr('· parti le {0}', jour(c.livraison.departAt)) : ''}
+                      {c.livraison.livreAt ? ' ' + tr('· livré le {0}', jour(c.livraison.livreAt)) : ''}
                     </p>
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
                   {onglet === 'a_livrer' &&
                     (c.facture?.status === 'PAYEE' ? (
-                      <Badge tone="green">Facture {c.facture.numero} payée</Badge>
+                      <Badge tone="green">{trx('Facture {0} payée', c.facture.numero)}</Badge>
                     ) : c.departAutorise ? (
                       <span title={c.livraison?.deblocageMotif ?? undefined}>
-                        <Badge tone="green">Débloqué par l’Admin</Badge>
+                        <Badge tone="green">{tr('Débloqué par l’Admin')}</Badge>
                       </span>
                     ) : (
                       <Badge tone="amber">
                         {c.facture
-                          ? `Facture ${c.facture.numero} : reste ${montantDevise(Math.max(0, c.facture.totalTtc - c.facture.paye), c.currency)}`
-                          : 'Paiement requis'}
+                          ? tr(
+                              'Facture {0} : reste {1}',
+                              c.facture.numero,
+                              montantDevise(Math.max(0, c.facture.totalTtc - c.facture.paye), c.currency),
+                            )
+                          : tr('Paiement requis')}
                       </Badge>
                     ))}
                   {onglet === 'a_livrer' && c.facture?.status !== 'PAYEE' && (
                     <Button variant="secondary" size="sm" onClick={() => setAEncaisser(c)}>
-                      <HandCoins size={14} /> Encaisser
+                      <HandCoins size={14} /> {tr('Encaisser')}
                     </Button>
                   )}
                   {onglet === 'a_livrer' && !c.departAutorise && estAdmin && (
                     <Button variant="secondary" size="sm" onClick={() => setADebloquer(c)}>
-                      <LockOpen size={14} /> Débloquer
+                      <LockOpen size={14} /> {tr('Débloquer')}
                     </Button>
                   )}
                   {onglet === 'a_livrer' && (
@@ -172,18 +180,18 @@ export default function LivraisonsPage() {
                       variant="cargo"
                       size="sm"
                       disabled={!c.departAutorise}
-                      title={c.departAutorise ? undefined : 'Le colis doit être payé, ou débloqué par l’Admin.'}
+                      title={c.departAutorise ? undefined : tr('Le colis doit être payé, ou débloqué par l’Admin.')}
                       onClick={() => setAEnvoyer(c)}
                     >
-                      <Truck size={14} /> Mettre en livraison
+                      <Truck size={14} /> {tr('Mettre en livraison')}
                     </Button>
                   )}
                   {onglet === 'en_livraison' && (
                     <Button variant="cargo" size="sm" onClick={() => setALivrer(c)}>
-                      <CheckCircle2 size={14} /> Marquer livré
+                      <CheckCircle2 size={14} /> {tr('Marquer livré')}
                     </Button>
                   )}
-                  {onglet === 'livre' && <Badge tone="green">Livré</Badge>}
+                  {onglet === 'livre' && <Badge tone="green">{tr('Livré')}</Badge>}
                 </div>
               </div>
             );
@@ -192,7 +200,7 @@ export default function LivraisonsPage() {
       )}
 
       {aEncaisser && espace !== 'GN' && (
-        <Modal open onClose={() => setAEncaisser(null)} title={`Encaisser : ${aEncaisser.trackingId}`}>
+        <Modal open onClose={() => setAEncaisser(null)} title={tr('Encaisser : {0}', aEncaisser.trackingId)}>
           <ReglementColis corridor={espace as CorridorCode} colisId={aEncaisser.id} onPaid={() => charger()} />
         </Modal>
       )}
@@ -200,7 +208,7 @@ export default function LivraisonsPage() {
         <DeblocageModal
           colis={aDebloquer}
           onClose={() => setADebloquer(null)}
-          onFait={() => apresAction(`Départ de ${aDebloquer.trackingId} débloqué.`)}
+          onFait={() => apresAction(tr('Départ de {0} débloqué.', aDebloquer.trackingId))}
         />
       )}
       {aEnvoyer && (
@@ -208,7 +216,7 @@ export default function LivraisonsPage() {
           colis={aEnvoyer}
           onClose={() => setAEnvoyer(null)}
           onFait={() =>
-            apresAction(`${aEnvoyer.trackingId} est parti en livraison. Le client est prévenu par WhatsApp.`)
+            apresAction(tr('{0} est parti en livraison. Le client est prévenu par WhatsApp.', aEnvoyer.trackingId))
           }
         />
       )}
@@ -216,7 +224,7 @@ export default function LivraisonsPage() {
         <LivreModal
           colis={aLivrer}
           onClose={() => setALivrer(null)}
-          onFait={() => apresAction(`${aLivrer.trackingId} est livré.`)}
+          onFait={() => apresAction(tr('{0} est livré.', aLivrer.trackingId))}
         />
       )}
     </AppShell>
@@ -230,7 +238,7 @@ function DeblocageModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClo
 
   async function envoyer(e: FormEvent) {
     e.preventDefault();
-    if (motif.trim().length < 5) return setErreur('Indiquez le motif du déblocage (5 caractères au moins).');
+    if (motif.trim().length < 5) return setErreur(tr('Indiquez le motif du déblocage (5 caractères au moins).'));
     setEnvoi(true);
     try {
       await debloquerLivraison(colis.id, motif.trim());
@@ -243,15 +251,15 @@ function DeblocageModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClo
   }
 
   return (
-    <Modal open onClose={onClose} title={`Débloquer la livraison de ${colis.trackingId}`}>
+    <Modal open onClose={onClose} title={tr('Débloquer la livraison de {0}', colis.trackingId)}>
       <form onSubmit={envoyer} noValidate className="space-y-4">
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Le colis pourra partir en livraison sans être payé. Le motif est conservé dans le journal.
+          {tr('Le colis pourra partir en livraison sans être payé. Le motif est conservé dans le journal.')}
         </p>
         <Textarea
-          label="Motif"
+          label={tr('Motif')}
           rows={3}
-          placeholder="Ex. Client de confiance, virement en cours de réception"
+          placeholder={tr('Ex. Client de confiance, virement en cours de réception')}
           value={motif}
           error={erreur}
           onChange={(e) => {
@@ -261,10 +269,10 @@ function DeblocageModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClo
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button type="submit" variant="cargo" loading={envoi}>
-            Débloquer
+            {tr('Débloquer')}
           </Button>
         </div>
       </form>
@@ -299,10 +307,10 @@ function DepartModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClose:
     const transporteur = (choix === AUTRE ? autre : choix).trim();
     const valeurFrais = frais.trim() === '' ? undefined : Number(frais.replace(',', '.'));
     const nouvelles: Record<string, string> = {};
-    if (transporteur.length < 2) nouvelles.transporteur = 'Indiquez le transporteur.';
-    if (adresse.trim().length < 5) nouvelles.adresse = 'Indiquez l’adresse de livraison.';
+    if (transporteur.length < 2) nouvelles.transporteur = tr('Indiquez le transporteur.');
+    if (adresse.trim().length < 5) nouvelles.adresse = tr('Indiquez l’adresse de livraison.');
     if (valeurFrais !== undefined && !(valeurFrais >= 0))
-      nouvelles.frais = 'Indiquez des frais valides, ou laissez vide.';
+      nouvelles.frais = tr('Indiquez des frais valides, ou laissez vide.');
     setErreurs(nouvelles);
     if (Object.keys(nouvelles).length) return;
     setEnvoi(true);
@@ -324,11 +332,11 @@ function DepartModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClose:
   const devise = reglages?.devise ?? colis.currency;
 
   return (
-    <Modal open onClose={onClose} title={`Mettre en livraison : ${colis.trackingId}`}>
+    <Modal open onClose={onClose} title={tr('Mettre en livraison : {0}', colis.trackingId)}>
       <form onSubmit={envoyer} noValidate className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Select
-            label="Transporteur"
+            label={tr('Transporteur')}
             value={choix}
             error={erreurs.transporteur}
             onChange={(e) => setChoix(e.target.value)}
@@ -338,50 +346,52 @@ function DepartModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClose:
                 {t}
               </option>
             ))}
-            <option value={AUTRE}>Autre transporteur…</option>
+            <option value={AUTRE}>{tr('Autre transporteur…')}</option>
           </Select>
           <Input
-            label="Numéro de suivi (facultatif)"
+            label={tr('Numéro de suivi (facultatif)')}
             value={numeroSuivi}
             onChange={(e) => setNumeroSuivi(e.target.value)}
           />
         </div>
         {choix === AUTRE && (
           <Input
-            label="Nom du transporteur"
-            hint="Il sera ajouté à la liste du corridor pour les prochains envois."
+            label={tr('Nom du transporteur')}
+            hint={tr('Il sera ajouté à la liste du corridor pour les prochains envois.')}
             value={autre}
             error={erreurs.transporteur}
             onChange={(e) => setAutre(e.target.value)}
           />
         )}
         <Textarea
-          label="Adresse de livraison"
+          label={tr('Adresse de livraison')}
           rows={2}
-          hint="Reprise de la fiche client : modifiez-la si le client se fait livrer ailleurs."
+          hint={tr('Reprise de la fiche client : modifiez-la si le client se fait livrer ailleurs.')}
           value={adresse}
           error={erreurs.adresse}
           onChange={(e) => setAdresse(e.target.value)}
         />
         <Input
-          label={`Frais de livraison (${devise})`}
+          label={tr('Frais de livraison ({0})', devise)}
           inputMode="decimal"
           hint={
-            reglages?.fraisLivraison !== null && reglages ? 'Forfait du corridor, modifiable.' : 'Aucun forfait réglé.'
+            reglages?.fraisLivraison !== null && reglages
+              ? tr('Forfait du corridor, modifiable.')
+              : tr('Aucun forfait réglé.')
           }
           value={frais}
           error={erreurs.frais}
           onChange={(e) => setFrais(e.target.value)}
         />
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Le client reçoit un message WhatsApp avec le transporteur et le numéro de suivi.
+          {tr('Le client reçoit un message WhatsApp avec le transporteur et le numéro de suivi.')}
         </p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button type="submit" variant="cargo" loading={envoi} disabled={!reglages}>
-            Mettre en livraison
+            {tr('Mettre en livraison')}
           </Button>
         </div>
       </form>
@@ -408,28 +418,28 @@ function LivreModal({ colis, onClose, onFait }: { colis: ColisALivrer; onClose: 
   }
 
   return (
-    <Modal open onClose={onClose} title={`Colis livré : ${colis.trackingId}`}>
+    <Modal open onClose={onClose} title={tr('Colis livré : {0}', colis.trackingId)}>
       <form onSubmit={envoyer} noValidate className="space-y-4">
         <Input
-          label="Date de livraison"
+          label={tr('Date de livraison')}
           type="date"
           max={aujourdhui()}
           value={date}
           onChange={(e) => setDate(e.target.value)}
         />
         <Textarea
-          label="Note (facultatif)"
+          label={tr('Note (facultatif)')}
           rows={2}
-          placeholder="Ex. Remis en main propre, déposé chez le gardien…"
+          placeholder={tr('Ex. Remis en main propre, déposé chez le gardien…')}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button type="submit" variant="cargo" loading={envoi}>
-            Confirmer la livraison
+            {tr('Confirmer la livraison')}
           </Button>
         </div>
       </form>

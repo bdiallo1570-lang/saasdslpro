@@ -1,15 +1,16 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
 import { scrollToId } from '@/lib/smoothScroll';
 
 const SECTIONS = [
-  { id: 'suivi', label: 'Accueil' },
-  { id: 'destinations', label: 'Destinations' },
-  { id: 'calculateur', label: 'Tarifs' },
-  { id: 'maritime', label: 'Maritime' },
-  { id: 'avis', label: 'Avis' },
-  { id: 'entrepots', label: 'Entrepôts' },
-  { id: 'produits-interdits', label: 'À savoir' },
+  { id: 'suivi', label: tr('Accueil') },
+  { id: 'destinations', label: tr('Destinations') },
+  { id: 'calculateur', label: tr('Tarifs') },
+  { id: 'maritime', label: tr('Maritime') },
+  { id: 'avis', label: tr('Avis') },
+  { id: 'entrepots', label: tr('Entrepôts') },
+  { id: 'produits-interdits', label: tr('À savoir') },
   { id: 'faq', label: 'FAQ' },
 ];
 
@@ -17,6 +18,9 @@ const SECTIONS = [
 // allumé) tout en gardant le thème de la page — ex. le bas de la section Maritime, qui n'est
 // plus sombre comme la traversée.
 const ALIASES: Record<string, string> = { voies: 'maritime', 'comparatif-maritime': 'maritime' };
+
+// Sections « nuit » quel que soit le thème : la ligne y reste claire
+const TOUJOURS_SOMBRES = new Set(['suivi', 'voies', 'maritime', 'comparatif-maritime', 'produits-interdits', 'faq']);
 
 interface SectionRailProps {
   isDark: boolean;
@@ -72,8 +76,7 @@ export function SectionRail({ isDark }: SectionRailProps) {
     return () => observer.disconnect();
   }, []);
 
-  // La vidéo d'accueil et la traversée maritime sont toujours sombres, quel que soit le thème
-  const light = isDark || active === 'suivi' || active === 'maritime';
+  const light = isDark || TOUJOURS_SOMBRES.has(active);
   const railId = ALIASES[active] ?? active;
   const track = light ? 'bg-white/15' : 'bg-slate-300';
   const stroke = light ? 'bg-cream' : 'bg-night-900';
@@ -81,7 +84,7 @@ export function SectionRail({ isDark }: SectionRailProps) {
 
   return (
     <nav
-      aria-label="Sections de la page"
+      aria-label={tr('Sections de la page')}
       className="pointer-events-none fixed right-6 top-1/2 z-30 hidden h-[58vh] w-24 -translate-y-1/2 xl:block"
     >
       <div className="absolute right-[3px] top-0 h-full w-px">
@@ -91,7 +94,7 @@ export function SectionRail({ isDark }: SectionRailProps) {
         <motion.span
           aria-hidden="true"
           style={{ top: tipTop }}
-          className="absolute left-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ember-300 shadow-[0_0_14px_5px_rgba(255,179,92,0.55)]"
+          className="absolute left-1/2 block h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-ember-300"
         />
       </div>
 
@@ -106,17 +109,19 @@ export function SectionRail({ isDark }: SectionRailProps) {
             aria-label={label}
             aria-current={isActive ? 'true' : undefined}
             style={{ top: `${positions[i] * 100}%` }}
-            className="group pointer-events-auto absolute right-0 flex -translate-y-1/2 items-center gap-3"
+            className="group pointer-events-auto absolute right-0 flex min-h-6 min-w-6 -translate-y-1/2 items-center justify-end gap-3"
           >
             <span
-              className={`font-label text-[10px] uppercase tracking-[0.25em] transition-all duration-500 ${
-                isActive ? 'translate-x-0 opacity-100' : 'translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100'
+              className={`text-xs font-medium transition-[transform,opacity] duration-500 ${
+                isActive
+                  ? 'translate-x-0 opacity-0 group-hover:opacity-100 2xl:opacity-100'
+                  : 'translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100'
               } ${light ? 'text-cream' : 'text-night-900'}`}
             >
               {label}
             </span>
             <span
-              className={`block h-[7px] w-[7px] rounded-full border transition-all duration-500 ${
+              className={`block h-[7px] w-[7px] rounded-full border transition-colors duration-500 ${
                 lit
                   ? `scale-100 ${light ? 'border-cream bg-cream' : 'border-night-900 bg-night-900'}`
                   : `scale-90 ${light ? 'border-white/40 bg-ink-950' : 'border-slate-400 bg-white'}`

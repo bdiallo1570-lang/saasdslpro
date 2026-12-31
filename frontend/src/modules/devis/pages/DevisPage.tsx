@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Download, FilePlus2, FileText, Pencil, Search, Trash2 } from 'lucide-react';
@@ -19,12 +20,12 @@ import {
 } from '../devis.api';
 
 const FILTRES: { key: string; label: string }[] = [
-  { key: '', label: 'Tous' },
-  { key: 'BROUILLON', label: 'Brouillons' },
-  { key: 'ENVOYE', label: 'Envoyés' },
-  { key: 'ACCEPTE', label: 'Acceptés' },
-  { key: 'REFUSE', label: 'Refusés' },
-  { key: 'EXPIRE', label: 'Expirés' },
+  { key: '', label: tr('Tous') },
+  { key: 'BROUILLON', label: tr('Brouillons') },
+  { key: 'ENVOYE', label: tr('Envoyés') },
+  { key: 'ACCEPTE', label: tr('Acceptés') },
+  { key: 'REFUSE', label: tr('Refusés') },
+  { key: 'EXPIRE', label: tr('Expirés') },
 ];
 
 const TON: Record<DevisStatus, 'slate' | 'sky' | 'green' | 'red'> = {
@@ -35,7 +36,7 @@ const TON: Record<DevisStatus, 'slate' | 'sky' | 'green' | 'red'> = {
 };
 
 const dateCourte = (d: string) =>
-  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Devis et factures proforma : propositions de prix envoyées aux clients. Aucun effet comptable
 // (ni créance, ni caisse) : les vraies factures restent créées à partir des colis reçus.
@@ -91,8 +92,10 @@ export default function DevisPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Devis et proformas"
-        description="Propositions de prix pour vos clients, en devis ou en facture proforma. Sans effet sur la comptabilité."
+        title={tr('Devis et proformas')}
+        description={tr(
+          'Propositions de prix pour vos clients, en devis ou en facture proforma. Sans effet sur la comptabilité.',
+        )}
         actions={
           <Button
             onClick={() => {
@@ -101,17 +104,20 @@ export default function DevisPage() {
             }}
           >
             <FilePlus2 size={16} className="mr-1.5" />
-            Nouveau devis
+            {tr('Nouveau devis')}
           </Button>
         }
       />
 
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400" />
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-slate-400"
+          />
           <Input
             className="pl-9"
-            placeholder="Rechercher un numéro ou un client…"
+            placeholder={tr('Rechercher un numéro ou un client…')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -144,10 +150,10 @@ export default function DevisPage() {
         <Card className="p-10 text-center">
           <FileText size={32} className="mx-auto text-slate-400" />
           <p className="mt-3 font-medium text-night-900 dark:text-slate-100">
-            Aucun devis {statut ? 'dans ce filtre' : 'pour le moment'}
+            {trx('Aucun devis {0}', statut ? tr('dans ce filtre') : tr('pour le moment'))}
           </p>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Créez un devis pour chiffrer un envoi avant de recevoir la marchandise.
+            {tr('Créez un devis pour chiffrer un envoi avant de recevoir la marchandise.')}
           </p>
         </Card>
       ) : (
@@ -166,14 +172,21 @@ export default function DevisPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-night-900 dark:text-slate-100">{d.numero}</p>
-                        <Badge tone={d.expire ? 'red' : TON[d.status]}>{d.expire ? 'Expiré' : STATUS_LABELS[d.status]}</Badge>
+                        <Badge tone={d.expire ? 'red' : TON[d.status]}>
+                          {d.expire ? tr('Expiré') : STATUS_LABELS[d.status]}
+                        </Badge>
                       </div>
                       <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
                         {d.client.nom} <span className="text-slate-500 dark:text-slate-400">· {d.client.code}</span>
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {d.lignes.length} ligne{d.lignes.length > 1 ? 's' : ''} · émis le {dateCourte(d.createdAt)} · valable
-                        jusqu'au {dateCourte(d.validUntil)}
+                        {trx(
+                          "{0} ligne{1} · émis le {2} · valable jusqu'au {3}",
+                          d.lignes.length,
+                          d.lignes.length > 1 ? 's' : '',
+                          dateCourte(d.createdAt),
+                          dateCourte(d.validUntil),
+                        )}
                       </p>
                     </div>
                     <p className="text-xl font-bold tabular-nums text-night-900 dark:text-white lg:text-right">
@@ -188,7 +201,7 @@ export default function DevisPage() {
                       loading={busy === `${d.id}-devis`}
                       onClick={() => telecharger(d, 'devis')}
                     >
-                      <Download size={14} className="mr-1.5" /> Devis
+                      <Download size={14} className="mr-1.5" /> {tr('Devis')}
                     </Button>
                     <Button
                       variant="secondary"
@@ -196,18 +209,22 @@ export default function DevisPage() {
                       loading={busy === `${d.id}-proforma`}
                       onClick={() => telecharger(d, 'proforma')}
                     >
-                      <Download size={14} className="mr-1.5" /> Proforma
+                      <Download size={14} className="mr-1.5" /> {tr('Proforma')}
                     </Button>
-                    <SendToClientButton type="devis" id={d.id} label="Envoyer le devis" />
-                    <SendToClientButton type="proforma" id={d.id} label="Envoyer la proforma" />
+                    <SendToClientButton type="devis" id={d.id} label={tr('Envoyer le devis')} />
+                    <SendToClientButton type="proforma" id={d.id} label={tr('Envoyer la proforma')} />
                     <div className="ml-auto flex items-center gap-2">
                       <Select
-                        aria-label="Statut du devis"
+                        aria-label={tr('Statut du devis')}
                         className="!py-1.5 text-xs"
                         value={d.status}
                         disabled={busy === d.id}
                         onChange={(e) =>
-                          action(d.id, () => setDevisStatus(d.id, e.target.value as DevisStatus), 'Statut mis à jour.')
+                          action(
+                            d.id,
+                            () => setDevisStatus(d.id, e.target.value as DevisStatus),
+                            tr('Statut mis à jour.'),
+                          )
                         }
                       >
                         {(Object.keys(STATUS_LABELS) as DevisStatus[]).map((s) => (
@@ -220,7 +237,7 @@ export default function DevisPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label="Modifier"
+                          aria-label={tr('Modifier')}
                           onClick={() => {
                             setEditing(d);
                             setEditorOpen(true);
@@ -233,10 +250,10 @@ export default function DevisPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label="Supprimer"
+                          aria-label={tr('Supprimer')}
                           onClick={() =>
-                            window.confirm(`Supprimer le brouillon ${d.numero} ?`) &&
-                            action(d.id, () => deleteDevis(d.id), 'Brouillon supprimé.')
+                            window.confirm(tr('Supprimer le brouillon {0} ?', d.numero)) &&
+                            action(d.id, () => deleteDevis(d.id), tr('Brouillon supprimé.'))
                           }
                         >
                           <Trash2 size={14} className="text-red-500" />

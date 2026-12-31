@@ -24,6 +24,7 @@ export interface Colis {
   longueurCm?: string | null;
   largeurCm?: string | null;
   hauteurCm?: string | null;
+  nombrePieces?: number;
   categorieTarif: PricingCategory;
   montantEstime?: string;
   currency?: string;
@@ -61,10 +62,16 @@ export function dateReceptionEffective(colis: Pick<Colis, 'dateReception' | 'cre
 export interface CreateColisInput {
   clientId: string;
   description: string;
-  poidsReelKg: number;
+  // Facultatif en maritime seulement
+  poidsReelKg?: number;
   longueurCm?: number;
   largeurCm?: number;
   hauteurCm?: number;
+  // Voie maritime : le CBM fait foi pour le prix
+  volumeM3?: number;
+  nombrePieces?: number;
+  // Tarif au m³ accordé au client (absent : tarif des Réglages, ou tarif déjà appliqué)
+  tarifM3?: number;
   categorieTarif: PricingCategory;
   tarifManuelParKg?: number;
   motifTarifManuel?: string;
@@ -249,6 +256,10 @@ export interface ModifierColisInput {
   longueurCm?: number | null;
   largeurCm?: number | null;
   hauteurCm?: number | null;
+  volumeM3?: number;
+  nombrePieces?: number;
+  // Tarif au m³ accordé au client (absent : tarif des Réglages, ou tarif déjà appliqué)
+  tarifM3?: number;
   categorieTarif?: 'STANDARD' | 'RISQUE' | 'GROS_VOLUME';
   tarifManuelParKg?: number;
   dateReception?: string | null;

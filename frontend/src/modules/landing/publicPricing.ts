@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useSyncExternalStore } from 'react';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { formatNumber } from '@/lib/format';
@@ -42,7 +43,10 @@ async function fetchFromSimulation(): Promise<Partial<Record<PublicCategory, num
   const categories: PublicCategory[] = ['STANDARD', 'RISQUE'];
   const rows = await Promise.all(
     categories.map((categorieTarif) =>
-      apiClient.post<ApiResponse<{ pricePerKg: string | number }>>('/colis/simulate-price', { categorieTarif, poidsKg: 1 }),
+      apiClient.post<ApiResponse<{ pricePerKg: string | number }>>('/colis/simulate-price', {
+        categorieTarif,
+        poidsKg: 1,
+      }),
     ),
   );
   const prices: Partial<Record<PublicCategory, number>> = {};
@@ -102,9 +106,15 @@ export function pricingSentence(s: PricingState): string {
   const standard = priceOf(s, 'STANDARD');
   const sensible = priceOf(s, 'RISQUE');
   if (standard === null || sensible === null) {
-    return 'Le tarif au kilo est fixe et dépend de la catégorie : Cargo Standard (habits, chaussures, jouets, articles ménagers…) ou Cargo Sensible (batteries, liquides, électronique, cosmétiques…).';
+    return tr(
+      'Le tarif au kilo est fixe et dépend de la catégorie : Cargo Standard (habits, chaussures, jouets, articles ménagers…) ou Cargo Sensible (batteries, liquides, électronique, cosmétiques…).',
+    );
   }
-  return `Pour du Cargo Standard (habits, chaussures, jouets, articles ménagers…), c'est ${formatPricePerKg(standard)}. Pour du Cargo Sensible (batteries, liquides, électronique, cosmétiques…), c'est ${formatPricePerKg(sensible)}.`;
+  return tr(
+    'Pour du Cargo Standard (habits, chaussures, jouets, articles ménagers…), c’est {0}. Pour du Cargo Sensible (batteries, liquides, électronique, cosmétiques…), c’est {1}.',
+    formatPricePerKg(standard),
+    formatPricePerKg(sensible),
+  );
 }
 
 export function maritimeOf(s: PricingState): number | null {
@@ -117,5 +127,5 @@ export function withPrices(text: string, s: PricingState = state): string {
   const maritime = maritimeOf(s);
   return text
     .replace('{{tarifs}}', pricingSentence(s))
-    .replace('{{maritime}}', maritime ? `${maritime} USD le m³` : 'au mètre cube (CBM)');
+    .replace('{{maritime}}', maritime ? tr('{0} USD le m³', maritime) : tr('au mètre cube (CBM)'));
 }

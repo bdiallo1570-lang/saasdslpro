@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, FormEvent } from 'react';
 import { CreditCard, Receipt, Truck, Scale, DollarSign, AlertTriangle } from 'lucide-react';
 import {
@@ -69,23 +70,23 @@ function prochainStatut(status: string, corridor?: string | null): string | unde
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
-const volume = (v?: string | null) => Number(v ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+const volume = (v?: string | null) => Number(v ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 3 });
 
 // Mêmes règles que le serveur (backend paiements.schema.ts, colis.schema.ts) ; la date d'un
 // paiement ne peut en plus pas être dans le futur (un paiement est enregistré une fois reçu)
 const schemaPaiement = z.object({
-  montant: nombrePositif('Le montant doit être supérieur à 0.'),
+  montant: nombrePositif(tr('Le montant doit être supérieur à 0.')),
   datePaiement: z
     .string()
-    .min(1, 'La date du paiement est requise.')
-    .refine((d) => d <= today(), 'La date du paiement ne peut pas être dans le futur.'),
+    .min(1, tr('La date du paiement est requise.'))
+    .refine((d) => d <= today(), tr('La date du paiement ne peut pas être dans le futur.')),
 });
 const schemaPrix = z.object({
-  nouveauPrix: nombrePositif('Le montant doit être supérieur à 0.'),
-  motifPrix: z.string().trim().min(3, 'Un motif est requis pour justifier la modification du prix.'),
+  nouveauPrix: nombrePositif(tr('Le montant doit être supérieur à 0.')),
+  motifPrix: z.string().trim().min(3, tr('Un motif est requis pour justifier la modification du prix.')),
 });
 const schemaEcart = z.object({
-  poidsGuinee: nombrePositif('Le poids constaté doit être supérieur à 0.'),
+  poidsGuinee: nombrePositif(tr('Le poids constaté doit être supérieur à 0.')),
 });
 
 interface ColisActionsModalProps {
@@ -242,7 +243,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
         datePaiement,
         commentaire: commentaire || undefined,
       });
-      notify.success('Paiement enregistré.');
+      notify.success(tr('Paiement enregistré.'));
       if (avertissement) notify.error(avertissement);
       await refreshHistorique();
       await refreshColis();
@@ -259,7 +260,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     setSubmittingPrix(true);
     try {
       await updateColisPrice(colis.trackingId, Number(nouveauPrix), motifPrix.trim());
-      notify.success('Prix mis à jour.');
+      notify.success(tr('Prix mis à jour.'));
       setMotifPrix('');
       await refreshColis();
     } catch (err) {
@@ -277,8 +278,8 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       const discrepancy = await reportWeightDiscrepancy(colis.trackingId, Number(poidsGuinee));
       notify.success(
         discrepancy.depasseSeuil
-          ? "Écart signalé — au-delà du seuil, une alerte a été envoyée à l'Admin."
-          : 'Écart signalé et journalisé (sous le seuil, aucune alerte nécessaire).',
+          ? tr("Écart signalé — au-delà du seuil, une alerte a été envoyée à l'Admin.")
+          : tr('Écart signalé et journalisé (sous le seuil, aucune alerte nécessaire).'),
       );
       setPoidsGuinee('');
     } catch (err) {
@@ -293,7 +294,9 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     setUpdatingStatus(true);
     try {
       await updateColisStatus(colis.trackingId, nextStatus);
-      notify.success(`Statut mis à jour : « ${libelleStatutColis(nextStatus, colis.corridor, colis.transport)} ».`);
+      notify.success(
+        tr('Statut mis à jour : « {0} ».', libelleStatutColis(nextStatus, colis.corridor, colis.transport)),
+      );
       await refreshColis();
       await refreshScanResult();
     } catch (err) {
@@ -308,7 +311,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     setUpdatingStatus(true);
     try {
       await marquerColisLivre(colis.trackingId);
-      notify.success('Colis marqué comme livré.');
+      notify.success(tr('Colis marqué comme livré.'));
       await refreshColis();
       await refreshScanResult();
     } catch (err) {
@@ -323,7 +326,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
     setUpdatingStatus(true);
     try {
       await debloquerLivraison(scanResult.facture.id, motifDeblocage);
-      notify.success("Livraison débloquée — motif tracé au journal d'audit.");
+      notify.success(tr("Livraison débloquée — motif tracé au journal d'audit."));
       setShowDeblocageForm(false);
       setMotifDeblocage('');
       await refreshColis();
@@ -361,18 +364,18 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
   const ongletPaiement = corridorColis ? peutEncaisserCorridor : peutPayer;
 
   const tabs = [
-    { key: 'infos', label: 'Infos' },
-    ...(peutModifierPrix ? [{ key: 'prix', label: 'Prix' }] : []),
-    ...(ongletPaiement ? [{ key: 'paiement', label: 'Paiement' }] : []),
-    ...(peutPayer && !corridorColis ? [{ key: 'recu', label: 'Reçu' }] : []),
+    { key: 'infos', label: tr('Infos') },
+    ...(peutModifierPrix ? [{ key: 'prix', label: tr('Prix') }] : []),
+    ...(ongletPaiement ? [{ key: 'paiement', label: tr('Paiement') }] : []),
+    ...(peutPayer && !corridorColis ? [{ key: 'recu', label: tr('Reçu') }] : []),
     // Écart de poids : pesée Chine → Guinée de l'aérien (un colis maritime est facturé au volume)
-    ...(peutSignalerEcart && colis.transport !== 'MARITIME' ? [{ key: 'ecart', label: 'Écart de poids' }] : []),
-    ...(peutChangerStatut ? [{ key: 'statut', label: 'Statut' }] : []),
+    ...(peutSignalerEcart && colis.transport !== 'MARITIME' ? [{ key: 'ecart', label: tr('Écart de poids') }] : []),
+    ...(peutChangerStatut ? [{ key: 'statut', label: tr('Statut') }] : []),
     // Documents pour tous : étiquette, facture, reçus, bon de sortie (selon les droits)
-    { key: 'documents', label: 'Documents' },
-    ...(peutMessager ? [{ key: 'message', label: 'Message client' }] : []),
-    ...(role && ROLES_MODIFICATION.includes(role) ? [{ key: 'modifier', label: 'Modifier' }] : []),
-    { key: 'historique', label: 'Historique' },
+    { key: 'documents', label: tr('Documents') },
+    ...(peutMessager ? [{ key: 'message', label: tr('Message client') }] : []),
+    ...(role && ROLES_MODIFICATION.includes(role) ? [{ key: 'modifier', label: tr('Modifier') }] : []),
+    { key: 'historique', label: tr('Historique') },
   ];
 
   const suivant = prochainStatut(colis.status, colis.corridor);
@@ -382,8 +385,14 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       <div className="mb-4">
         <p className="font-medium text-night-800 dark:text-slate-100">{colis.client.fullName}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {colis.description} · {colis.transport === 'MARITIME' ? `${volume(colis.volumeFactureM3)} m³ · ` : ''}
-          {colis.poidsReelKg} kg · Reçu le {new Date(dateReceptionEffective(colis)).toLocaleDateString('fr-FR')}
+          {trx(
+            '{0} · {1}{2}{3}Reçu le {4}',
+            colis.description,
+            colis.transport === 'MARITIME' ? `${volume(colis.volumeFactureM3)} m³ · ` : '',
+            (colis.nombrePieces ?? 1) > 1 ? tr('{0} pièces ·', colis.nombrePieces) + ' ' : '',
+            Number(colis.poidsReelKg) > 0 ? `${colis.poidsReelKg} kg · ` : '',
+            new Date(dateReceptionEffective(colis)).toLocaleDateString(LOCALE),
+          )}
         </p>
         <div className="flex items-center gap-2 mt-2">
           <Badge tone="slate">{libelleStatutColis(colis.status, colis.corridor, colis.transport)}</Badge>
@@ -399,7 +408,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
         <div className="space-y-3 text-sm">
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Client</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Client')}</p>
               <p className="font-medium text-night-900 dark:text-slate-100">{colis.client.fullName}</p>
               {colis.client.clientCode && (
                 <p className="text-xs text-slate-500 dark:text-slate-400">{colis.client.clientCode}</p>
@@ -407,24 +416,40 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             </div>
             {colis.transport === 'MARITIME' ? (
               <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Volume facturé</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{tr('CBM facturé')}</p>
                 <p className="font-medium text-night-900 dark:text-slate-100">{volume(colis.volumeFactureM3)} m³</p>
                 {colis.volumeM3 && Number(colis.volumeM3) !== Number(colis.volumeFactureM3) && (
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Mesuré : {volume(colis.volumeM3)} m³ (minimum appliqué)
+                    {trx('CBM du colis : {0} m³ (minimum appliqué)', volume(colis.volumeM3))}
                   </p>
                 )}
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {trx(
+                    '{0} pièce{1}{2}',
+                    colis.nombrePieces ?? 1,
+                    (colis.nombrePieces ?? 1) > 1 ? 's' : '',
+                    colis.longueurCm && colis.largeurCm && colis.hauteurCm
+                      ? ' ' +
+                          tr(
+                            'de {0} × {1} × {2} cm',
+                            Number(colis.longueurCm),
+                            Number(colis.largeurCm),
+                            Number(colis.hauteurCm),
+                          )
+                      : '',
+                  )}
+                </p>
               </div>
             ) : (
               <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-                <p className="text-xs text-slate-500 dark:text-slate-400">Poids réel</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Poids réel')}</p>
                 <p className="font-medium text-night-900 dark:text-slate-100">{colis.poidsReelKg} kg</p>
               </div>
             )}
           </div>
           {peutLirePrix && colis.montantEstime !== undefined && (
             <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Montant estimé</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Montant estimé')}</p>
               <p className="font-semibold text-night-900 dark:text-slate-100">
                 {formatNumber(Number(colis.montantEstime))} {colis.currency}
               </p>
@@ -432,13 +457,13 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
           )}
           {colis.lotId ? (
             <a href={cheminLotDuColis(colis)} className="text-sky-600 dark:text-sky-400 hover:underline text-xs">
-              {colis.transport === 'MARITIME' ? 'Voir le conteneur de ce colis →' : 'Voir le lot de ce colis →'}
+              {colis.transport === 'MARITIME' ? tr('Voir le conteneur de ce colis →') : tr('Voir le lot de ce colis →')}
             </a>
           ) : (
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {colis.transport === 'MARITIME'
-                ? "Ce colis n'est pas encore mis en conteneur."
-                : "Ce colis n'est pas encore assigné à un lot."}
+                ? tr("Ce colis n'est pas encore mis en conteneur.")
+                : tr("Ce colis n'est pas encore assigné à un lot.")}
             </p>
           )}
         </div>
@@ -447,19 +472,19 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'prix' && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Prix actuel :{' '}
+            {tr('Prix actuel :')}{' '}
             <span className="font-semibold text-night-900 dark:text-slate-100">
               {colis.montantEstime ? formatNumber(Number(colis.montantEstime)) : '—'} {colis.currency}
             </span>
           </p>
           {prixVerrouille ? (
             <p className="text-sm text-amber-600 dark:text-amber-400">
-              Prix verrouillé — un paiement a déjà été enregistré sur ce colis.
+              {tr('Prix verrouillé — un paiement a déjà été enregistré sur ce colis.')}
             </p>
           ) : (
             <>
               <Input
-                label={`Nouveau montant (${colis.currency ?? 'GNF'})`}
+                label={tr('Nouveau montant ({0})', colis.currency ?? 'GNF')}
                 type="number"
                 min="1"
                 value={nouveauPrix}
@@ -470,7 +495,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 }}
               />
               <Input
-                label="Motif (obligatoire, tracé au journal d'audit)"
+                label={tr("Motif (obligatoire, tracé au journal d'audit)")}
                 type="text"
                 value={motifPrix}
                 error={vPrix.erreurs.motifPrix}
@@ -478,11 +503,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                   setMotifPrix(e.target.value);
                   vPrix.effacer('motifPrix');
                 }}
-                placeholder="Ex : correction erreur de saisie, renégociation client"
+                placeholder={tr('Ex : correction erreur de saisie, renégociation client')}
               />
               <Button variant="cargo" fullWidth size="lg" loading={submittingPrix} onClick={handlePrixSubmit}>
                 <DollarSign size={16} className="mr-2" />
-                Confirmer la modification
+                {tr('Confirmer la modification')}
               </Button>
             </>
           )}
@@ -496,24 +521,27 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'paiement' && !corridorColis && (
         <div className="space-y-4">
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3 text-sm tabular-nums">
-            Dû : {colis.montantDuGnf !== undefined ? formatNumber(Math.round(colis.montantDuGnf)) : '—'} · Payé :{' '}
-            {colis.montantPayeGnf !== undefined ? formatNumber(Math.round(colis.montantPayeGnf)) : '—'} · Reste :{' '}
-            {colis.resteAPayerGnf !== undefined ? formatNumber(Math.round(colis.resteAPayerGnf)) : '—'}
+            {trx(
+              'Dû : {0} · Payé : {1} · Reste : {2}',
+              colis.montantDuGnf !== undefined ? formatNumber(Math.round(colis.montantDuGnf)) : '—',
+              colis.montantPayeGnf !== undefined ? formatNumber(Math.round(colis.montantPayeGnf)) : '—',
+              colis.resteAPayerGnf !== undefined ? formatNumber(Math.round(colis.resteAPayerGnf)) : '—',
+            )}
           </div>
 
           {!colis.lotId ? (
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Ce colis n'est pas encore assigné à un lot — aucun paiement possible pour le moment.
+              {tr("Ce colis n'est pas encore assigné à un lot — aucun paiement possible pour le moment.")}
             </p>
           ) : colis.statutPaiement === 'SOLDE' || colis.statutPaiement === 'TROP_PERCU' ? (
             <p className="text-sm text-emerald-600 dark:text-emerald-400">
-              Ce colis est déjà soldé — aucun nouveau paiement n'est nécessaire.
+              {tr("Ce colis est déjà soldé — aucun nouveau paiement n'est nécessaire.")}
             </p>
           ) : (
             <form onSubmit={handlePaiementSubmit} noValidate className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <Input
-                  label="Montant"
+                  label={tr('Montant')}
                   type="number"
                   inputMode="numeric"
                   min="0.01"
@@ -526,13 +554,13 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                     vPaiement.effacer('montant');
                   }}
                 />
-                <Select label="Devise" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                <Select label={tr('Devise')} value={currency} onChange={(e) => setCurrency(e.target.value)}>
                   <option value="GNF">GNF</option>
                 </Select>
               </div>
               {currency !== 'GNF' && (
                 <Input
-                  label="Taux vers GNF"
+                  label={tr('Taux vers GNF')}
                   type="number"
                   inputMode="numeric"
                   min="0.000001"
@@ -546,11 +574,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 Number(montant) > colis.resteAPayerGnf &&
                 colis.resteAPayerGnf > 0 && (
                   <p className="text-xs text-amber-600 dark:text-amber-400">
-                    Le montant saisi dépasse le reste à payer — l'excédent sera enregistré comme trop-perçu.
+                    {tr("Le montant saisi dépasse le reste à payer — l'excédent sera enregistré comme trop-perçu.")}
                   </p>
                 )}
               <Select
-                label="Mode de paiement"
+                label={tr('Mode de paiement')}
                 value={method}
                 onChange={(e) => setMethod(e.target.value as ModePaiement)}
               >
@@ -561,13 +589,13 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 ))}
               </Select>
               <Input
-                label="Référence (optionnel)"
+                label={tr('Référence (optionnel)')}
                 type="text"
                 value={reference}
                 onChange={(e) => setReference(e.target.value)}
               />
               <Input
-                label="Date"
+                label={tr('Date')}
                 type="date"
                 required
                 max={today()}
@@ -579,14 +607,14 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 }}
               />
               <Input
-                label="Commentaire (optionnel)"
+                label={tr('Commentaire (optionnel)')}
                 type="text"
                 value={commentaire}
                 onChange={(e) => setCommentaire(e.target.value)}
               />
               <Button type="submit" variant="cargo" fullWidth size="lg" loading={submittingPaiement}>
                 <CreditCard size={16} className="mr-2" />
-                Enregistrer le paiement
+                {tr('Enregistrer le paiement')}
               </Button>
             </form>
           )}
@@ -596,10 +624,12 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'recu' && (
         <div className="space-y-3">
           {loadingHistorique ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Chargement…')}</p>
           ) : historique.length === 0 ? (
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Aucun paiement enregistré pour ce colis — le reçu sera disponible ici après le premier encaissement.
+              {tr(
+                'Aucun paiement enregistré pour ce colis — le reçu sera disponible ici après le premier encaissement.',
+              )}
             </p>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-night-700">
@@ -607,7 +637,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                 <div key={p.id} className="py-2.5 flex items-center justify-between gap-3 text-sm">
                   <div>
                     <p className="text-night-800 dark:text-slate-100">
-                      {new Date(p.createdAt).toLocaleDateString('fr-FR')} · {MODE_PAIEMENT_LABELS[p.method]}
+                      {new Date(p.createdAt).toLocaleDateString(LOCALE)} · {MODE_PAIEMENT_LABELS[p.method]}
                     </p>
                     <p className="tabular-nums font-medium text-night-900 dark:text-slate-100">
                       {formatNumber(Number(p.montant))} {p.currency}
@@ -616,7 +646,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button variant="secondary" size="sm" onClick={() => downloadRecuPaiement(p.id)}>
                       <Receipt size={14} className="mr-1.5" />
-                      Télécharger le reçu
+                      {tr('Télécharger le reçu')}
                     </Button>
                     <SendToClientButton type="recu" id={p.id} />
                   </div>
@@ -630,7 +660,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'ecart' && (
         <div className="space-y-4">
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Poids saisi en Chine (lecture seule)</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Poids saisi en Chine (lecture seule)')}</p>
             <p className="font-medium text-night-900 dark:text-slate-100">{colis.poidsReelKg} kg</p>
           </div>
           <div className="flex items-start gap-2">
@@ -638,8 +668,8 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
               type="number"
               step="0.01"
               min="0.01"
-              placeholder="Poids constaté à Conakry (kg)"
-              aria-label="Poids constaté à Conakry (kg)"
+              placeholder={tr('Poids constaté à Conakry (kg)')}
+              aria-label={tr('Poids constaté à Conakry (kg)')}
               value={poidsGuinee}
               error={vEcart.erreurs.poidsGuinee}
               onChange={(e) => {
@@ -650,7 +680,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
             />
             <Button variant="cargo" loading={signalingWeight} onClick={handleSignalerEcart}>
               <Scale size={16} className="mr-1.5" />
-              Signaler
+              {tr('Signaler')}
             </Button>
           </div>
         </div>
@@ -659,7 +689,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'statut' && (
         <div className="space-y-4">
           <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-4">
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Statut actuel</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">{tr('Statut actuel')}</p>
             <p className="font-medium text-night-800 dark:text-slate-100">
               {libelleStatutColis(colis.status, colis.corridor, colis.transport)}
             </p>
@@ -667,25 +697,30 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
 
           {colis.status === 'DISPONIBLE_ENTREPOT' || colis.status === 'LIVRE' ? (
             loadingScan ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Chargement…')}</p>
             ) : !scanResult ? (
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Impossible de vérifier l'état de livraison pour le moment.
+                {tr("Impossible de vérifier l'état de livraison pour le moment.")}
               </p>
             ) : !scanResult.livraisonAutorisee ? (
               <div className="rounded-lg p-4 text-center bg-red-50 border-2 border-red-400 dark:bg-red-500/10 dark:border-red-500/50">
                 <p className="font-bold text-red-700 dark:text-red-300 text-base flex items-center justify-center gap-1.5">
                   <AlertTriangle size={16} />
-                  IMPAYÉ — LIVRAISON BLOQUÉE
+                  {tr('IMPAYÉ — LIVRAISON BLOQUÉE')}
                 </p>
                 {scanResult.client.outstandingBalance !== undefined && (
                   <p className="text-sm text-red-600 dark:text-red-400 mt-1">
-                    Solde restant : {formatNumber(Number(scanResult.client.outstandingBalance))} GNF
+                    {trx('Solde restant : {0} GNF', formatNumber(Number(scanResult.client.outstandingBalance)))}
                   </p>
                 )}
                 <div className="flex gap-2 mt-3">
                   {peutMessager && (
-                    <RelancerWhatsAppButton mode="serveur" clientId={colis.client.id} size="sm" label="Relancer" />
+                    <RelancerWhatsAppButton
+                      mode="serveur"
+                      clientId={colis.client.id}
+                      size="sm"
+                      label={tr('Relancer')}
+                    />
                   )}
                   {peutDebloquer && (
                     <Button
@@ -694,18 +729,18 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                       className="flex-1"
                       onClick={() => setShowDeblocageForm((v) => !v)}
                     >
-                      Débloquer la livraison
+                      {tr('Débloquer la livraison')}
                     </Button>
                   )}
                 </div>
                 {showDeblocageForm && (
                   <div className="mt-3 text-left space-y-2">
                     <Input
-                      label="Motif du déblocage (obligatoire, tracé à l'audit)"
+                      label={tr("Motif du déblocage (obligatoire, tracé à l'audit)")}
                       type="text"
                       value={motifDeblocage}
                       onChange={(e) => setMotifDeblocage(e.target.value)}
-                      placeholder="Motif du déblocage"
+                      placeholder={tr('Motif du déblocage')}
                       className="border-red-300 dark:border-red-500/40"
                     />
                     <Button
@@ -715,14 +750,14 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                       loading={updatingStatus}
                       onClick={handleDeblocage}
                     >
-                      Confirmer le déblocage
+                      {tr('Confirmer le déblocage')}
                     </Button>
                   </div>
                 )}
               </div>
             ) : colis.status !== 'LIVRE' ? (
               <div className="rounded-lg p-4 text-center bg-green-50 border border-green-200 dark:bg-emerald-500/10 dark:border-emerald-500/30">
-                <p className="font-semibold text-green-700 dark:text-emerald-300">✅ Livraison autorisée</p>
+                <p className="font-semibold text-green-700 dark:text-emerald-300">{tr('✅ Livraison autorisée')}</p>
                 <Button
                   variant="cargo"
                   fullWidth
@@ -732,11 +767,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
                   onClick={handleMarquerLivre}
                 >
                   <Truck size={16} className="mr-2" />
-                  Marquer comme livré
+                  {tr('Marquer comme livré')}
                 </Button>
               </div>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400 text-center">Colis livré.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 text-center">{tr('Colis livré.')}</p>
             )
           ) : suivant ? (
             <Button
@@ -747,11 +782,11 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
               onClick={() => handleAvancerStatut(suivant)}
             >
               <Truck size={16} className="mr-2" />
-              Passer à « {libelleStatutColis(suivant, colis.corridor, colis.transport)} »
+              {trx('Passer à « {0} »', libelleStatutColis(suivant, colis.corridor, colis.transport))}
             </Button>
           ) : (
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Aucune avancée de statut disponible pour le moment.
+              {tr('Aucune avancée de statut disponible pour le moment.')}
             </p>
           )}
         </div>
@@ -769,7 +804,7 @@ export function ColisActionsModal({ colis: colisProp, onClose, onUpdated, onglet
       {tab === 'message' && (
         <div className="space-y-4">
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Envoyer un message de relance sur WhatsApp au client ({colis.client.fullName}).
+            {trx('Envoyer un message de relance sur WhatsApp au client ({0}).', colis.client.fullName)}
           </p>
           <RelancerWhatsAppButton mode="serveur" clientId={colis.client.id} fullWidth size="lg" />
         </div>

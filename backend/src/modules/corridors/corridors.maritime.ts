@@ -1,3 +1,4 @@
+import { tr } from '@/lib/langue';
 import { CategorieDepenseMaritime, CorridorCode, Currency, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentRateToGnf } from '@/lib/exchangeRate';
@@ -42,13 +43,14 @@ function depenseDto(d: Prisma.CorridorDepenseMaritimeGetPayload<object>) {
 
 export async function listDepensesMaritimes(code: CorridorCode, periode: Periode) {
   const dates = filtrePeriode(periode);
-  const depenses = await prisma.corridorDepenseMaritime.findMany({
-    where: { corridor: code, deletedAt: null, ...(dates ? { dateDepense: dates } : {}) },
-    orderBy: { dateDepense: 'desc' },
-    take: 500,
-  });
+  const where = { corridor: code, deletedAt: null, ...(dates ? { dateDepense: dates } : {}) };
+  // La liste s'arrête à 500 lignes ; le total, lui, compte toutes les dépenses
+  const [depenses, somme] = await Promise.all([
+    prisma.corridorDepenseMaritime.findMany({ where, orderBy: { dateDepense: 'desc' }, take: 500 }),
+    prisma.corridorDepenseMaritime.aggregate({ where, _sum: { montant: true } }),
+  ]);
   return {
-    total: auCentime(depenses.reduce((s, d) => s + n(d.montant), 0)),
+    total: auCentime(n(somme._sum.montant)),
     depenses: depenses.map(depenseDto),
   };
 }
@@ -131,10 +133,20 @@ export async function getRentabiliteMaritime(code: CorridorCode, periode: Period
         status: { not: 'ANNULEE' },
         ...(dates ? { createdAt: dates } : {}),
       },
-      select: { totalHt: true, lignes: { select: { type: true, quantite: true, montant: true } } },
+      select: {
+        totalHt: true,
+        lignes: { select: { type: true, quantite: true, montant: true } },
+        // Factures émises à l'arrivée d'un conteneur : une ligne libre par colis, le volume est sur le colis
+        colis: { select: { volumeFactureM3: true, montantEstime: true } },
+      },
     }),
     prisma.corridorPaiement.findMany({
-      where: { corridor: code, facture: { transport: 'MARITIME' }, ...(dates ? { datePaiement: dates } : {}) },
+      where: {
+        corridor: code,
+        // Acomptes versés avant la facture compris (voie de leur colis), comme les reçus et le bilan
+        OR: [{ facture: { transport: 'MARITIME' } }, { factureId: null, colis: { transport: 'MARITIME' } }],
+        ...(dates ? { datePaiement: dates } : {}),
+      },
       select: { montant: true },
     }),
     prisma.corridorDepenseMaritime.findMany({
@@ -147,11 +159,19 @@ export async function getRentabiliteMaritime(code: CorridorCode, periode: Period
   const encaisse = auCentime(paiements.reduce((s, p) => s + n(p.montant), 0));
   const totalDepenses = auCentime(depenses.reduce((s, d) => s + n(d.montant), 0));
   const lignesFret = factures.flatMap((f) => f.lignes.filter((l) => l.type === 'MARITIME'));
-  const volumeM3 = Math.round(lignesFret.reduce((s, l) => s + n(l.quantite), 0) * 1000) / 1000;
+  const colisFactures = factures.flatMap((f) => f.colis);
+  const volumeM3 =
+    Math.round(
+      (lignesFret.reduce((s, l) => s + n(l.quantite), 0) +
+        colisFactures.reduce((s, c) => s + n(c.volumeFactureM3), 0)) *
+        1000,
+    ) / 1000;
+  const fret =
+    lignesFret.reduce((s, l) => s + n(l.montant), 0) + colisFactures.reduce((s, c) => s + n(c.montantEstime), 0);
   const parCategorie = (Object.keys(CATEGORIES_DEPENSE_MARITIME) as CategorieDepenseMaritime[])
     .map((categorie) => ({
       categorie,
-      libelle: CATEGORIES_DEPENSE_MARITIME[categorie],
+      libelle: tr(CATEGORIES_DEPENSE_MARITIME[categorie]),
       montant: auCentime(depenses.filter((d) => d.categorie === categorie).reduce((s, d) => s + n(d.montant), 0)),
     }))
     .filter((c) => c.montant > 0)
@@ -170,7 +190,7 @@ export async function getRentabiliteMaritime(code: CorridorCode, periode: Period
     tauxMarge: factureHt > 0 ? Math.round((marge / factureHt) * 1000) / 10 : null,
     tresorerie: auCentime(encaisse - totalDepenses),
     volumeM3,
-    prixMoyenM3: volumeM3 > 0 ? auCentime(lignesFret.reduce((s, l) => s + n(l.montant), 0) / volumeM3) : null,
+    prixMoyenM3: volumeM3 > 0 ? auCentime(fret / volumeM3) : null,
     coutM3: volumeM3 > 0 ? auCentime(totalDepenses / volumeM3) : null,
   };
 }

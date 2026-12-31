@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
@@ -7,17 +8,17 @@ import { extractErrorMessage } from '@/lib/apiClient';
 import { formatNumber } from '@/lib/format';
 
 const CATEGORIES: Record<string, string> = {
-  STANDARD: 'Standard',
-  RISQUE: 'Sensible',
-  GROS_VOLUME: 'Gros volume',
-  PERSONNALISE: 'Personnalisé',
+  STANDARD: tr('Standard'),
+  RISQUE: tr('Sensible'),
+  GROS_VOLUME: tr('Gros volume'),
+  PERSONNALISE: tr('Personnalisé'),
 };
 
 // Valeur lisible selon le champ (dates, montants, catégories, statuts)
 function afficher(champ: string, v: ValeurHistorique): string {
-  if (v === null || v === '') return 'vide';
+  if (v === null || v === '') return tr('vide');
   if (champ === 'dateReception') {
-    return new Date(String(v)).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+    return new Date(String(v)).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' });
   }
   if (champ === 'montantEstime') return `${formatNumber(Number(v))} GNF`;
   if (champ === 'prixKg') return `${formatNumber(Number(v))} GNF/kg`;
@@ -46,9 +47,11 @@ export function HistoriqueColis({ trackingId, version = 0 }: { trackingId: strin
   }, [trackingId, version]);
 
   if (erreur) return <p className="text-sm text-red-500">{erreur}</p>;
-  if (!entrees) return <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>;
+  if (!entrees) return <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Chargement…')}</p>;
   if (entrees.length === 0) {
-    return <p className="text-sm text-slate-500 dark:text-slate-400">Aucune action enregistrée pour ce colis.</p>;
+    return (
+      <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Aucune action enregistrée pour ce colis.')}</p>
+    );
   }
 
   return (
@@ -70,10 +73,12 @@ export function HistoriqueColis({ trackingId, version = 0 }: { trackingId: strin
           />
           <p className="text-sm font-medium text-night-800 dark:text-slate-100">{e.libelle}</p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {new Date(e.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })} · {e.auteur}
-            {e.role ? ` (${e.role})` : ''}
+            {new Date(e.date).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })} · {e.auteur}
+            {e.role ? ` (${tr(e.role)})` : ''}
           </p>
-          {e.motif && <p className="mt-1 text-xs italic text-slate-600 dark:text-slate-300">Motif : « {e.motif} »</p>}
+          {e.motif && (
+            <p className="mt-1 text-xs italic text-slate-600 dark:text-slate-300">{trx('Motif : « {0} »', e.motif)}</p>
+          )}
           {e.changements.length > 0 && (
             <ul className="mt-2 space-y-1 rounded-lg bg-slate-50 p-2.5 text-xs dark:bg-night-900/60">
               {e.changements.map((c) => (
@@ -82,7 +87,7 @@ export function HistoriqueColis({ trackingId, version = 0 }: { trackingId: strin
                   <span className="text-slate-500 line-through decoration-slate-400/60 dark:text-slate-400">
                     {afficher(c.champ, c.avant)}
                   </span>
-                  <ArrowRight size={11} className="text-slate-400" aria-label="devient" />
+                  <ArrowRight size={11} className="text-slate-400" aria-label={tr('devient')} />
                   <span className="font-semibold text-night-900 dark:text-slate-100">{afficher(c.champ, c.apres)}</span>
                 </li>
               ))}

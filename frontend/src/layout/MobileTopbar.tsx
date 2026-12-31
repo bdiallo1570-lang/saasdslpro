@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { tr } from '@/lib/i18n';
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -31,13 +33,14 @@ export function MobileTopbar() {
           <span className="font-editorial text-xl leading-none text-night-900 dark:text-cream">DSL Air Cargo</span>
         </div>
         <div className="flex items-center gap-1">
-          <TopButton onClick={openCommandPalette} label="Rechercher">
+          <TopButton onClick={openCommandPalette} label={tr('Rechercher')}>
             <Search className="h-[18px] w-[18px]" />
           </TopButton>
-          <TopButton onClick={toggleTheme} label={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}>
+          <BoutonLangue className="mr-1" />
+          <TopButton onClick={toggleTheme} label={theme === 'dark' ? tr('Mode clair') : tr('Mode sombre')}>
             {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
           </TopButton>
-          <TopButton onClick={() => setOpen((o) => !o)} label={open ? 'Fermer le menu' : 'Ouvrir le menu'}>
+          <TopButton onClick={() => setOpen((o) => !o)} label={open ? tr('Fermer le menu') : tr('Ouvrir le menu')}>
             <motion.span
               key={open ? 'x' : 'menu'}
               initial={{ rotate: -90, opacity: 0 }}
@@ -103,7 +106,7 @@ export function MobileTopbar() {
                 className="w-full text-left flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-600 dark:text-slate-300"
               >
                 <KeyRound className="h-[18px] w-[18px]" />
-                Changer mon mot de passe
+                {tr('Changer mon mot de passe')}
               </motion.button>
               <motion.button
                 variants={{ hidden: { opacity: 0, x: -12 }, show: { opacity: 1, x: 0 } }}
@@ -114,7 +117,7 @@ export function MobileTopbar() {
                 className="w-full text-left flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-red-500"
               >
                 <LogOut className="h-[18px] w-[18px]" />
-                Déconnexion
+                {tr('Déconnexion')}
               </motion.button>
             </motion.nav>
           </motion.div>

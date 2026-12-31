@@ -1,11 +1,7 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import {
-  listExchangeRates,
-  createExchangeRate,
-  ExchangeRate,
-  ForeignCurrency,
-} from '../exchangeRates.api';
+import { listExchangeRates, createExchangeRate, ExchangeRate, ForeignCurrency } from '../exchangeRates.api';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { AppShell } from '@/layout/AppShell';
 import { PageHeader, Card, Button, Input, Select, notify } from '@/ui';
@@ -15,8 +11,8 @@ import { nombrePositif, useValidation } from '@/lib/validation';
 
 // Mêmes règles que le serveur (backend exchangeRates.schema.ts)
 const schemaTaux = z.object({
-  rate: nombrePositif('Le taux doit être supérieur à 0.'),
-  effectiveFrom: z.string().min(1, "La date d'effet est requise."),
+  rate: nombrePositif(tr('Le taux doit être supérieur à 0.')),
+  effectiveFrom: z.string().min(1, tr("La date d'effet est requise.")),
 });
 
 const listContainer = {
@@ -61,7 +57,7 @@ export default function ExchangeRatesPage() {
     setSubmitting(true);
     try {
       await createExchangeRate({ fromCurrency, rate: Number(rate), effectiveFrom });
-      notify.success('Taux de change enregistré.');
+      notify.success(tr('Taux de change enregistré.'));
       setRate('');
       await refresh();
     } catch (err) {
@@ -74,14 +70,16 @@ export default function ExchangeRatesPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Taux de change"
-        description="Taux manuels vers GNF, historisés — chaque nouveau taux est daté, les anciens sont conservés."
+        title={tr('Taux de change')}
+        description={tr(
+          'Taux manuels vers GNF, historisés — chaque nouveau taux est daté, les anciens sont conservés.',
+        )}
       />
 
       <Card className="p-5 mb-8">
         <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-start">
           <Select
-            label="Devise"
+            label={tr('Devise')}
             value={fromCurrency}
             onChange={(e) => setFromCurrency(e.target.value as ForeignCurrency)}
           >
@@ -92,31 +90,31 @@ export default function ExchangeRatesPage() {
             <option value="CAD">CAD</option>
           </Select>
           <Input
-            label="Taux vers GNF"
+            label={tr('Taux vers GNF')}
             type="number"
             step="0.000001"
             min="0.000001"
             required
             value={rate}
             error={v.erreurs.rate}
-              onChange={(e) => {
-                setRate(e.target.value);
-                v.effacer('rate');
-              }}
+            onChange={(e) => {
+              setRate(e.target.value);
+              v.effacer('rate');
+            }}
           />
           <Input
-            label="Date d'effet"
+            label={tr("Date d'effet")}
             type="date"
             required
             value={effectiveFrom}
             error={v.erreurs.effectiveFrom}
-              onChange={(e) => {
-                setEffectiveFrom(e.target.value);
-                v.effacer('effectiveFrom');
-              }}
+            onChange={(e) => {
+              setEffectiveFrom(e.target.value);
+              v.effacer('effectiveFrom');
+            }}
           />
           <Button type="submit" variant="cargo" loading={submitting} className="sm:mt-7">
-            Enregistrer
+            {tr('Enregistrer')}
           </Button>
         </form>
       </Card>
@@ -124,15 +122,15 @@ export default function ExchangeRatesPage() {
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
           <h2 className="font-medium text-night-800 dark:text-slate-100">
-            Historique des taux ({rates.length})
+            {trx('Historique des taux ({0})', rates.length)}
           </h2>
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : rates.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
-            Aucun taux de change configuré pour le moment.
+            {tr('Aucun taux de change configuré pour le moment.')}
           </p>
         ) : (
           <motion.div
@@ -142,16 +140,12 @@ export default function ExchangeRatesPage() {
             className="divide-y divide-slate-100 dark:divide-night-700"
           >
             {rates.map((r) => (
-              <motion.div
-                key={r.id}
-                variants={listItem}
-                className="px-5 py-3 flex items-center justify-between gap-4"
-              >
+              <motion.div key={r.id} variants={listItem} className="px-5 py-3 flex items-center justify-between gap-4">
                 <p className="font-medium text-night-800 dark:text-slate-100">
                   1 {r.fromCurrency} = {formatNumber(Number(r.rate))} GNF
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Effectif depuis le {new Date(r.effectiveFrom).toLocaleDateString('fr-FR')}
+                  {trx('Effectif depuis le {0}', new Date(r.effectiveFrom).toLocaleDateString(LOCALE))}
                 </p>
               </motion.div>
             ))}

@@ -1,3 +1,4 @@
+import { langue, tr } from '@/lib/i18n';
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { voieDeChemin } from './voie';
 
@@ -54,6 +55,8 @@ apiClient.interceptors.request.use((config) => {
     if (!/^\/(vue-globale|portail-client|document)(\/|$)/.test(chemin))
       config.headers['X-Transport'] = voieDeChemin(chemin);
   }
+  // Langue de l'écran : les messages du serveur reviennent dans cette langue
+  config.headers['X-Langue'] = langue;
   return config;
 });
 
@@ -64,9 +67,22 @@ apiClient.interceptors.request.use((config) => {
 // lui-même échoue (refresh token expiré/révoqué), on nettoie la session et on redirige.
 let refreshInFlight: Promise<string> | null = null;
 
-async function refreshAccessToken(): Promise<string> {
+// Le jeton de rafraîchissement ne sert qu'une fois. Avec plusieurs onglets, un seul renouvelle la
+// session (verrou du navigateur) ; les autres reprennent le jeton qu'il vient d'enregistrer.
+async function refreshAccessToken(jetonRefuse: string): Promise<string> {
+  const renouveler = async () => {
+    const courant = localStorage.getItem('dsl_access_token');
+    return courant && courant !== jetonRefuse ? courant : demanderNouveauJeton();
+  };
+  // Verrou absent hors https et localhost (ex. téléphone sur le réseau local)
+  return navigator.locks ? navigator.locks.request('dsl-session', renouveler) : renouveler();
+}
+
+class SessionTerminee extends Error {}
+
+async function demanderNouveauJeton(): Promise<string> {
   const refreshToken = localStorage.getItem('dsl_refresh_token');
-  if (!refreshToken) throw new Error('Aucun jeton de rafraîchissement.');
+  if (!refreshToken) throw new SessionTerminee('Aucun jeton de rafraîchissement.');
 
   const res = await axios.post<{
     success: boolean;
@@ -74,7 +90,7 @@ async function refreshAccessToken(): Promise<string> {
   }>(`${API_BASE_URL}/auth/refresh`, { refreshToken });
 
   const data = res.data.data;
-  if (!data) throw new Error('Rafraîchissement du jeton refusé.');
+  if (!data) throw new SessionTerminee('Rafraîchissement du jeton refusé.');
 
   localStorage.setItem('dsl_access_token', data.accessToken);
   localStorage.setItem('dsl_refresh_token', data.refreshToken);
@@ -102,14 +118,18 @@ apiClient.interceptors.response.use(
     original._retried = true;
 
     try {
-      refreshInFlight ??= refreshAccessToken().finally(() => {
+      const jetonRefuse = String(original.headers.Authorization ?? '').replace('Bearer ', '');
+      refreshInFlight ??= refreshAccessToken(jetonRefuse).finally(() => {
         refreshInFlight = null;
       });
       const newAccessToken = await refreshInFlight;
       original.headers.Authorization = `Bearer ${newAccessToken}`;
       return apiClient(original);
-    } catch {
-      clearSessionAndRedirect();
+    } catch (echec) {
+      // Session refusée par le serveur : retour à la connexion. Une coupure de réseau ou un serveur
+      // occupé ne déconnecte personne : la prochaine requête réessaiera.
+      const refusee = axios.isAxiosError(echec) && echec.response?.status === 401;
+      if (refusee || echec instanceof SessionTerminee) clearSessionAndRedirect();
       throw error;
     }
   },
@@ -127,5 +147,5 @@ export function extractErrorMessage(error: unknown): string {
     const data = error.response?.data as ApiResponse<unknown> | undefined;
     if (data?.error) return data.error;
   }
-  return "Une erreur inattendue s'est produite. Veuillez réessayer.";
+  return tr("Une erreur inattendue s'est produite. Veuillez réessayer.");
 }

@@ -24,7 +24,7 @@ import {
 } from './corridors.schema';
 import * as service from './corridors.service';
 import * as maritime from './corridors.maritime';
-import { relancerFacture } from './facturationLot';
+import { encaisserAcompte, relancerFacture } from './facturationLot';
 import { createClientSchema } from '@/modules/clients/clients.schema';
 import { createClient } from '@/modules/clients/clients.service';
 import { corridorsAutorises } from '@/lib/corridorAcces';
@@ -270,7 +270,7 @@ corridorsRouter.post(
   '/:code/colis/:colisId/acomptes',
   handle(
     (req) =>
-      service.createAcompte(
+      encaisserAcompte(
         code(req),
         req.params.colisId,
         valider(paiementCorridorSchema.safeParse(req.body)),

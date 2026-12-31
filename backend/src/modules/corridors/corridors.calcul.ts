@@ -4,14 +4,15 @@
 // et prix maritime directement dans la devise du corridor (pas de conversion).
 //
 // Les prix des lignes catalogue viennent TOUJOURS des tarifs en base (passés dans `tarifs`),
-// jamais de la saisie. Seuls sont saisis : le prix d'une ligne libre (livraison, dédouanement…)
+// jamais de la saisie. Seuls sont saisis : le prix d'une ligne libre (livraison, emballage…)
 // et le prix au kilo négocié d'une ligne Gros volume (plafonné au tarif Standard).
 
 export type LigneType =
   'AERIEN_STANDARD' | 'AERIEN_SENSIBLE' | 'AERIEN_GROS_VOLUME' | 'MARITIME' | 'DEDOUANEMENT' | 'LIBRE';
 export type Transport = 'AERIEN' | 'MARITIME';
 
-// Lignes catalogue permises par voie : l'aérien au kilo, le maritime au m³ (fret et dédouanement) ;
+// Lignes catalogue permises par voie : l'aérien au kilo, le maritime au m³ (dédouanement inclus ;
+// la ligne DEDOUANEMENT ne sert plus qu'aux anciens documents) ;
 // une ligne libre (livraison, emballage…) va avec les deux
 const LIGNES_PAR_TRANSPORT: Record<Transport, LigneType[]> = {
   AERIEN: ['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'AERIEN_GROS_VOLUME', 'LIBRE'],
@@ -23,8 +24,8 @@ export function verifierTransport(saisies: { type: LigneType }[], transport: Tra
     if (!LIGNES_PAR_TRANSPORT[transport].includes(l.type)) {
       throw new CorridorCalculError(
         transport === 'MARITIME'
-          ? `Ligne ${i + 1} : un document maritime ne contient que du fret maritime, du dédouanement ou des lignes libres.`
-          : `Ligne ${i + 1} : le fret maritime et le dédouanement se facturent dans la section Maritime.`,
+          ? `Ligne ${i + 1} : un document maritime ne contient que du fret maritime ou des lignes libres.`
+          : `Ligne ${i + 1} : le fret maritime se facture dans la section Maritime.`,
       );
     }
   });
@@ -47,7 +48,8 @@ export interface TarifsCorridor {
   standardKg: number | null;
   sensibleKg: number | null;
   maritimeM3: number | null;
-  // Dédouanement au m³, dans la devise du document (Guinée : converti de GNF en USD)
+  // Dédouanement au m³ : seulement repris d'un ancien document qui le facturait à part (il est
+  // désormais inclus dans le prix maritime)
   dedouanementM3?: number | null;
 }
 
@@ -76,7 +78,7 @@ export function auCentime(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
 }
 
-function libelleCatalogue(type: Exclude<LigneType, 'LIBRE'>, trajet: string): string {
+function libelleCatalogue(type: Exclude<LigneType, 'LIBRE'>, trajet: string, douaneAPart: boolean): string {
   switch (type) {
     case 'AERIEN_STANDARD':
       return `Fret aérien ${trajet}, Cargo Standard`;
@@ -85,7 +87,7 @@ function libelleCatalogue(type: Exclude<LigneType, 'LIBRE'>, trajet: string): st
     case 'AERIEN_GROS_VOLUME':
       return `Fret aérien ${trajet}, tarif Gros volume`;
     case 'MARITIME':
-      return `Fret maritime ${trajet}`;
+      return douaneAPart ? `Fret maritime ${trajet}` : `Fret maritime ${trajet}, dédouanement inclus`;
     case 'DEDOUANEMENT':
       return 'Dédouanement à l’arrivée';
   }
@@ -99,6 +101,9 @@ export function calculerLignes(
   devise: string,
 ): LigneCalculee[] {
   if (saisies.length === 0) throw new CorridorCalculError('Ajoutez au moins une ligne.');
+
+  // Ancien document, établi quand le dédouanement se facturait à part
+  const douaneAPart = saisies.some((l) => l.type === 'DEDOUANEMENT');
 
   return saisies.map((l, i) => {
     const n = i + 1;
@@ -120,8 +125,13 @@ export function calculerLignes(
             : l.type === 'MARITIME'
               ? tarifs.maritimeM3
               : (tarifs.dedouanementM3 ?? null);
+      if (!prix && l.type === 'DEDOUANEMENT') {
+        throw new CorridorCalculError(
+          `Ligne ${n} : le dédouanement est inclus dans le prix du fret maritime. Retirez cette ligne.`,
+        );
+      }
       if (!prix) {
-        const nom = l.type === 'MARITIME' ? 'maritime' : l.type === 'DEDOUANEMENT' ? 'de dédouanement' : 'aérien';
+        const nom = l.type === 'MARITIME' ? 'maritime' : 'aérien';
         throw new CorridorCalculError(
           `Ligne ${n} : aucun tarif ${nom} actif pour ce corridor. L'Admin doit le saisir dans « Réglages ».`,
         );
@@ -130,7 +140,7 @@ export function calculerLignes(
       return {
         ordre: n,
         type: l.type,
-        libelle: avecPrecision(libelleCatalogue(l.type, trajet)),
+        libelle: avecPrecision(libelleCatalogue(l.type, trajet, douaneAPart)),
         quantite: l.quantite,
         unite: auM3 ? 'm³' : 'kg',
         prixUnitaire: prix,
@@ -151,7 +161,7 @@ export function calculerLignes(
       return {
         ordre: n,
         type: l.type,
-        libelle: avecPrecision(libelleCatalogue(l.type, trajet)),
+        libelle: avecPrecision(libelleCatalogue(l.type, trajet, douaneAPart)),
         quantite: l.quantite,
         unite: 'kg',
         prixUnitaire: prix,

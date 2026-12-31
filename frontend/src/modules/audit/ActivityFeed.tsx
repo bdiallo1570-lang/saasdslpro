@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { listRecentAuditLogs, AuditLogEntry } from './audit.api';
@@ -18,22 +19,22 @@ function describeAction(entry: AuditLogEntry): string {
   const { action, metadata } = entry;
   switch (action) {
     case 'colis:cree':
-      return `a créé le colis ${metadata.trackingId ?? ''}`.trim();
+      return tr('a créé le colis {0}', metadata.trackingId ?? '').trim();
     case 'colis:statut_modifie':
-      return `a mis à jour le statut du colis ${metadata.trackingId ?? ''}`.trim();
+      return tr('a mis à jour le statut du colis {0}', metadata.trackingId ?? '').trim();
     case 'colis:ecart_poids_signale':
-      return `a signalé un écart de poids${metadata.depasseSeuil ? ' (au-delà du seuil)' : ''}`;
+      return tr('a signalé un écart de poids{0}', metadata.depasseSeuil ? ' ' + tr('(au-delà du seuil)') : '');
     case 'colis:ecart_poids_resolu':
-      return "a résolu un écart de poids";
+      return tr('a résolu un écart de poids');
     case 'facture:deblocage_livraison':
-      return "a débloqué une livraison malgré facture impayée";
+      return tr('a débloqué une livraison malgré facture impayée');
     default:
-      return `a effectué une action : ${action}`;
+      return tr('a effectué une action : {0}', action);
   }
 }
 
 function formatTime(iso: string) {
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 }
 
 // Fil d'actualité transversal — les 5 dernières actions sensibles, visibles par les 3 rôles
@@ -58,14 +59,14 @@ export function ActivityFeed() {
   return (
     <Card className="overflow-hidden">
       <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-        <h2 className="font-medium text-night-800 dark:text-slate-100">Fil d'actualité</h2>
+        <h2 className="font-medium text-night-800 dark:text-slate-100">{tr("Fil d'actualité")}</h2>
       </div>
 
       {loading ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
       ) : entries.length === 0 ? (
         <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
-          Aucune action récente pour le moment.
+          {tr('Aucune action récente pour le moment.')}
         </p>
       ) : (
         <motion.div
@@ -76,11 +77,9 @@ export function ActivityFeed() {
         >
           {entries.map((entry) => (
             <motion.div key={entry.id} variants={listItem} className="px-5 py-3 text-sm">
-              <span className="font-medium text-night-800 dark:text-slate-100">
-                {formatTime(entry.createdAt)}
-              </span>{' '}
+              <span className="font-medium text-night-800 dark:text-slate-100">{formatTime(entry.createdAt)}</span>{' '}
               <span className="text-slate-600 dark:text-slate-300">
-                {entry.userRole ?? entry.userFullName ?? 'Quelqu\'un'} {describeAction(entry)}.
+                {entry.userRole ?? entry.userFullName ?? tr("Quelqu'un")} {describeAction(entry)}.
               </span>
             </motion.div>
           ))}

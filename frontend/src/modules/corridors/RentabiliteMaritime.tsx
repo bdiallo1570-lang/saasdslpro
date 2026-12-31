@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Boxes, Coins, FileText, Plus, Save, Scale, Trash2, Wallet } from 'lucide-react';
 import { Button, Card, Input, Select, notify } from '@/ui';
@@ -30,7 +31,7 @@ const aujourdhui = () => {
 };
 const nombre = (v: string) => Number(v.replace(',', '.').replace(/\s/g, ''));
 const dateCourte = (d: string) =>
-  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 
 const SAISIE_VIDE = {
   categorie: 'FRET_MARITIME' as CategorieDepenseMaritime,
@@ -79,9 +80,9 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
 
   async function enregistrer() {
     const e: typeof erreurs = {};
-    if (saisie.libelle.trim().length < 2) e.libelle = 'Indiquez le libellé de la dépense.';
-    if (!(nombre(saisie.montant) > 0)) e.montant = 'Montant supérieur à 0.';
-    if (!saisie.dateDepense) e.dateDepense = 'Indiquez la date.';
+    if (saisie.libelle.trim().length < 2) e.libelle = tr('Indiquez le libellé de la dépense.');
+    if (!(nombre(saisie.montant) > 0)) e.montant = tr('Montant supérieur à 0.');
+    if (!saisie.dateDepense) e.dateDepense = tr('Indiquez la date.');
     setErreurs(e);
     if (Object.keys(e).length) return;
     setEnCours('saisie');
@@ -97,8 +98,12 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
       });
       notify.success(
         d.montantSaisi !== null
-          ? `Dépense enregistrée : ${montant(d.montantSaisi, 'GNF').replace(',00 ', ' ')} soit ${montant(d.montant, d.devise)}.`
-          : 'Dépense enregistrée.',
+          ? tr(
+              'Dépense enregistrée : {0} soit {1}.',
+              montant(d.montantSaisi, 'GNF').replace(',00 ', ' '),
+              montant(d.montant, d.devise),
+            )
+          : tr('Dépense enregistrée.'),
       );
       setSaisie({ ...SAISIE_VIDE, dateDepense: saisie.dateDepense });
       await charger();
@@ -110,11 +115,11 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
   }
 
   async function supprimer(d: DepenseMaritime) {
-    if (!window.confirm(`Supprimer la dépense « ${d.libelle} » (${montant(d.montant, d.devise)}) ?`)) return;
+    if (!window.confirm(tr('Supprimer la dépense « {0} » ({1}) ?', d.libelle, montant(d.montant, d.devise)))) return;
     setEnCours(d.id);
     try {
       await deleteDepenseMaritime(corridor, d.id);
-      notify.success('Dépense supprimée.');
+      notify.success(tr('Dépense supprimée.'));
       await charger();
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -128,7 +133,7 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
 
   return (
     <div className="space-y-6">
-      <div role="radiogroup" aria-label="Période" className="flex flex-wrap gap-1.5">
+      <div role="radiogroup" aria-label={tr('Période')} className="flex flex-wrap gap-1.5">
         {PERIODES.map((p) => (
           <button
             key={p.key}
@@ -158,30 +163,37 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Tuile
               icone={<FileText size={16} />}
-              titre="Facturé hors taxes"
+              titre={tr('Facturé hors taxes')}
               valeur={m(r.factureHt)}
-              detail={`${r.factures} facture${r.factures > 1 ? 's' : ''} maritime${r.factures > 1 ? 's' : ''}`}
+              detail={tr(
+                '{0} facture{1} maritime{2}',
+                r.factures,
+                r.factures > 1 ? 's' : '',
+                r.factures > 1 ? 's' : '',
+              )}
             />
             <Tuile
               icone={<Coins size={16} />}
-              titre="Dépenses"
+              titre={tr('Dépenses')}
               valeur={m(r.depenses)}
-              detail={`${r.parCategorie.length} catégorie${r.parCategorie.length > 1 ? 's' : ''}`}
+              detail={tr('{0} catégorie{1}', r.parCategorie.length, r.parCategorie.length > 1 ? 's' : '')}
             />
             <Tuile
               icone={<Scale size={16} />}
-              titre="Marge"
+              titre={tr('Marge')}
               valeur={m(r.marge)}
               detail={
-                r.tauxMarge === null ? 'Aucun facturé sur la période' : `${formatNumber(r.tauxMarge)} % du facturé`
+                r.tauxMarge === null
+                  ? tr('Aucun facturé sur la période')
+                  : tr('{0} % du facturé', formatNumber(r.tauxMarge))
               }
               alerte={r.marge < 0}
             />
             <Tuile
               icone={<Wallet size={16} />}
-              titre="Trésorerie"
+              titre={tr('Trésorerie')}
               valeur={m(r.tresorerie)}
-              detail={`Encaissé ${m(r.encaisse)} moins les dépenses`}
+              detail={tr('Encaissé {0} moins les dépenses', m(r.encaisse))}
               alerte={r.tresorerie < 0}
             />
           </div>
@@ -189,20 +201,20 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="p-5">
               <h2 className="flex items-center gap-2 font-semibold text-night-900 dark:text-white">
-                <Boxes size={17} /> Volume facturé
+                <Boxes size={17} /> {tr('Volume facturé')}
               </h2>
               <p className="mt-3 text-3xl font-bold tabular-nums text-night-900 dark:text-white">
                 {formatNumber(r.volumeM3, { maximumFractionDigits: 3 })} m³
               </p>
               <dl className="mt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">Prix moyen du fret</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{tr('Prix moyen du fret')}</dt>
                   <dd className="font-medium tabular-nums text-night-900 dark:text-slate-100">
                     {r.prixMoyenM3 === null ? '—' : `${m(r.prixMoyenM3)} / m³`}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-slate-500 dark:text-slate-400">Dépenses par m³</dt>
+                  <dt className="text-slate-500 dark:text-slate-400">{tr('Dépenses par m³')}</dt>
                   <dd className="font-medium tabular-nums text-night-900 dark:text-slate-100">
                     {r.coutM3 === null ? '—' : `${m(r.coutM3)} / m³`}
                   </dd>
@@ -211,9 +223,11 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
             </Card>
 
             <Card className="p-5 lg:col-span-2">
-              <h2 className="font-semibold text-night-900 dark:text-white">Dépenses par catégorie</h2>
+              <h2 className="font-semibold text-night-900 dark:text-white">{tr('Dépenses par catégorie')}</h2>
               {r.parCategorie.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Aucune dépense sur cette période.</p>
+                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+                  {tr('Aucune dépense sur cette période.')}
+                </p>
               ) : (
                 <ul className="mt-4 space-y-3">
                   {r.parCategorie.map((c) => (
@@ -245,16 +259,18 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
       {/* Saisie d'une dépense */}
       <Card className="p-5">
         <h2 className="flex items-center gap-2 font-semibold text-night-900 dark:text-white">
-          <Plus size={17} /> Nouvelle dépense maritime
+          <Plus size={17} /> {tr('Nouvelle dépense maritime')}
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          En {devise}
-          {guinee ? ', ou en GNF (converti en USD au taux du jour saisi dans « Taux de change »)' : ''}. Elle compte
-          dans la période de sa date.
+          {trx(
+            'En {0}{1}. Elle compte dans la période de sa date.',
+            devise,
+            guinee ? tr(', ou en GNF (converti en USD au taux du jour saisi dans « Taux de change »)') : '',
+          )}
         </p>
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           <Select
-            label="Catégorie"
+            label={tr('Catégorie')}
             value={saisie.categorie}
             onChange={(e) => setSaisie({ ...saisie, categorie: e.target.value as CategorieDepenseMaritime })}
           >
@@ -265,34 +281,34 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
             ))}
           </Select>
           <Input
-            label="Libellé"
-            placeholder="Ex. conteneur 20 pieds de mars"
+            label={tr('Libellé')}
+            placeholder={tr('Ex. conteneur 20 pieds de mars')}
             value={saisie.libelle}
             error={erreurs.libelle}
             onChange={(e) => setSaisie({ ...saisie, libelle: e.target.value })}
           />
           <Input
-            label={`Montant (${guinee && saisie.enGnf ? 'GNF' : devise})`}
+            label={tr('Montant ({0})', guinee && saisie.enGnf ? 'GNF' : devise)}
             inputMode="decimal"
             value={saisie.montant}
             error={erreurs.montant}
             onChange={(e) => setSaisie({ ...saisie, montant: e.target.value })}
           />
           <Input
-            label="Date"
+            label={tr('Date')}
             type="date"
             value={saisie.dateDepense}
             error={erreurs.dateDepense}
             onChange={(e) => setSaisie({ ...saisie, dateDepense: e.target.value })}
           />
           <Input
-            label="Bénéficiaire (facultatif)"
-            placeholder="Transitaire, transporteur…"
+            label={tr('Bénéficiaire (facultatif)')}
+            placeholder={tr('Transitaire, transporteur…')}
             value={saisie.beneficiaire}
             onChange={(e) => setSaisie({ ...saisie, beneficiaire: e.target.value })}
           />
           <Input
-            label="Référence du reçu (facultatif)"
+            label={tr('Référence du reçu (facultatif)')}
             value={saisie.referenceRecu}
             onChange={(e) => setSaisie({ ...saisie, referenceRecu: e.target.value })}
           />
@@ -304,13 +320,13 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
                 checked={saisie.enGnf}
                 onChange={(e) => setSaisie({ ...saisie, enGnf: e.target.checked })}
               />
-              Montant payé en GNF
+              {tr('Montant payé en GNF')}
             </label>
           )}
         </div>
         <div className="mt-4 flex justify-end">
           <Button loading={enCours === 'saisie'} onClick={enregistrer}>
-            <Save size={15} className="mr-1.5" /> Enregistrer la dépense
+            <Save size={15} className="mr-1.5" /> {tr('Enregistrer la dépense')}
           </Button>
         </div>
       </Card>
@@ -320,18 +336,18 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
         <div className="relative">
           <table className="w-full min-w-[760px] text-sm">
             <caption className="px-4 pt-4 text-left font-semibold text-night-900 dark:text-white">
-              Dépenses de la période
+              {tr('Dépenses de la période')}
             </caption>
             <thead className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-2.5">Date</th>
-                <th className="px-4 py-2.5">Catégorie</th>
-                <th className="px-4 py-2.5">Libellé</th>
-                <th className="px-4 py-2.5">Bénéficiaire</th>
-                <th className="px-4 py-2.5 text-right">Montant</th>
+                <th className="px-4 py-2.5">{tr('Date')}</th>
+                <th className="px-4 py-2.5">{tr('Catégorie')}</th>
+                <th className="px-4 py-2.5">{tr('Libellé')}</th>
+                <th className="px-4 py-2.5">{tr('Bénéficiaire')}</th>
+                <th className="px-4 py-2.5 text-right">{tr('Montant')}</th>
                 {peutSupprimer && (
                   <th className="px-4 py-2.5">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{tr('Actions')}</span>
                   </th>
                 )}
               </tr>
@@ -340,13 +356,13 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
               {depenses === null ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
-                    Chargement…
+                    {tr('Chargement…')}
                   </td>
                 </tr>
               ) : depenses.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
-                    Aucune dépense sur cette période.
+                    {tr('Aucune dépense sur cette période.')}
                   </td>
                 </tr>
               ) : (
@@ -369,7 +385,7 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
                       </span>
                       {d.montantSaisi !== null && d.deviseSaisie && (
                         <span className="block text-xs text-slate-500 dark:text-slate-400">
-                          payé {montant(d.montantSaisi, d.deviseSaisie).replace(',00 ', ' ')}
+                          {trx('payé {0}', montant(d.montantSaisi, d.deviseSaisie).replace(',00 ', ' '))}
                         </span>
                       )}
                     </td>
@@ -378,7 +394,7 @@ export function RentabiliteMaritimePanel({ corridor, devise, peutSupprimer }: Pr
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={`Supprimer la dépense ${d.libelle}`}
+                          aria-label={tr('Supprimer la dépense {0}', d.libelle)}
                           loading={enCours === d.id}
                           onClick={() => supprimer(d)}
                         >

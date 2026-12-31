@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { tr } from '@/lib/langue';
 import { prisma, TxClient } from '@/lib/prisma';
 import { corridorCourant, transportCourant } from '@/lib/corridorContexte';
 import { CreateClientInput, UpdateClientInput } from './clients.schema';
@@ -55,6 +55,7 @@ export async function createClient(input: CreateClientInput) {
         phoneCn: input.phoneCn || null,
         phoneWhatsapp: input.phoneWhatsapp || null,
         address: input.address || null,
+        langue: input.langue,
       },
     });
   });
@@ -76,6 +77,7 @@ export async function updateClient(id: string, input: UpdateClientInput) {
       phoneCn: input.phoneCn || null,
       phoneWhatsapp: input.phoneWhatsapp || null,
       address: input.address || null,
+      langue: input.langue,
     },
   });
 }
@@ -88,6 +90,7 @@ export async function deleteClient(id: string) {
     include: {
       colis: { where: { deletedAt: null, status: { not: 'LIVRE' } } },
       factures: { where: { deletedAt: null, status: { not: 'PAYE' } } },
+      corridorFactures: { where: { status: { in: ['IMPAYEE', 'PARTIELLE'] } }, select: { id: true } },
     },
   });
   if (!client) throw new ClientError('Client introuvable.', 404);
@@ -98,11 +101,10 @@ export async function deleteClient(id: string) {
       409,
     );
   }
-  if (client.factures.length > 0) {
-    throw new ClientError(
-      `Ce client a ${client.factures.length} facture(s) non soldée(s) — impossible de le supprimer.`,
-      409,
-    );
+  // Factures de la Guinée (GNF) et des corridors ou du maritime
+  const nonSoldees = client.factures.length + client.corridorFactures.length;
+  if (nonSoldees > 0) {
+    throw new ClientError(`Ce client a ${nonSoldees} facture(s) non soldée(s) — impossible de le supprimer.`, 409);
   }
 
   await prisma.client.update({ where: { id }, data: { deletedAt: new Date() } });
@@ -138,8 +140,9 @@ export async function listAllClients() {
     phoneGn: c.phoneGn,
     phoneCn: c.phoneCn,
     phoneWhatsapp: c.phoneWhatsapp,
+    langue: c.langue,
     // Corridor ouvert (le fichier clients est commun, les colis comptés sont ceux de ce corridor)
-    corridor: LIBELLES_CORRIDOR[corridor],
+    corridor: tr(LIBELLES_CORRIDOR[corridor]),
     nombreColis: c._count.colis,
   }));
 }

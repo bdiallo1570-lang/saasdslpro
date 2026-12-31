@@ -1,11 +1,31 @@
+import { langueCourante } from '@/lib/langue';
+
 // Montant en toutes lettres, en français, pour la mention « Arrêté le présent reçu à la somme
 // de … » des reçus. Règles d'accord : « vingt » et « cent » prennent un s quand ils sont
 // multipliés et terminent le nombre (quatre-vingts, deux cents) ou précèdent million/milliard
 // (deux cents millions), jamais devant « mille » (deux cent mille), qui reste invariable.
 
 const UNITES = [
-  'zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf',
-  'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf',
+  'zéro',
+  'un',
+  'deux',
+  'trois',
+  'quatre',
+  'cinq',
+  'six',
+  'sept',
+  'huit',
+  'neuf',
+  'dix',
+  'onze',
+  'douze',
+  'treize',
+  'quatorze',
+  'quinze',
+  'seize',
+  'dix-sept',
+  'dix-huit',
+  'dix-neuf',
 ];
 const DIZAINES = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante'];
 
@@ -36,6 +56,7 @@ function moinsDeMille(n: number, pluriel: boolean): string {
 }
 
 export function nombreEnLettres(value: number): string {
+  if (langueCourante() === 'en') return nombreAnglais(value);
   const n = Math.floor(Math.abs(value));
   if (n === 0) return 'zéro';
 
@@ -52,6 +73,58 @@ export function nombreEnLettres(value: number): string {
   return parts.join(' ');
 }
 
+const UNITES_EN = [
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+];
+const DIZAINES_EN = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+// « four hundred and eighty thousand »
+function nombreAnglais(value: number): string {
+  const n = Math.floor(Math.abs(value));
+  if (n < 20) return UNITES_EN[n];
+  if (n < 100) return DIZAINES_EN[Math.floor(n / 10)] + (n % 10 ? `-${UNITES_EN[n % 10]}` : '');
+  if (n < 1000) {
+    return `${UNITES_EN[Math.floor(n / 100)]} hundred${n % 100 ? ` and ${nombreAnglais(n % 100)}` : ''}`;
+  }
+  const [taille, nom] =
+    n >= 1_000_000_000 ? [1_000_000_000, 'billion'] : n >= 1_000_000 ? [1_000_000, 'million'] : [1000, 'thousand'];
+  const reste = n % Number(taille);
+  const suite = reste ? `${reste < 100 ? ' and' : ''} ${nombreAnglais(reste)}` : '';
+  return `${nombreAnglais(n / Number(taille))} ${nom}${suite}`;
+}
+
+const DEVISES_EN: Record<string, [string, string]> = {
+  GNF: ['Guinean franc', 'Guinean francs'],
+  USD: ['US dollar', 'US dollars'],
+  CNY: ['yuan', 'yuan'],
+  EUR: ['euro', 'euros'],
+  CAD: ['Canadian dollar', 'Canadian dollars'],
+};
+const CENTIMES_EN: Record<string, [string, string]> = {
+  EUR: ['cent', 'cents'],
+  USD: ['cent', 'cents'],
+  CAD: ['cent', 'cents'],
+};
+
 const DEVISES: Record<string, [string, string]> = {
   GNF: ['franc guinéen', 'francs guinéens'],
   USD: ['dollar américain', 'dollars américains'],
@@ -63,9 +136,10 @@ const DEVISES: Record<string, [string, string]> = {
 // « Quatre cent quatre-vingt mille francs guinéens » — majuscule initiale, devise accordée
 export function montantEnLettres(value: number, currency = 'GNF'): string {
   const n = Math.floor(Math.abs(value));
-  const [singulier, pluriel] = DEVISES[currency] ?? [currency, currency];
+  const en = langueCourante() === 'en';
+  const [singulier, pluriel] = (en ? DEVISES_EN : DEVISES)[currency] ?? [currency, currency];
   // « un million de francs » : « de » après un million ou un milliard rond
-  const rond = n >= 1_000_000 && n % 1_000_000 === 0;
+  const rond = !en && n >= 1_000_000 && n % 1_000_000 === 0;
   const texte = `${nombreEnLettres(n)} ${rond ? 'de ' : ''}${n > 1 ? pluriel : singulier}`;
   return texte.charAt(0).toUpperCase() + texte.slice(1);
 }
@@ -83,6 +157,6 @@ export function montantEnLettresCentimes(value: number, currency: string): strin
   const centimes = totalCentimes % 100;
   const base = montantEnLettres(entier, currency);
   if (centimes === 0) return base;
-  const [s, p] = CENTIMES[currency] ?? ['centime', 'centimes'];
-  return `${base} et ${nombreEnLettres(centimes)} ${centimes > 1 ? p : s}`;
+  const [s, p] = (langueCourante() === 'en' ? CENTIMES_EN : CENTIMES)[currency] ?? ['centime', 'centimes'];
+  return `${base} ${langueCourante() === 'en' ? 'and' : 'et'} ${nombreEnLettres(centimes)} ${centimes > 1 ? p : s}`;
 }

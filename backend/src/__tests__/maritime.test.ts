@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { avecCorridor, avecVoie } from '@/lib/corridorContexte';
-import { prixMaritime, volumeM3 } from '@/modules/colis/volumeMaritime';
+import { cbmDuColis, prixMaritime, volumeM3, refusTarifM3 } from '@/modules/colis/volumeMaritime';
 import { estimationColis } from '@/modules/corridors/corridors.service';
 
 // Onglets Aérien / Maritime : filtre des colis et des lots par voie, prix au m³ avec minimum
@@ -54,6 +54,20 @@ describe('Prix d’un colis maritime', () => {
     expect(volumeM3(33, 27, 21)).toBe(0.0187);
   });
 
+  it('multiplie par le nombre de pièces, en arrondissant le total et non chaque pièce', () => {
+    expect(volumeM3(60, 40, 40, 5)).toBe(0.48);
+    expect(volumeM3(10, 10, 3.33, 100)).toBe(0.0333); // pièce par pièce : 0,0003 × 100 = 0,03
+  });
+
+  it('le CBM saisi fait foi ; à défaut, dimensions × pièces', () => {
+    const dimensions = { longueurCm: 60, largeurCm: 40, hauteurCm: 40, nombrePieces: 5 };
+    expect(cbmDuColis({ volumeM3: 1.25 })).toBe(1.25);
+    expect(cbmDuColis({ ...dimensions, volumeM3: 0.5 })).toBe(0.5);
+    expect(cbmDuColis(dimensions)).toBe(0.48);
+    expect(cbmDuColis({ longueurCm: 60, largeurCm: 40 })).toBeNull();
+    expect(cbmDuColis({})).toBeNull();
+  });
+
   it('facture au moins le minimum des Réglages', () => {
     expect(prixMaritime(0.0187, 0.1, 370)).toEqual({ volumeFacture: 0.1, montant: 37 });
   });
@@ -64,16 +78,24 @@ describe('Prix d’un colis maritime', () => {
   });
 });
 
+describe('Tarif au m³ accordé à un client', () => {
+  it('accepte une réduction ou le tarif normal', () => {
+    expect(refusTarifM3(340, 370, 'USD')).toBeNull();
+    expect(refusTarifM3(370, 370, 'USD')).toBeNull();
+    expect(prixMaritime(1.25, 0.1, 340)).toEqual({ volumeFacture: 1.25, montant: 425 });
+  });
+
+  it('refuse un tarif supérieur au tarif normal', () => {
+    expect(refusTarifM3(371, 370, 'USD')).toContain('370 USD/m³');
+  });
+});
+
 describe('Estimation d’un colis (plafond des acomptes)', () => {
   const profil = { fraisLivraison: null, tauxTva: 0, libelleTaxe: 'TVA' } as unknown as Parameters<
     typeof estimationColis
   >[1];
 
-  it('ajoute le dédouanement d’un colis maritime', () => {
-    expect(estimationColis(37, profil, 2.42)).toMatchObject({ fret: 37, dedouanement: 2.42, ttc: 39.42 });
-  });
-
-  it('reste inchangée pour un colis aérien', () => {
-    expect(estimationColis(37, profil)).toMatchObject({ fret: 37, dedouanement: 0, ttc: 37 });
+  it('n’ajoute rien au prix au m³ : le dédouanement est inclus', () => {
+    expect(estimationColis(37, profil)).toMatchObject({ fret: 37, livraison: 0, ttc: 37 });
   });
 });

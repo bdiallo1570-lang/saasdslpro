@@ -6,6 +6,8 @@ import { formatNumber } from '@/lib/format';
 export type DocumentType = 'facture' | 'recu' | 'devis' | 'proforma';
 // Documents des corridors Europe, États-Unis, Canada et des documents maritimes de la Guinée (module corridors)
 export type CorridorDocumentType = 'cfacture' | 'crecu' | 'cdevis' | 'cproforma';
+// Proforma des colis reçus et pas encore facturés d'un client, désignée par le n° de suivi d'un de ses colis
+export type ProformaColisType = 'pcolis';
 export type CorridorCodeDoc = 'GN' | 'EU' | 'US' | 'CA';
 
 export interface DocumentSummary {
@@ -13,6 +15,8 @@ export interface DocumentSummary {
   numero: string;
   clientNom: string;
   clientTelephone: string | null;
+  // Langue de la fiche client : message d'envoi et PDF
+  langue?: string;
   date: string;
   montant: number;
   devise: string;
@@ -20,6 +24,8 @@ export interface DocumentSummary {
   factureNumero: string;
   // Reçu d'un acompte versé avant la facture (factureNumero porte alors le colis concerné)
   acompte?: boolean;
+  // Proforma des colis reçus : nombre de colis annoncés
+  nombreColis?: number;
   // Devis / proforma uniquement
   validUntil?: string;
   expire?: boolean;
@@ -35,10 +41,18 @@ interface ClientLink {
 
 // Espace agent : obtenir le lien à envoyer au client
 export async function getClientLink(
-  type: DocumentType | CorridorDocumentType,
+  type: DocumentType | CorridorDocumentType | ProformaColisType,
   id: string,
   corridor?: CorridorCodeDoc,
+  // Proforma des colis : voie du colis (sinon celle de l'onglet ouvert)
+  voie?: 'AERIEN' | 'MARITIME',
 ): Promise<ClientLink> {
+  if (type === 'pcolis') {
+    const res = await apiClient.get<ApiResponse<ClientLink>>(`/colis/${id}/proforma/lien-client`, {
+      headers: { 'X-Corridor': corridor, 'X-Transport': voie },
+    });
+    return res.data.data!;
+  }
   if (type === 'cfacture' || type === 'crecu' || type === 'cdevis' || type === 'cproforma') {
     const chemin =
       type === 'cfacture'
@@ -80,28 +94,6 @@ export const avecCentimes = (devise: string) => devise === 'EUR' || devise === '
 export function montantDocument(v: number, devise: string): string {
   const options = avecCentimes(devise) ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : undefined;
   return `${formatNumber(v, options)} ${devise}`;
-}
-
-// Message WhatsApp pré-rempli, au prénom du client
-export function whatsappMessage(summary: DocumentSummary, url: string): string {
-  const prenom = summary.clientNom.split(' ')[0];
-  const m = (v: number) => montantDocument(v, summary.devise);
-  if (summary.type === 'devis' || summary.type === 'proforma') {
-    const nom = summary.type === 'devis' ? 'votre devis' : 'votre facture proforma';
-    const validite = summary.validUntil
-      ? ` Valable jusqu'au ${new Date(summary.validUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}.`
-      : '';
-    return `Bonjour ${prenom}, voici ${nom} ${summary.numero} de DSL Air Cargo, d'un montant de ${m(summary.montant)}.${validite}\n\nConsultez et téléchargez-le : ${url}\n\nRépondez-nous ici pour l'accepter ou poser une question.\nDSL Air Cargo`;
-  }
-  const reste = summary.reste > 0 ? `Reste à payer : ${m(summary.reste)}.` : 'Votre facture est entièrement réglée.';
-  const corps =
-    summary.type === 'facture'
-      ? `voici votre facture ${summary.numero} de DSL Air Cargo, d'un montant de ${m(summary.montant)}. ${reste}`
-      : summary.acompte
-        ? `nous avons bien reçu votre acompte de ${m(summary.montant)} pour le ${summary.factureNumero}. Il sera déduit de votre facture à l'arrivée du lot.`
-        : `nous avons bien reçu votre paiement de ${m(summary.montant)} (facture ${summary.factureNumero}). ${reste}`;
-  const lien = summary.type === 'facture' ? 'Téléchargez votre facture' : 'Votre reçu';
-  return `Bonjour ${prenom}, ${corps}\n\n${lien} : ${url}\n\nMerci de votre confiance !\nDSL Air Cargo`;
 }
 
 // wa.me exige le numéro au format international, chiffres seulement

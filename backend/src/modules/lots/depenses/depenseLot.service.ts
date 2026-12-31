@@ -25,6 +25,10 @@ export const CATEGORIES_ORDONNEES: CategorieDepenseLot[] = [
 export async function createDepense(lotId: string, input: CreateDepenseInput, userId: string) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new DepenseLotError('Lot introuvable.', 404);
+  // Conteneur : dépenses saisies par période, dans la devise du corridor (Maritime > Dépenses)
+  if (lot.transport === 'MARITIME') {
+    throw new DepenseLotError('Les dépenses maritimes se saisissent dans la page Dépenses de l’onglet Maritime.');
+  }
   // Une seule devise par lot : GNF en Guinée, devise du corridor ailleurs (sans conversion : pour ces
   // lots, montantGnf porte le montant dans la devise du corridor, comme la rentabilité)
   const devise = lot.corridor === 'GN' ? 'GNF' : (await getProfil(lot.corridor)).devise;

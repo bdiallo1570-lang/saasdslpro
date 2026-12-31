@@ -42,7 +42,7 @@ const LIBELLES: Record<Exclude<DevisLigneType, 'LIBRE'>, string> = {
   AERIEN_STANDARD: 'Fret aérien Chine - Guinée, Cargo Standard',
   AERIEN_SENSIBLE: 'Fret aérien Chine - Guinée, Cargo Sensible',
   AERIEN_GROS_VOLUME: 'Fret aérien Chine - Guinée, tarif Gros volume',
-  MARITIME: 'Fret maritime Chine - Guinée',
+  MARITIME: 'Fret maritime Chine - Guinée, dédouanement inclus',
 };
 
 function arrondi(v: number): number {

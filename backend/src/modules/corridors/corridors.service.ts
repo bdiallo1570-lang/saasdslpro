@@ -10,7 +10,6 @@ import {
 import { prisma } from '@/lib/prisma';
 import { AppError } from '@/lib/errors';
 import { nextSequenceNumber } from '@/lib/sequence';
-import { getCurrentRateToGnf } from '@/lib/exchangeRate';
 import {
   auCentime,
   calculerLignes,
@@ -164,9 +163,10 @@ export async function updateProfil(code: CorridorCode, input: ProfilInput, userI
 
 // ─── Tarifs (historisés : jamais modifiés, remplacés) ─────────────────────
 
-// Guinée : le dédouanement au m³ est fixé en GNF (frais payés à Conakry) et facturé en USD, au taux
-// du jour saisi dans « Taux de change » ; sans taux, le dédouanement ne peut pas être facturé
-export async function getTarifs(code: CorridorCode): Promise<TarifsCorridor & { dedouanementGnf?: number | null }> {
+// Le prix maritime au m³ comprend le dédouanement (les quatre corridors) : aucun tarif de dédouanement
+// n'est donc plus lu. Les anciens tarifs restent dans l'historique, et les documents déjà établis avec
+// une ligne « Dédouanement » gardent leur prix.
+export async function getTarifs(code: CorridorCode): Promise<TarifsCorridor> {
   const actifs = await prisma.corridorTarif.findMany({
     where: { corridor: code, isActive: true },
     orderBy: { effectiveFrom: 'desc' },
@@ -175,25 +175,16 @@ export async function getTarifs(code: CorridorCode): Promise<TarifsCorridor & { 
     const t = actifs.find((a) => a.type === type);
     return t ? n(t.prix) : null;
   };
-  const tarifs = {
+  return {
     standardKg: prix('AERIEN_STANDARD'),
     sensibleKg: prix('AERIEN_SENSIBLE'),
     maritimeM3: prix('MARITIME'),
-    dedouanementM3: prix('DEDOUANEMENT'),
-  };
-  if (code !== 'GN') return tarifs;
-  const dedouanementGnf = tarifs.dedouanementM3;
-  const taux = dedouanementGnf ? await getCurrentRateToGnf('USD').catch(() => null) : null;
-  return {
-    ...tarifs,
-    dedouanementM3: dedouanementGnf && taux ? auCentime(dedouanementGnf / taux) : null,
-    dedouanementGnf,
   };
 }
 
 // La Guinée ne passe ici que pour la voie maritime : son aérien a sa propre facturation (GNF),
 // ses propres tarifs au kilo et ses encaissements dans la caisse de Madina
-const TARIFS_GN: CorridorTarifType[] = ['MARITIME', 'DEDOUANEMENT'];
+const TARIFS_GN: CorridorTarifType[] = ['MARITIME'];
 
 function verifierVoie(code: CorridorCode, transport: ModeTransport) {
   if (code === 'GN' && transport !== 'MARITIME') {
@@ -297,6 +288,7 @@ interface ClientEnBase {
   phoneGn: string | null;
   phoneCn: string | null;
   address: string | null;
+  langue: string;
 }
 
 const clientDto = (c: ClientEnBase) => ({
@@ -305,6 +297,7 @@ const clientDto = (c: ClientEnBase) => ({
   code: c.clientCode,
   telephone: c.phoneWhatsapp || c.phoneGn || c.phoneCn || null,
   adresse: c.address,
+  langue: c.langue,
 });
 
 interface LigneEnBase {
@@ -624,7 +617,7 @@ export async function createFacture(
   code: CorridorCode,
   input: FactureCorridorInput,
   userId: string,
-  lien?: { lotId: string; colisIds: string[] },
+  lien?: { lotId: string | null; colisIds: string[] },
 ) {
   const [profil, tarifsDuJour] = await Promise.all([getProfil(code), getTarifs(code), verifierClient(input.clientId)]);
 
@@ -649,7 +642,7 @@ export async function createFacture(
       standardKg: prixDevis('AERIEN_STANDARD') ?? tarifsDuJour.standardKg,
       sensibleKg: prixDevis('AERIEN_SENSIBLE') ?? tarifsDuJour.sensibleKg,
       maritimeM3: prixDevis('MARITIME') ?? tarifsDuJour.maritimeM3,
-      dedouanementM3: prixDevis('DEDOUANEMENT') ?? tarifsDuJour.dedouanementM3,
+      dedouanementM3: prixDevis('DEDOUANEMENT'),
     };
   }
   verifierVoie(code, transport);
@@ -662,6 +655,13 @@ export async function createFacture(
       const deja = await tx.corridorFacture.findUnique({ where: { devisId: input.devisId } });
       if (deja) throw new CorridorError(`Ce devis a déjà été facturé (${deja.numero}).`);
       await tx.corridorDevis.update({ where: { id: input.devisId }, data: { status: 'ACCEPTE' } });
+    }
+    if (lien?.colisIds.length) {
+      // Verrou (le même que pour un acompte) : un acompte versé pendant l'émission serait sinon oublié
+      // par la facture, et deux émissions simultanées factureraient deux fois le même colis
+      await tx.$queryRaw`SELECT id FROM colis WHERE id = ANY(${lien.colisIds}) ORDER BY id FOR UPDATE`;
+      const deja = await tx.colis.count({ where: { id: { in: lien.colisIds }, corridorFactureId: { not: null } } });
+      if (deja > 0) throw new CorridorError('Un de ces colis vient déjà d’être facturé.', 409);
     }
     const numero = await nextSequenceNumber(tx, `FACTURE_${code}` as SequenceType, `FAC-${code}`);
     const f = await tx.corridorFacture.create({
@@ -777,7 +777,7 @@ export async function modifierFacture(code: CorridorCode, id: string, input: Mod
       standardKg: prixFacture('AERIEN_STANDARD') ?? tarifsDuJour.standardKg,
       sensibleKg: prixFacture('AERIEN_SENSIBLE') ?? tarifsDuJour.sensibleKg,
       maritimeM3: prixFacture('MARITIME') ?? tarifsDuJour.maritimeM3,
-      dedouanementM3: prixFacture('DEDOUANEMENT') ?? tarifsDuJour.dedouanementM3,
+      dedouanementM3: prixFacture('DEDOUANEMENT'),
     };
     const { lignes, totaux } = chiffrer(input, tarifs, profil, f.transport, n(f.tauxTva));
 
@@ -923,34 +923,21 @@ export async function createPaiement(
 
 // ─── Règlement d'un colis : acomptes dès la réception, puis facture à l'arrivée du lot ───
 
-// Estimation de ce que coûtera le colis (fret fixé à la réception, dédouanement d'un colis maritime,
-// forfait de livraison, taxe) : plafond des acomptes tant que la facture n'est pas émise
-export function estimationColis(montantEstime: number, profil: Profil, dedouanement = 0) {
+// Estimation de ce que coûtera le colis (fret fixé à la réception, dédouanement
+// compris, forfait de livraison, taxe) : plafond des acomptes tant que la facture n'est pas émise
+export function estimationColis(montantEstime: number, profil: Profil) {
   const fret = auCentime(montantEstime);
-  const dedouane = auCentime(dedouanement);
   const livraison = profil.fraisLivraison === null ? 0 : auCentime(n(profil.fraisLivraison));
   const taux = n(profil.tauxTva);
-  const taxe = auCentime(((fret + dedouane + livraison) * taux) / 100);
+  const taxe = auCentime(((fret + livraison) * taux) / 100);
   return {
     fret,
-    dedouanement: dedouane,
     livraison,
     taxe,
     tauxTaxe: taux,
     libelleTaxe: profil.libelleTaxe,
-    ttc: auCentime(fret + dedouane + livraison + taxe),
+    ttc: auCentime(fret + livraison + taxe),
   };
-}
-
-// Dédouanement d'un colis maritime : volume facturé × tarif de dédouanement du corridor (Guinée) ;
-// 0 pour un colis aérien ou sans tarif de dédouanement
-export async function dedouanementColis(
-  code: CorridorCode,
-  colis: { transport: ModeTransport; volumeFactureM3: Prisma.Decimal | null },
-) {
-  if (colis.transport !== 'MARITIME' || colis.volumeFactureM3 === null) return 0;
-  const { dedouanementM3 } = await getTarifs(code);
-  return dedouanementM3 ? auCentime(n(colis.volumeFactureM3) * dedouanementM3) : 0;
 }
 
 // Situation de paiement d'un colis du corridor : facture (si émise) ou estimation, versements, reste.
@@ -976,7 +963,7 @@ export async function getReglementColis(code: CorridorCode, colisId: string) {
   ]);
   if (!colis) throw new CorridorError('Colis introuvable.', 404);
   refuserColisGuinee(code, colis);
-  const estimation = estimationColis(n(colis.montantEstime), profil, await dedouanementColis(code, colis));
+  const estimation = estimationColis(n(colis.montantEstime), profil);
   const f = colis.corridorFacture && colis.corridorFacture.status !== 'ANNULEE' ? colis.corridorFacture : null;
   const versements = f ? f.paiements : colis.acomptesCorridor.filter((a) => a.factureId === null);
   const paye = auCentime(versements.reduce((t, v) => t + n(v.montant), 0));
@@ -1013,7 +1000,7 @@ export async function createAcompte(code: CorridorCode, colisId: string, input: 
         409,
       );
     }
-    const estimation = estimationColis(n(colis.montantEstime), profil, await dedouanementColis(code, colis));
+    const estimation = estimationColis(n(colis.montantEstime), profil);
     const deja = colis.acomptesCorridor.filter((a) => a.factureId === null).reduce((t, a) => t + n(a.montant), 0);
     const reste = resteAPayer(estimation.ttc, deja);
     const montant = auCentime(input.montant);
@@ -1092,16 +1079,20 @@ function clientDuPaiement(p: { facture: { client: ClientEnBase } | null; colis: 
 export async function getJournal(code: CorridorCode, params: { du?: Date; au?: Date; transport?: ModeTransport }) {
   const where: Prisma.CorridorPaiementWhereInput = { corridor: code, ...paiementsDeLaVoie(params.transport) };
   if (params.du || params.au) where.datePaiement = { gte: params.du, lte: params.au };
-  const paiements = await prisma.corridorPaiement.findMany({
-    where,
-    include: { facture: { include: { client: true } }, colis: { include: { client: true } } },
-    orderBy: { datePaiement: 'desc' },
-    take: 500,
-  });
+  // La liste affichée s'arrête à 500 lignes ; les totaux, eux, comptent tous les encaissements
+  const [paiements, sommes] = await Promise.all([
+    prisma.corridorPaiement.findMany({
+      where,
+      include: { facture: { include: { client: true } }, colis: { include: { client: true } } },
+      orderBy: { datePaiement: 'desc' },
+      take: 500,
+    }),
+    prisma.corridorPaiement.groupBy({ by: ['methode'], where, _sum: { montant: true } }),
+  ]);
   const parMethode: Record<string, number> = {};
-  for (const p of paiements) parMethode[p.methode] = auCentime((parMethode[p.methode] ?? 0) + n(p.montant));
+  for (const s of sommes) parMethode[s.methode] = auCentime(n(s._sum.montant));
   return {
-    total: auCentime(paiements.reduce((s, p) => s + n(p.montant), 0)),
+    total: auCentime(Object.values(parMethode).reduce((s, m) => s + m, 0)),
     parMethode,
     paiements: paiements.map((p) => ({
       ...paiementDto(p),
@@ -1159,7 +1150,8 @@ export async function listClientsCorridor(code: CorridorCode, q?: string) {
       corridorFactures: { where: { corridor: code, status: { not: 'ANNULEE' } }, include: { paiements: true } },
       _count: { select: { corridorDevis: { where: { corridor: code, deletedAt: null } } } },
     },
-    orderBy: { createdAt: 'desc' },
+    // Au-delà de 300 clients, ceux qui ont des factures passent d'abord
+    orderBy: [{ corridorFactures: { _count: 'desc' } }, { createdAt: 'desc' }],
     take: 300,
   });
   return clients

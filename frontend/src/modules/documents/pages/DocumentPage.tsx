@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -15,8 +17,8 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 export default function DocumentPage() {
   // Document personnel (facture, reçu, devis) : jamais dans les moteurs de recherche
   usePageMeta({
-    titre: 'Votre document',
-    description: 'Votre document DSL Air Cargo à télécharger.',
+    titre: tr('Votre document'),
+    description: tr('Votre document DSL Air Cargo à télécharger.'),
     indexable: false,
   });
   const { token = '' } = useParams();
@@ -42,7 +44,9 @@ export default function DocumentPage() {
         <span className="font-editorial text-2xl">DSL Air Cargo</span>
       </Link>
 
-      <main className="relative mt-10 w-full max-w-md">
+      <BoutonLangue sombre className="relative mt-5" />
+
+      <main className="relative mt-6 w-full max-w-md">
         {!doc && !failed && (
           <div className="space-y-4 rounded-3xl border border-white/10 bg-white/[0.03] p-7">
             <div className="h-4 w-32 animate-pulse rounded bg-white/10" />
@@ -60,9 +64,11 @@ export default function DocumentPage() {
             className="rounded-3xl border border-white/10 bg-white/[0.03] p-7 text-center"
           >
             <FileText size={34} className="mx-auto text-slate-500" />
-            <h1 className="mt-4 text-xl font-semibold">Ce lien n'est plus valable</h1>
+            <h1 className="mt-4 text-xl font-semibold">{tr("Ce lien n'est plus valable")}</h1>
             <p className="mt-2 text-sm text-slate-400">
-              Il a peut-être expiré ou a été mal copié. Écrivez-nous, nous vous renvoyons votre document tout de suite.
+              {tr(
+                'Il a peut-être expiré ou a été mal copié. Écrivez-nous, nous vous renvoyons votre document tout de suite.',
+              )}
             </p>
             <a
               href={`https://wa.me/${WHATSAPP_DSL}`}
@@ -71,7 +77,7 @@ export default function DocumentPage() {
               className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-ink-950 hover:bg-emerald-400"
             >
               <MessageCircle size={17} />
-              Nous écrire sur WhatsApp
+              {tr('Nous écrire sur WhatsApp')}
             </a>
           </motion.div>
         )}
@@ -81,7 +87,7 @@ export default function DocumentPage() {
 
       <p className="relative mt-8 flex items-center gap-1.5 text-center text-xs text-slate-400">
         <ShieldCheck size={13} className="shrink-0" />
-        Lien personnel et sécurisé : ne le partagez qu'avec des personnes de confiance.
+        {tr("Lien personnel et sécurisé : ne le partagez qu'avec des personnes de confiance.")}
       </p>
     </div>
   );
@@ -96,17 +102,17 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
   const Icon = doc.type === 'recu' ? Receipt : FileText;
   const titre =
     doc.type === 'facture'
-      ? 'Votre facture'
+      ? tr('Votre facture')
       : doc.type === 'recu'
-        ? 'Votre reçu de paiement'
+        ? tr('Votre reçu de paiement')
         : doc.type === 'devis'
-          ? 'Votre devis'
-          : 'Votre facture proforma';
+          ? tr('Votre devis')
+          : tr('Votre facture proforma');
   const validite = doc.validUntil
-    ? new Date(doc.validUntil).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? new Date(doc.validUntil).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
     : null;
   const prenom = doc.clientNom.split(' ')[0];
-  const date = new Date(doc.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const date = new Date(doc.date).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
   const solde = doc.reste <= 0;
 
   return (
@@ -117,7 +123,7 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
       className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] shadow-2xl"
     >
       <div className="p-7">
-        <p className="text-sm text-slate-400">Bonjour {prenom},</p>
+        <p className="text-sm text-slate-400">{trx('Bonjour {0},', prenom)}</p>
         <div className="mt-3 flex items-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-ember-400/15 text-ember-400">
             <Icon size={21} />
@@ -130,7 +136,7 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
 
         <div className="mt-6 rounded-2xl bg-white/[0.04] p-5">
           <p className="text-xs text-slate-400">
-            {isFacture ? 'Montant de la facture' : isDevis ? 'Montant total' : 'Montant reçu'}
+            {isFacture ? tr('Montant de la facture') : isDevis ? tr('Montant total') : tr('Montant reçu')}
           </p>
           <p className="mt-1 text-3xl font-bold tabular-nums">
             {formatNumber(doc.montant, centimes)}{' '}
@@ -139,18 +145,26 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm">
             <span className="text-slate-400">
               {isFacture || doc.type === 'proforma'
-                ? `Émise le ${date}`
+                ? tr('Émise le {0}', date)
                 : isDevis
-                  ? `Émis le ${date}`
-                  : `Payé le ${date}`}
+                  ? tr('Émis le {0}', date)
+                  : tr('Payé le {0}', date)}
             </span>
-            {isDevis ? (
+            {doc.nombreColis ? (
+              <span
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
+                  solde ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
+                }`}
+              >
+                {solde ? tr('Réglé') : tr('Reste {0}', montantDocument(doc.reste, doc.devise))}
+              </span>
+            ) : isDevis ? (
               <span
                 className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
                   doc.expire ? 'bg-red-500/15 text-red-300' : 'bg-sky-500/15 text-sky-300'
                 }`}
               >
-                {doc.expire ? 'Expiré' : `Valable jusqu'au ${validite}`}
+                {doc.expire ? tr('Expiré') : tr("Valable jusqu'au {0}", validite)}
               </span>
             ) : (
               <span
@@ -162,15 +176,28 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
                       : 'bg-red-500/15 text-red-300'
                 }`}
               >
-                {doc.acompte ? 'Acompte' : solde ? 'Facture soldée' : `Reste ${montantDocument(doc.reste, doc.devise)}`}
+                {doc.acompte
+                  ? tr('Acompte')
+                  : solde
+                    ? tr('Facture soldée')
+                    : tr('Reste {0}', montantDocument(doc.reste, doc.devise))}
               </span>
             )}
           </div>
+          {doc.nombreColis && (
+            <p className="mt-2 text-xs text-slate-400">
+              {trx(
+                'Pour {0} et pas encore{1}. Ce montant se met à jour à chaque nouveau colis.',
+                doc.nombreColis > 1 ? tr('vos {0} colis reçus', doc.nombreColis) : tr('votre colis reçu'),
+                doc.nombreColis > 1 ? ' ' + tr('facturés') : ' ' + tr('facturé'),
+              )}
+            </p>
+          )}
           {doc.type === 'recu' && (
             <p className="mt-2 text-xs text-slate-400">
               {doc.acompte
-                ? `Acompte sur le ${doc.factureNumero}, déduit de la facture à l'arrivée du lot`
-                : `Facture ${doc.factureNumero}`}
+                ? tr("Acompte sur le {0}, déduit de la facture à l'arrivée du lot", doc.factureNumero)
+                : tr('Facture {0}', doc.factureNumero)}
             </p>
           )}
         </div>
@@ -180,7 +207,7 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
           className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-ember-400 px-5 py-4 text-base font-semibold text-ink-950 shadow-[0_10px_40px_-10px_rgba(245,158,11,0.7)] transition-colors hover:bg-ember-300"
         >
           <Download size={19} />
-          Télécharger le PDF
+          {tr('Télécharger le PDF')}
         </a>
         <a
           href={publicPdfUrl(token, false)}
@@ -189,17 +216,17 @@ function DocumentCard({ doc, token }: { doc: DocumentSummary; token: string }) {
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-medium text-slate-200 transition-colors hover:bg-white/5"
         >
           <ExternalLink size={16} />
-          Ouvrir sans télécharger
+          {tr('Ouvrir sans télécharger')}
         </a>
       </div>
       <a
-        href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(`Bonjour DSL, j'ai une question sur le document ${doc.numero}.`)}`}
+        href={`https://wa.me/${whatsapp}?text=${encodeURIComponent(tr("Bonjour DSL, j'ai une question sur le document {0}.", doc.numero))}`}
         target="_blank"
         rel="noopener noreferrer"
         className="flex items-center justify-center gap-2 border-t border-white/10 bg-white/[0.02] px-5 py-4 text-sm text-slate-300 transition-colors hover:text-white"
       >
         <MessageCircle size={16} className="text-emerald-400" />
-        Une question ? Écrivez-nous sur WhatsApp
+        {tr('Une question ? Écrivez-nous sur WhatsApp')}
       </a>
     </motion.div>
   );

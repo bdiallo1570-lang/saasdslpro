@@ -10,9 +10,11 @@ import {
 } from './colis.schema';
 import { modifierColis, listHistoriqueColis } from './colis.modification';
 import { getActivePricingRule } from './pricing';
-import { presentColis } from './colis.presenter';
+import { canReadPricing, presentColis } from './colis.presenter';
+import { cleProforma } from '@/modules/corridors/proformaColis';
+import { getClientLink, getDocument } from '@/modules/documents/documents.service';
 import { listPaiementsByFacture } from '@/modules/paiements/paiements.service';
-import { handleError } from '@/lib/errors';
+import { AppError, handleError } from '@/lib/errors';
 
 export async function createColisHandler(req: Request, res: Response) {
   const parsed = createColisSchema.safeParse(req.body);
@@ -114,6 +116,34 @@ export async function historiqueColisHandler(req: Request, res: Response) {
   try {
     const historique = await listHistoriqueColis(req.params.trackingId);
     return res.status(200).json({ success: true, data: historique, error: null });
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+// Facture proforma du client de ce colis : tous ses colis de la même voie pas encore facturés
+async function proformaDuColis(req: Request) {
+  if (!canReadPricing(req.user!.roleName)) throw new AppError('Accès refusé.', 403);
+  const colis = await colisService.getColisByTrackingId(req.params.trackingId);
+  if (!colis) throw new AppError('Colis introuvable.', 404);
+  return cleProforma(colis);
+}
+
+export async function proformaPdfHandler(req: Request, res: Response) {
+  try {
+    const { buffer, filename } = await getDocument('pcolis', await proformaDuColis(req));
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    return res.status(200).send(buffer);
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+export async function proformaLienHandler(req: Request, res: Response) {
+  try {
+    const data = await getClientLink('pcolis', await proformaDuColis(req));
+    return res.status(200).json({ success: true, data, error: null });
   } catch (error) {
     return handleError(res, error);
   }

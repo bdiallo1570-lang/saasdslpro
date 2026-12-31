@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { Client, getClientById, deleteClient } from '../clients.api';
@@ -88,7 +89,7 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
     if (!client) return;
     if (
       !window.confirm(
-        `Supprimer ${client.fullName} ? Cette action est bloquée si le client a des colis ou factures en cours.`,
+        tr('Supprimer {0} ? Cette action est bloquée si le client a des colis ou factures en cours.', client.fullName),
       )
     ) {
       return;
@@ -96,7 +97,7 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
     setDeleting(true);
     try {
       await deleteClient(client.id);
-      notify.success('Client supprimé.');
+      notify.success(tr('Client supprimé.'));
       onUpdated?.();
       onClose();
     } catch (err) {
@@ -107,19 +108,19 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
   }
 
   const tabs = [
-    { key: 'infos', label: 'Infos' },
-    { key: 'colis', label: `Colis (${colisDuClient.length})` },
-    ...(peutMessager ? [{ key: 'message', label: 'Message client' }] : []),
-    ...(peutModifier ? [{ key: 'espace', label: 'Espace client' }] : []),
+    { key: 'infos', label: tr('Infos') },
+    { key: 'colis', label: tr('Colis ({0})', colisDuClient.length) },
+    ...(peutMessager ? [{ key: 'message', label: tr('Message client') }] : []),
+    ...(peutModifier ? [{ key: 'espace', label: tr('Espace client') }] : []),
   ];
 
   return (
     <>
       <Modal open={!!clientId} onClose={onClose} title={client?.fullName ?? '…'} maxWidthClassName="max-w-lg">
         {loadingClient && !client ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Chargement…')}</p>
         ) : !client ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">Client introuvable.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Client introuvable.')}</p>
         ) : (
           <>
             <div className="mb-4">
@@ -127,10 +128,10 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
               {peutLireFinances && (
                 <div className="flex items-center gap-2 mt-2 text-sm tabular-nums">
                   <span className="text-slate-500 dark:text-slate-400">
-                    Total dépensé : {formatNumber(Number(client.totalSpent))} GNF
+                    {trx('Total dépensé : {0} GNF', formatNumber(Number(client.totalSpent)))}
                   </span>
                   {Number(client.outstandingBalance) > 0 && (
-                    <Badge tone="red">Doit {formatNumber(Number(client.outstandingBalance))} GNF</Badge>
+                    <Badge tone="red">{trx('Doit {0} GNF', formatNumber(Number(client.outstandingBalance)))}</Badge>
                   )}
                 </div>
               )}
@@ -142,11 +143,11 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
               <div className="space-y-3 text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Téléphone Guinée</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Téléphone Guinée')}</p>
                     <p className="font-medium text-night-900 dark:text-slate-100">{client.phoneGn || '—'}</p>
                   </div>
                   <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Téléphone Chine</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Téléphone Chine')}</p>
                     <p className="font-medium text-night-900 dark:text-slate-100">{client.phoneCn || '—'}</p>
                   </div>
                   <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
@@ -154,7 +155,7 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
                     <p className="font-medium text-night-900 dark:text-slate-100">{client.phoneWhatsapp || '—'}</p>
                   </div>
                   <div className="rounded-lg bg-slate-50 dark:bg-night-700 p-3">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Adresse</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Adresse')}</p>
                     <p className="font-medium text-night-900 dark:text-slate-100">{client.address || '—'}</p>
                   </div>
                 </div>
@@ -163,25 +164,27 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
                   <div className="flex gap-2 pt-2">
                     <Button variant="secondary" fullWidth onClick={() => setEditing(true)}>
                       <Pencil size={14} className="mr-1.5" />
-                      Modifier
+                      {tr('Modifier')}
                     </Button>
                     <Button variant="danger" fullWidth loading={deleting} onClick={handleDelete}>
                       <Trash2 size={14} className="mr-1.5" />
-                      Supprimer
+                      {tr('Supprimer')}
                     </Button>
                   </div>
                 )}
               </div>
             )}
 
-            {tab === 'espace' && <EspaceClientPanel clientId={client.id} clientNom={client.fullName} />}
+            {tab === 'espace' && (
+              <EspaceClientPanel clientId={client.id} clientNom={client.fullName} langue={client.langue} />
+            )}
 
             {tab === 'colis' && (
               <div className="space-y-2">
                 {loadingColis ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Chargement…</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Chargement…')}</p>
                 ) : colisDuClient.length === 0 ? (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">Aucun colis pour ce client.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Aucun colis pour ce client.')}</p>
                 ) : (
                   <div className="divide-y divide-slate-100 dark:divide-night-700 max-h-96 overflow-y-auto">
                     {colisDuClient.map((c) => (
@@ -193,7 +196,11 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
                         <div className="min-w-0">
                           <p className="font-medium text-night-800 dark:text-slate-100 truncate">{c.trackingId}</p>
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                            {c.description} · Reçu le {new Date(dateReceptionEffective(c)).toLocaleDateString('fr-FR')}
+                            {trx(
+                              '{0} · Reçu le {1}',
+                              c.description,
+                              new Date(dateReceptionEffective(c)).toLocaleDateString(LOCALE),
+                            )}
                           </p>
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
@@ -214,7 +221,7 @@ export function ClientActionsModal({ clientId, onClose, onUpdated }: ClientActio
             {tab === 'message' && (
               <div className="space-y-4">
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  Envoyer un message de relance sur WhatsApp au client ({client.fullName}).
+                  {trx('Envoyer un message de relance sur WhatsApp au client ({0}).', client.fullName)}
                 </p>
                 <RelancerWhatsAppButton mode="serveur" clientId={client.id} fullWidth size="lg" />
               </div>

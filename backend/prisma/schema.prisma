@@ -223,6 +223,7 @@ model RefreshToken {
   revokedAt DateTime? @map("revoked_at")
   createdAt DateTime  @default(now()) @map("created_at")
 
+  @@index([userId])
   @@map("refresh_tokens")
 }
 
@@ -239,6 +240,8 @@ model Client {
   phoneCn            String? @map("phone_cn")
   phoneWhatsapp      String? @map("phone_whatsapp")
   address            String?
+  // Langue de ses documents et de ses messages : « fr » ou « en »
+  langue             String  @default("fr")
   // Champs calculés/cache — recalculés depuis Factures/Paiements, jamais la source de vérité
   totalSpent         Decimal @default(0) @map("total_spent") @db.Decimal(18, 2)
   outstandingBalance Decimal @default(0) @map("outstanding_balance") @db.Decimal(18, 2)
@@ -391,7 +394,10 @@ model Colis {
   poidsVolumetriqueKg Decimal  @map("poids_volumetrique_kg") @db.Decimal(10, 2)
   // Calculé et stocké : MAX(poids_réel, poids_volumétrique) — non utilisé pour la facturation actuellement
   poidsTaxableKg      Decimal  @map("poids_taxable_kg") @db.Decimal(10, 2)
-  // Voie maritime : volume mesuré (L×l×h, m³) et volume facturé (au moins le minimum des Réglages)
+  // Nombre de pièces de mêmes dimensions (voie maritime : dimensions × pièces = aide au calcul du CBM)
+  nombrePieces        Int      @default(1) @map("nombre_pieces")
+  // Voie maritime : volume en CBM (m³), saisi ou calculé des dimensions × pièces, et volume facturé
+  // (au moins le minimum des Réglages)
   transport           ModeTransport @default(AERIEN)
   volumeM3            Decimal? @map("volume_m3") @db.Decimal(10, 4)
   volumeFactureM3     Decimal? @map("volume_facture_m3") @db.Decimal(10, 4)
@@ -432,6 +438,9 @@ model Colis {
 
   @@index([corridor, transport])
   @@index([corridorFactureId])
+  @@index([clientId])
+  @@index([lotId])
+  @@index([factureId])
   @@map("colis")
 }
 
@@ -463,6 +472,7 @@ model WeightDiscrepancy {
 
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@index([colisId])
   @@map("weight_discrepancies")
 }
 
@@ -569,6 +579,7 @@ model AuditLog {
   createdAt  DateTime     @default(now()) @map("created_at")
 
   @@index([corridor, createdAt])
+  @@index([entityType, entityId])
   @@map("audit_logs")
 }
 
@@ -604,6 +615,7 @@ model Facture {
   deletedAt DateTime? @map("deleted_at")
 
   @@index([corridor])
+  @@index([clientId])
   @@map("factures")
 }
 
@@ -635,6 +647,7 @@ model Paiement {
   deletedAt DateTime? @map("deleted_at")
 
   @@index([corridor])
+  @@index([factureId])
   @@map("paiements")
 }
 
@@ -695,6 +708,7 @@ model CashTransaction {
   deletedAt DateTime? @map("deleted_at")
 
   @@index([corridor])
+  @@index([closureId])
   @@map("cash_transactions")
 }
 
@@ -1069,6 +1083,7 @@ model CorridorPaiement {
 
   @@index([corridor, datePaiement])
   @@index([colisId])
+  @@index([factureId])
   @@map("corridor_paiements")
 }
 

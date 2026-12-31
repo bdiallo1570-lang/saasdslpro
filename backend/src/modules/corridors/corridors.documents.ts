@@ -1,3 +1,4 @@
+import { avecLangue } from '@/lib/langue';
 import { prisma } from '@/lib/prisma';
 import { documentUrl } from '@/lib/documentLinks';
 import { generateCorridorDocumentPdf, generateCorridorRecuPdf } from '@/lib/pdf/corridorPdf';
@@ -42,13 +43,18 @@ export async function getCorridorDocument(
   if (type === 'cfacture') {
     const f = serializeFacture(await getFacture(code, id));
     return {
-      buffer: withPdf ? await generateCorridorDocumentPdf('facture', f, profil, { documentUrl: url }) : Buffer.alloc(0),
+      buffer: withPdf
+        ? await avecLangue(f.client.langue, () =>
+            generateCorridorDocumentPdf('facture', f, profil, { documentUrl: url }),
+          )
+        : Buffer.alloc(0),
       filename: `facture-${f.numero}.pdf`,
       summary: {
         type: 'facture',
         numero: f.numero,
         clientNom: f.client.nom,
         clientTelephone: f.client.telephone,
+        langue: f.client.langue,
         date: new Date(f.createdAt).toISOString(),
         montant: f.totalTtc,
         devise: f.devise,
@@ -65,13 +71,16 @@ export async function getCorridorDocument(
     // Acompte (pas encore de facture) : client du colis
     const client = (p.facture?.client ?? p.colis?.client)!;
     return {
-      buffer: withPdf ? await generateCorridorRecuPdf(recu, profil, { documentUrl: url }) : Buffer.alloc(0),
+      buffer: withPdf
+        ? await avecLangue(client.langue, () => generateCorridorRecuPdf(recu, profil, { documentUrl: url }))
+        : Buffer.alloc(0),
       filename: `recu-${p.numero}.pdf`,
       summary: {
         type: 'recu',
         numero: p.numero,
         clientNom: client.fullName,
         clientTelephone: client.phoneWhatsapp || client.phoneGn || client.phoneCn || null,
+        langue: client.langue,
         date: p.datePaiement.toISOString(),
         montant: Number(p.montant),
         devise: p.devise,
@@ -87,13 +96,16 @@ export async function getCorridorDocument(
   const d = serializeDevis(await getDevis(code, id));
   const numero = variante === 'proforma' ? d.numeroProforma : d.numero;
   return {
-    buffer: withPdf ? await generateCorridorDocumentPdf(variante, d, profil, { documentUrl: url }) : Buffer.alloc(0),
+    buffer: withPdf
+      ? await avecLangue(d.client.langue, () => generateCorridorDocumentPdf(variante, d, profil, { documentUrl: url }))
+      : Buffer.alloc(0),
     filename: `${variante}-${numero}.pdf`,
     summary: {
       type: variante,
       numero,
       clientNom: d.client.nom,
       clientTelephone: d.client.telephone,
+      langue: d.client.langue,
       date: new Date(d.createdAt).toISOString(),
       montant: d.totalTtc,
       devise: d.devise,

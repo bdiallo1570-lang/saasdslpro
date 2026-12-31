@@ -1,13 +1,8 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, useMemo, MouseEvent } from 'react';
 import { motion } from 'framer-motion';
 import Papa from 'papaparse';
-import {
-  getCreancesKpis,
-  listClientsDebiteurs,
-  CreancesKpis,
-  ClientDebiteur,
-  RiskTier,
-} from '../creances.api';
+import { getCreancesKpis, listClientsDebiteurs, CreancesKpis, ClientDebiteur, RiskTier } from '../creances.api';
 import { relancerClient } from '@/modules/paiements/paiements.api';
 import { ClientActionsModal } from '@/modules/clients/components/ClientActionsModal';
 import { AppShell } from '@/layout/AppShell';
@@ -15,9 +10,9 @@ import { PageHeader, Card, Badge, Button, StatCard, notify } from '@/ui';
 import { formatNumber } from '@/lib/format';
 
 const RISK_LABELS: Record<RiskTier, string> = {
-  FAIBLE: 'Récent',
-  MOYEN: '8-30 jours',
-  ELEVE: '> 30 jours',
+  FAIBLE: tr('Récent'),
+  MOYEN: tr('8-30 jours'),
+  ELEVE: tr('> 30 jours'),
 };
 
 const RISK_BADGE_TONE: Record<RiskTier, 'sky' | 'cargo' | 'green' | 'amber' | 'red' | 'slate'> = {
@@ -69,11 +64,11 @@ export default function CreancesDashboardPage() {
     setRelanceEnCours(clientId);
     try {
       await relancerClient(clientId);
-      setMessages((m) => ({ ...m, [clientId]: 'Relance envoyée ✓' }));
-      notify.success('Relance envoyée sur WhatsApp.');
+      setMessages((m) => ({ ...m, [clientId]: tr('Relance envoyée ✓') }));
+      notify.success(tr('Relance envoyée sur WhatsApp.'));
     } catch {
-      setMessages((m) => ({ ...m, [clientId]: 'Échec de la relance' }));
-      notify.error('Échec de la relance. Veuillez réessayer.');
+      setMessages((m) => ({ ...m, [clientId]: tr('Échec de la relance') }));
+      notify.error(tr('Échec de la relance. Veuillez réessayer.'));
     } finally {
       setRelanceEnCours(null);
     }
@@ -81,15 +76,15 @@ export default function CreancesDashboardPage() {
 
   function handleExportExcel() {
     const rows = debiteurs.map((d) => ({
-      Client: d.client.fullName,
-      'Code client': d.client.clientCode,
-      Téléphone: d.client.telephone ?? '',
-      'Colis en attente': d.nombreColisEnAttente,
-      'Total dû (GNF)': Math.round(d.soldeDu),
-      'Total payé (GNF)': Math.round(d.montantPayeTotal),
-      'Reste (GNF)': Math.round(d.soldeDu),
-      'Ancienneté (jours)': d.ancienneteJours,
-      Statut: RISK_LABELS[d.niveauRisque],
+      [tr('Client')]: d.client.fullName,
+      [tr('Code client')]: d.client.clientCode,
+      [tr('Téléphone')]: d.client.telephone ?? '',
+      [tr('Colis en attente')]: d.nombreColisEnAttente,
+      [tr('Total dû (GNF)')]: Math.round(d.soldeDu),
+      [tr('Total payé (GNF)')]: Math.round(d.montantPayeTotal),
+      [tr('Reste (GNF)')]: Math.round(d.soldeDu),
+      [tr('Ancienneté (jours)')]: d.ancienneteJours,
+      [tr('Statut')]: RISK_LABELS[d.niveauRisque],
     }));
     const csv = Papa.unparse(rows);
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
@@ -104,67 +99,63 @@ export default function CreancesDashboardPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Suivi des créances & impayés"
-        description="Cliquez sur un client pour voir le détail, encaisser un paiement ou le relancer."
+        title={tr('Suivi des créances & impayés')}
+        description={tr('Cliquez sur un client pour voir le détail, encaisser un paiement ou le relancer.')}
       />
 
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <StatCard
-          label="Total créances clients"
+          label={tr('Total créances clients')}
           value={kpis?.totalCreances ?? 0}
           suffix="GNF"
           tone="cargo"
           loading={loading}
         />
         <StatCard
-          label="Clients à risque (> 30j)"
+          label={tr('Clients à risque (> 30j)')}
           value={kpis?.clientsARisque ?? 0}
           tone="red"
           loading={loading}
         />
-        <StatCard
-          label="Paiements partiels"
-          value={kpis?.paiementsPartiels ?? 0}
-          tone="sky"
-          loading={loading}
-        />
+        <StatCard label={tr('Paiements partiels')} value={kpis?.paiementsPartiels ?? 0} tone="sky" loading={loading} />
       </section>
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700 flex items-center justify-between gap-3 flex-wrap">
           <div>
             <h2 className="font-medium text-night-800 dark:text-slate-100">
-              Clients débiteurs ({debiteurs.length})
+              {trx('Clients débiteurs ({0})', debiteurs.length)}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Total général : <span className="font-semibold tabular-nums">{formatNumber(Math.round(totalGeneralGnf))} GNF</span>
+              {tr('Total général :')}{' '}
+              <span className="font-semibold tabular-nums">{formatNumber(Math.round(totalGeneralGnf))} GNF</span>
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={handleExportExcel} disabled={debiteurs.length === 0}>
-            Exporter Excel
+            {tr('Exporter Excel')}
           </Button>
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-600 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : debiteurs.length === 0 ? (
           <p className="text-sm text-slate-600 dark:text-slate-400 px-5 py-6">
-            Aucun client débiteur pour le moment.
+            {tr('Aucun client débiteur pour le moment.')}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-600 dark:text-slate-400 border-b border-slate-100 dark:border-night-700">
-                  <th className="px-5 py-3 font-medium">Client</th>
-                  <th className="px-3 py-3 font-medium">Téléphone</th>
-                  <th className="px-3 py-3 font-medium text-right">Colis en attente</th>
-                  <th className="px-3 py-3 font-medium text-right">Total dû</th>
-                  <th className="px-3 py-3 font-medium text-right">Total payé</th>
-                  <th className="px-3 py-3 font-medium text-right">Reste</th>
-                  <th className="px-3 py-3 font-medium">Ancienneté</th>
-                  <th className="px-3 py-3 font-medium">Statut</th>
-                  <th className="px-5 py-3 font-medium text-right">Action</th>
+                  <th className="px-5 py-3 font-medium">{tr('Client')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Téléphone')}</th>
+                  <th className="px-3 py-3 font-medium text-right">{tr('Colis en attente')}</th>
+                  <th className="px-3 py-3 font-medium text-right">{tr('Total dû')}</th>
+                  <th className="px-3 py-3 font-medium text-right">{tr('Total payé')}</th>
+                  <th className="px-3 py-3 font-medium text-right">{tr('Reste')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Ancienneté')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Statut')}</th>
+                  <th className="px-5 py-3 font-medium text-right">{tr('Action')}</th>
                 </tr>
               </thead>
               <motion.tbody variants={listContainer} initial="hidden" animate="show">
@@ -205,7 +196,7 @@ export default function CreancesDashboardPage() {
                           loading={relanceEnCours === d.client.id}
                           onClick={(e) => handleRelance(e, d.client.id)}
                         >
-                          Relancer
+                          {tr('Relancer')}
                         </Button>
                         {messages[d.client.id] && (
                           <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{messages[d.client.id]}</p>
@@ -220,11 +211,7 @@ export default function CreancesDashboardPage() {
         )}
       </Card>
 
-      <ClientActionsModal
-        clientId={selectedClientId}
-        onClose={() => setSelectedClientId(null)}
-        onUpdated={refresh}
-      />
+      <ClientActionsModal clientId={selectedClientId} onClose={() => setSelectedClientId(null)} onUpdated={refresh} />
     </AppShell>
   );
 }

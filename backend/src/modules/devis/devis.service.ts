@@ -64,6 +64,7 @@ export function serializeDevis(d: DevisComplet) {
       nom: d.client.fullName,
       code: d.client.clientCode,
       telephone: d.client.phoneWhatsapp || d.client.phoneGn || null,
+      langue: d.client.langue,
     },
     lignes: d.lignes.map((l) => ({
       type: l.type,

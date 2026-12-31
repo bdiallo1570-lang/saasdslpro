@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { KeyRound, Mail, Phone, Plus, UserCog } from 'lucide-react';
 import { z } from 'zod';
@@ -17,12 +18,12 @@ import { creerMembre, listEquipe, MembreEquipe, modifierMembre } from '../equipe
 const ROLES: { nom: string; aide: string }[] = [
   {
     nom: ROLE_NAMES.AGENT_DESTINATION,
-    aide: 'Sur place dans un ou plusieurs corridors : arrivée, livraison, encaissement.',
+    aide: tr('Sur place dans un ou plusieurs corridors : arrivée, livraison, encaissement.'),
   },
-  { nom: ROLE_NAMES.CAISSIER, aide: 'Encaissements et caisse des corridors choisis (Guinée si aucun).' },
-  { nom: ROLE_NAMES.AGENT_CHINE, aide: 'Réception des colis à Guangzhou, pour toutes les destinations.' },
-  { nom: ROLE_NAMES.AGENT_GUINEE, aide: 'Entrepôt de Madina, caisse et livraisons en Guinée.' },
-  { nom: ROLE_NAMES.ADMIN, aide: 'Accès complet à tous les corridors et aux réglages.' },
+  { nom: ROLE_NAMES.CAISSIER, aide: tr('Encaissements et caisse des corridors choisis (Guinée si aucun).') },
+  { nom: ROLE_NAMES.AGENT_CHINE, aide: tr('Réception des colis à Guangzhou, pour toutes les destinations.') },
+  { nom: ROLE_NAMES.AGENT_GUINEE, aide: tr('Entrepôt de Madina, caisse et livraisons en Guinée.') },
+  { nom: ROLE_NAMES.ADMIN, aide: tr('Accès complet à tous les corridors et aux réglages.') },
 ];
 
 const AVEC_RATTACHEMENT = new Set<string>([ROLE_NAMES.AGENT_DESTINATION, ROLE_NAMES.CAISSIER]);
@@ -45,11 +46,13 @@ export default function EquipePage() {
   return (
     <AppShell>
       <PageHeader
-        title="Équipe"
-        description="Comptes de l’équipe et corridors où chacun travaille. Un agent ne voit que les corridors auxquels il est rattaché."
+        title={tr('Équipe')}
+        description={tr(
+          'Comptes de l’équipe et corridors où chacun travaille. Un agent ne voit que les corridors auxquels il est rattaché.',
+        )}
         actions={
           <Button variant="cargo" onClick={() => setCreation(true)}>
-            <Plus size={16} /> Nouveau membre
+            <Plus size={16} /> {tr('Nouveau membre')}
           </Button>
         }
       />
@@ -67,8 +70,8 @@ export default function EquipePage() {
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 font-medium text-night-900 dark:text-slate-100">
                   {m.fullName}
-                  {m.id === user?.id && <span className="text-xs font-normal text-slate-500">(vous)</span>}
-                  {!m.isActive && <Badge tone="red">Désactivé</Badge>}
+                  {m.id === user?.id && <span className="text-xs font-normal text-slate-500">{tr('(vous)')}</span>}
+                  {!m.isActive && <Badge tone="red">{tr('Désactivé')}</Badge>}
                 </p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                   <span className="inline-flex items-center gap-1">
@@ -82,11 +85,11 @@ export default function EquipePage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                <Badge tone={m.role === ROLE_NAMES.AGENT_DESTINATION ? 'cargo' : 'slate'}>{m.role}</Badge>
+                <Badge tone={m.role === ROLE_NAMES.AGENT_DESTINATION ? 'cargo' : 'slate'}>{tr(m.role)}</Badge>
                 {m.corridorsEffectifs.length === 4 ? (
-                  <Badge tone="sky">Tous les corridors</Badge>
+                  <Badge tone="sky">{tr('Tous les corridors')}</Badge>
                 ) : m.corridorsEffectifs.length === 0 ? (
-                  <Badge tone="amber">Aucun corridor</Badge>
+                  <Badge tone="amber">{tr('Aucun corridor')}</Badge>
                 ) : (
                   m.corridorsEffectifs.map((c) => (
                     <Badge key={c} tone="sky">
@@ -95,7 +98,7 @@ export default function EquipePage() {
                   ))
                 )}
                 <Button variant="secondary" size="sm" onClick={() => setEdition(m)}>
-                  <UserCog size={14} /> Modifier
+                  <UserCog size={14} /> {tr('Modifier')}
                 </Button>
               </div>
             </div>
@@ -108,7 +111,7 @@ export default function EquipePage() {
         onClose={() => setCreation(false)}
         onCree={(m) => {
           setCreation(false);
-          notify.success(`Compte de ${m.fullName} créé.`);
+          notify.success(tr('Compte de {0} créé.', m.fullName));
           charger();
         }}
       />
@@ -119,7 +122,7 @@ export default function EquipePage() {
           onClose={() => setEdition(null)}
           onModifie={(m) => {
             setEdition(null);
-            notify.success(`Compte de ${m.fullName} mis à jour.`);
+            notify.success(tr('Compte de {0} mis à jour.', m.fullName));
             charger();
           }}
         />
@@ -143,7 +146,7 @@ function ChoixCorridors({
 }) {
   return (
     <fieldset>
-      <legend className="mb-1.5 text-sm font-medium text-night-700 dark:text-slate-300">Corridors</legend>
+      <legend className="mb-1.5 text-sm font-medium text-night-700 dark:text-slate-300">{tr('Corridors')}</legend>
       <div className="grid grid-cols-2 gap-2">
         {ESPACES.filter((e) => !sansGuinee || e.code !== 'GN').map((e) => {
           const coche = valeur.includes(e.code);
@@ -178,15 +181,15 @@ function ChoixCorridors({
 
 const schemaCreation = z
   .object({
-    fullName: texteRequis('Indiquez le nom complet.', 2),
-    phoneNumber: texteRequis('Indiquez le numéro de téléphone.', 6),
-    email: z.union([z.literal(''), z.string().trim().email('Adresse email invalide.')]),
+    fullName: texteRequis(tr('Indiquez le nom complet.'), 2),
+    phoneNumber: texteRequis(tr('Indiquez le numéro de téléphone.'), 6),
+    email: z.union([z.literal(''), z.string().trim().email(tr('Adresse email invalide.'))]),
     roleName: z.string(),
     corridors: z.array(z.string()),
     motDePasse: motDePasseSolide,
   })
   .refine((v) => v.roleName !== ROLE_NAMES.AGENT_DESTINATION || v.corridors.some((c) => c !== 'GN'), {
-    message: 'Choisissez au moins un corridor hors Guinée pour cet agent.',
+    message: tr('Choisissez au moins un corridor hors Guinée pour cet agent.'),
     path: ['corridors'],
   });
 
@@ -247,10 +250,10 @@ function NouveauMembreModal({
   const aide = ROLES.find((r) => r.nom === roleName)?.aide;
 
   return (
-    <Modal open={open} onClose={onClose} title="Nouveau membre de l’équipe">
+    <Modal open={open} onClose={onClose} title={tr('Nouveau membre de l’équipe')}>
       <form onSubmit={envoyer} noValidate className="space-y-4">
         <Input
-          label="Nom complet"
+          label={tr('Nom complet')}
           value={fullName}
           error={v.erreurs.fullName}
           onChange={(e) => {
@@ -260,7 +263,7 @@ function NouveauMembreModal({
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
-            label="Téléphone (identifiant de connexion)"
+            label={tr('Téléphone (identifiant de connexion)')}
             inputMode="tel"
             placeholder="+32 470 12 34 56"
             value={phoneNumber}
@@ -271,7 +274,7 @@ function NouveauMembreModal({
             }}
           />
           <Input
-            label="Email (facultatif)"
+            label={tr('Email (facultatif)')}
             type="email"
             value={email}
             error={v.erreurs.email}
@@ -281,7 +284,7 @@ function NouveauMembreModal({
             }}
           />
         </div>
-        <Select label="Rôle" value={roleName} hint={aide} onChange={(e) => setRoleName(e.target.value)}>
+        <Select label={tr('Rôle')} value={roleName} hint={aide} onChange={(e) => setRoleName(e.target.value)}>
           {ROLES.map((r) => (
             <option key={r.nom} value={r.nom}>
               {r.nom}
@@ -300,10 +303,12 @@ function NouveauMembreModal({
           />
         )}
         <Input
-          label="Mot de passe provisoire"
+          label={tr('Mot de passe provisoire')}
           type="text"
           autoComplete="off"
-          hint="10 caractères au moins, avec une lettre et un chiffre. Transmettez-le à la personne : elle pourra le changer."
+          hint={tr(
+            '10 caractères au moins, avec une lettre et un chiffre. Transmettez-le à la personne : elle pourra le changer.',
+          )}
           value={motDePasse}
           error={v.erreurs.motDePasse}
           onChange={(e) => {
@@ -313,10 +318,10 @@ function NouveauMembreModal({
         />
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button type="submit" variant="cargo" loading={envoi}>
-            Créer le compte
+            {tr('Créer le compte')}
           </Button>
         </div>
       </form>
@@ -346,7 +351,7 @@ function ModifierMembreModal({
     e.preventDefault();
     const nouvelles: Record<string, string> = {};
     if (roleName === ROLE_NAMES.AGENT_DESTINATION && !corridors.some((c) => c !== 'GN')) {
-      nouvelles.corridors = 'Choisissez au moins un corridor hors Guinée pour cet agent.';
+      nouvelles.corridors = tr('Choisissez au moins un corridor hors Guinée pour cet agent.');
     }
     if (motDePasse) {
       const r = motDePasseSolide.safeParse(motDePasse);
@@ -374,13 +379,15 @@ function ModifierMembreModal({
   }
 
   return (
-    <Modal open onClose={onClose} title={`Modifier : ${membre.fullName}`}>
+    <Modal open onClose={onClose} title={tr('Modifier : {0}', membre.fullName)}>
       <form onSubmit={envoyer} noValidate className="space-y-4">
         <Select
-          label="Rôle"
+          label={tr('Rôle')}
           value={roleName}
           disabled={estMoi}
-          hint={estMoi ? 'Vous ne pouvez pas changer votre propre rôle.' : ROLES.find((r) => r.nom === roleName)?.aide}
+          hint={
+            estMoi ? tr('Vous ne pouvez pas changer votre propre rôle.') : ROLES.find((r) => r.nom === roleName)?.aide
+          }
           onChange={(e) => setRoleName(e.target.value)}
         >
           {ROLES.map((r) => (
@@ -405,27 +412,29 @@ function ModifierMembreModal({
             disabled={estMoi}
             onChange={(e) => setIsActive(e.target.checked)}
           />
-          Compte actif (décocher empêche la connexion et ferme les sessions ouvertes)
+          {tr('Compte actif (décocher empêche la connexion et ferme les sessions ouvertes)')}
         </label>
         <Input
-          label="Nouveau mot de passe (facultatif)"
+          label={tr('Nouveau mot de passe (facultatif)')}
           type="text"
           autoComplete="off"
-          hint="Laissez vide pour garder le mot de passe actuel."
+          hint={tr('Laissez vide pour garder le mot de passe actuel.')}
           value={motDePasse}
           error={erreurs.motDePasse}
           onChange={(e) => setMotDePasse(e.target.value)}
         />
         <p className="flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
           <KeyRound size={13} className="mt-0.5 shrink-0" />
-          Un changement de rôle, une désactivation ou un nouveau mot de passe déconnecte la personne de ses appareils.
+          {tr(
+            'Un changement de rôle, une désactivation ou un nouveau mot de passe déconnecte la personne de ses appareils.',
+          )}
         </p>
         <div className="flex justify-end gap-2 pt-2">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button type="submit" variant="cargo" loading={envoi}>
-            Enregistrer
+            {tr('Enregistrer')}
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '@/lib/i18n';
 import { useSyncExternalStore } from 'react';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { formatNumber } from '@/lib/format';
@@ -27,34 +28,34 @@ export const HUB = { nom: 'Guangzhou', position: [113.26, 23.13] as [number, num
 export const DESTINATIONS: Destination[] = [
   {
     code: 'GN',
-    nom: 'Guinée',
+    nom: tr('Guinée'),
     chemin: '/',
-    couverture: 'Conakry · entrepôt de Madina',
+    couverture: tr('Conakry · entrepôt de Madina'),
     repere: 'Conakry',
     position: [-13.68, 9.64],
   },
   {
     code: 'EU',
-    nom: 'Europe',
+    nom: tr('Europe'),
     chemin: '/europe',
-    couverture: 'France · Belgique',
-    repere: 'Europe',
+    couverture: tr('France · Belgique'),
+    repere: tr('Europe'),
     position: [3.2, 49.4],
   },
   {
     code: 'US',
-    nom: 'États-Unis',
+    nom: tr('États-Unis'),
     chemin: '/etats-unis',
-    couverture: 'Amérique du Nord',
-    repere: 'États-Unis',
+    couverture: tr('Amérique du Nord'),
+    repere: tr('États-Unis'),
     position: [-86, 38.5],
   },
   {
     code: 'CA',
-    nom: 'Canada',
+    nom: tr('Canada'),
     chemin: '/canada',
-    couverture: 'Amérique du Nord',
-    repere: 'Canada',
+    couverture: tr('Amérique du Nord'),
+    repere: tr('Canada'),
     position: [-73.6, 47],
   },
 ];
@@ -127,7 +128,7 @@ export function usePublicCorridors(): CorridorsState {
 // ─── Prix affichés « à partir de » ────────────────────────────────────────
 
 export function formatPrixDevise(valeur: number, devise: string) {
-  return new Intl.NumberFormat('fr-FR', {
+  return new Intl.NumberFormat(LOCALE, {
     style: 'currency',
     currency: devise,
     minimumFractionDigits: Number.isInteger(valeur) ? 0 : 2,
@@ -167,7 +168,7 @@ export function prixDestination(
 }
 
 export function lienContactWhatsApp(numero: string, destination: string) {
-  const message = `Bonjour DSL Air Cargo, je souhaite des informations sur un envoi Chine → ${destination}.`;
+  const message = tr('Bonjour DSL Air Cargo, je souhaite des informations sur un envoi Chine → {0}.', destination);
   return `https://wa.me/${numero}?text=${encodeURIComponent(message)}`;
 }
 

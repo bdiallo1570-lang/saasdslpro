@@ -1,6 +1,6 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Download, Eye, FileText, Printer, Receipt, Tag, Truck } from 'lucide-react';
+import { Download, Eye, FileText, Receipt, Tag, Truck } from 'lucide-react';
 import { Button, notify } from '@/ui';
 import { apiClient, extractErrorMessage } from '@/lib/apiClient';
 import { formatNumber } from '@/lib/format';
@@ -16,7 +16,8 @@ import {
 } from '@/modules/corridors/corridors.api';
 import { Colis } from '../colis.api';
 import { corridorDuColis } from '../colisVoie';
-import { ColisLabel } from './ColisLabel';
+import { ImprimerEtiquette } from './ImprimerEtiquette';
+import { ProformaColis } from './ProformaColis';
 
 // Onglet « Documents » de la fiche d'un colis, pour tous les corridors : étiquette à réimprimer,
 // facture (Guinée : facture du colis ; Europe, États-Unis, Canada : facture du lot, émise à
@@ -50,7 +51,6 @@ export function DocumentsColis({
   const corridor = corridorDuColis(colis);
   const [reglement, setReglement] = useState<ReglementColis | null>(null);
   const [enCours, setEnCours] = useState<string | null>(null);
-  const [impression, setImpression] = useState(false);
 
   useEffect(() => {
     if (!corridor || !peutVoirFactures) return;
@@ -58,19 +58,6 @@ export function DocumentsColis({
       .then(setReglement)
       .catch((err) => notify.error(extractErrorMessage(err)));
   }, [corridor, colis.id, peutVoirFactures]);
-
-  // Impression de l'étiquette : rendue au niveau de la page (voir index.css, @media print), puis
-  // retirée une fois la boîte d'impression fermée
-  useEffect(() => {
-    if (!impression) return;
-    const fin = () => setImpression(false);
-    window.addEventListener('afterprint', fin);
-    const t = setTimeout(() => window.print(), 50);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('afterprint', fin);
-    };
-  }, [impression]);
 
   async function action(cle: string, fn: () => Promise<void>) {
     setEnCours(cle);
@@ -88,6 +75,10 @@ export function DocumentsColis({
     peutBonDeSortie &&
     (colis.status === 'LIVRE' || colis.facture?.status === 'PAYE' || colis.facture?.livraisonDebloqueeManuel);
 
+  // Colis pas encore facturé ni livré
+  const sansFacture =
+    peutVoirFactures && colis.status !== 'LIVRE' && (corridor ? !!reglement && !reglement.facture : !colis.facture);
+
   return (
     <div className="space-y-3">
       {/* Étiquette */}
@@ -97,14 +88,34 @@ export function DocumentsColis({
             <Tag size={18} className="text-slate-600 dark:text-slate-300" />
           </div>
           <div>
-            <p className="text-sm font-semibold text-night-800 dark:text-slate-100">Étiquette du colis</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Format 100 × 150 mm, avec le code de suivi</p>
+            <p className="text-sm font-semibold text-night-800 dark:text-slate-100">{tr('Étiquette du colis')}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {tr('Format 100 × 150 mm, avec le code de suivi')}
+            </p>
           </div>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setImpression(true)}>
-          <Printer size={14} className="mr-1.5" /> Imprimer
-        </Button>
+        <ImprimerEtiquette colis={colis} />
       </div>
+
+      {/* Avant la facture : proforma des colis reçus du client */}
+      {sansFacture && (
+        <div className={ligne}>
+          <div className="flex items-center gap-3">
+            <div className={pastille('bg-amber-50 dark:bg-amber-500/10')}>
+              <FileText size={18} className="text-amber-600 dark:text-amber-400" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
+                {tr('Facture proforma du client')}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {tr('Montant à prévoir pour tous ses colis pas encore facturés')}
+              </p>
+            </div>
+          </div>
+          <ProformaColis colis={colis} />
+        </div>
+      )}
 
       {/* Guinée : facture du colis */}
       {!corridor && peutVoirFactures && (
@@ -115,12 +126,16 @@ export function DocumentsColis({
             </div>
             <div>
               <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
-                {colis.facture ? colis.facture.factureNumber : 'Facture'}
+                {colis.facture ? colis.facture.factureNumber : tr('Facture')}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {colis.facture
-                  ? `Facture · ${formatNumber(Number(colis.facture.montantTotal ?? 0))} ${colis.facture.currency ?? 'GNF'}`
-                  : 'Émise à l’arrivée du colis à Conakry'}
+                  ? tr(
+                      'Facture · {0} {1}',
+                      formatNumber(Number(colis.facture.montantTotal ?? 0)),
+                      colis.facture.currency ?? 'GNF',
+                    )
+                  : tr('Émise à l’arrivée du colis à Conakry')}
               </p>
             </div>
           </div>
@@ -152,18 +167,18 @@ export function DocumentsColis({
               </div>
               <div>
                 <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
-                  {reglement?.facture ? reglement.facture.numero : 'Facture'}
+                  {reglement?.facture ? reglement.facture.numero : tr('Facture')}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {!reglement
-                    ? 'Chargement…'
+                    ? tr('Chargement…')
                     : reglement.facture
                       ? `${montant(reglement.facture.totalTtc, reglement.devise)} · ${
                           reglement.facture.reste > 0
-                            ? `reste ${montant(reglement.facture.reste, reglement.devise)}`
-                            : 'soldée'
+                            ? tr('reste {0}', montant(reglement.facture.reste, reglement.devise))
+                            : tr('soldée')
                         }`
-                      : 'Émise à l’arrivée du lot (les acomptes en sont déduits)'}
+                      : tr('Émise à l’arrivée du lot (les acomptes en sont déduits)')}
                 </p>
               </div>
             </div>
@@ -174,7 +189,7 @@ export function DocumentsColis({
                   size="sm"
                   onClick={() => action('cf-voir', () => voirPdf(corridor, `factures/${reglement.facture!.id}/pdf`))}
                 >
-                  <Eye size={14} className="mr-1.5" /> Voir
+                  <Eye size={14} className="mr-1.5" /> {tr('Voir')}
                 </Button>
                 <Button
                   variant="secondary"
@@ -205,11 +220,11 @@ export function DocumentsColis({
                 </div>
                 <div>
                   <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
-                    Reçu {v.numero} {v.acompte ? '· acompte' : ''}
+                    {trx('Reçu {0} {1}', v.numero, v.acompte ? tr('· acompte') : '')}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {montant(v.montant, v.devise)} · {METHODE_LABELS[v.methode]} ·{' '}
-                    {new Date(v.datePaiement).toLocaleDateString('fr-FR')}
+                    {new Date(v.datePaiement).toLocaleDateString(LOCALE)}
                   </p>
                 </div>
               </div>
@@ -219,7 +234,7 @@ export function DocumentsColis({
                   size="sm"
                   onClick={() => action(`r-voir-${v.id}`, () => voirPdf(corridor, `paiements/${v.id}/pdf`))}
                 >
-                  <Eye size={14} className="mr-1.5" /> Voir
+                  <Eye size={14} className="mr-1.5" /> {tr('Voir')}
                 </Button>
                 <Button
                   variant="secondary"
@@ -231,13 +246,13 @@ export function DocumentsColis({
                 >
                   <Download size={14} className="mr-1.5" /> PDF
                 </Button>
-                <SendToClientButton type="crecu" corridor={corridor} id={v.id} label="Envoyer" />
+                <SendToClientButton type="crecu" corridor={corridor} id={v.id} label={tr('Envoyer')} />
               </div>
             </div>
           ))}
           {reglement && reglement.versements.length === 0 && (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Aucun versement pour l’instant : les reçus apparaîtront ici (onglet « Paiement » pour encaisser).
+              {tr('Aucun versement pour l’instant : les reçus apparaîtront ici (onglet « Paiement » pour encaisser).')}
             </p>
           )}
         </>
@@ -251,8 +266,10 @@ export function DocumentsColis({
               <Truck size={18} className="text-cargo-500" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-night-800 dark:text-slate-100">Bon de sortie d'entrepôt</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Document de livraison officiel signé</p>
+              <p className="text-sm font-semibold text-night-800 dark:text-slate-100">
+                {tr("Bon de sortie d'entrepôt")}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Document de livraison officiel signé')}</p>
             </div>
           </div>
           <Button
@@ -275,14 +292,6 @@ export function DocumentsColis({
           </Button>
         </div>
       )}
-
-      {impression &&
-        createPortal(
-          <div aria-hidden="true" className="pointer-events-none fixed left-0 top-0 opacity-0 print:opacity-100">
-            <ColisLabel colis={colis} />
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }

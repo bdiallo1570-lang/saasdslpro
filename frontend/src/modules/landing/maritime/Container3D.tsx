@@ -32,7 +32,7 @@ export function Container3D({ fill, isDark }: Container3DProps) {
       />
 
       <motion.div
-        animate={{ y: [0, -7, 0], rotateZ: [0, 0.8, 0] }}
+        animate={{ y: [0, -14, 0], rotateZ: [0, 1.8, 0] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
         className="[transform-style:preserve-3d]"
       >

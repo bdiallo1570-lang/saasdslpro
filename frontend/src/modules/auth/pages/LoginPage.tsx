@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { tr } from '@/lib/i18n';
 import { useState, FormEvent, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useAnimate } from 'framer-motion';
@@ -17,13 +19,15 @@ const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 const OTP_LENGTH = 6;
 
 // Mêmes règles que le serveur (backend auth.schema.ts)
-const schemaMotDePasse = z.object({ identifier: identifiant, password: z.string().min(1, 'Mot de passe requis.') });
+const schemaMotDePasse = z.object({ identifier: identifiant, password: z.string().min(1, tr('Mot de passe requis.')) });
 const schemaCode = z.object({ identifier: identifiant, otpCode: codeOtp });
 
 export default function LoginPage() {
   usePageMeta({
-    titre: 'Connexion',
-    description: 'Accédez à votre espace DSL Air Cargo : suivi de vos colis, factures et reçus, et solde restant à payer.',
+    titre: tr('Connexion'),
+    description: tr(
+      'Accédez à votre espace DSL Air Cargo : suivi de vos colis, factures et reçus, et solde restant à payer.',
+    ),
   });
   const navigate = useNavigate();
   const { loginWithPassword, loginWithOtp } = useAuth();
@@ -54,7 +58,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { redirectTo } = await loginWithPassword(identifier, password, piege);
-      notify.success('Connexion réussie — bienvenue !');
+      notify.success(tr('Connexion réussie — bienvenue !'));
       navigate(redirectTo);
     } catch (err) {
       fail(err);
@@ -70,7 +74,7 @@ export default function LoginPage() {
     try {
       await apiClient.post('/auth/otp/request', { identifier, site_web: piege });
       setOtpSent(true);
-      notify.info('Code envoyé par WhatsApp/SMS si ce compte existe.');
+      notify.info(tr('Code envoyé par WhatsApp/SMS si ce compte existe.'));
     } catch (err) {
       fail(err);
     } finally {
@@ -85,7 +89,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const { redirectTo } = await loginWithOtp(identifier, otpCode);
-      notify.success('Connexion réussie — bienvenue !');
+      notify.success(tr('Connexion réussie — bienvenue !'));
       navigate(redirectTo);
     } catch (err) {
       fail(err);
@@ -107,6 +111,7 @@ export default function LoginPage() {
 
       {/* overflow-clip (et non hidden) : le focus du champ OTP ne peut pas faire défiler la colonne */}
       <main className="relative flex min-h-screen items-center justify-center overflow-clip px-4 py-10">
+        <BoutonLangue sombre className="absolute right-4 top-4 z-10" />
         <div className="pointer-events-none absolute -top-40 -right-40 h-96 w-96 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 -left-40 h-96 w-96 rounded-full bg-cargo-500/10 blur-3xl lg:hidden" />
 
@@ -122,14 +127,14 @@ export default function LoginPage() {
               <span className="font-editorial text-2xl text-white">DSL Air Cargo</span>
             </div>
 
-            <h1 className="font-editorial text-4xl text-white">Bon retour</h1>
-            <p className="mt-2 text-sm text-slate-400">Connectez-vous à votre espace de gestion.</p>
+            <h1 className="font-editorial text-4xl text-white">{tr('Bon retour')}</h1>
+            <p className="mt-2 text-sm text-slate-400">{tr('Connectez-vous à votre espace de gestion.')}</p>
 
             <div className="mt-8 mb-6 flex rounded-xl bg-night-800 p-1 text-sm font-medium ring-1 ring-inset ring-white/5">
               {(
                 [
-                  ['password', 'Mot de passe', KeyRound],
-                  ['otp', 'Code WhatsApp', MessageCircle],
+                  ['password', tr('Mot de passe'), KeyRound],
+                  ['otp', tr('Code WhatsApp'), MessageCircle],
                 ] as const
               ).map(([key, label, Icon]) => (
                 <button
@@ -161,7 +166,9 @@ export default function LoginPage() {
                   exit={{ opacity: 0, height: 0 }}
                   className="overflow-hidden"
                 >
-                  <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>
+                  <p className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                    {error}
+                  </p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -180,7 +187,7 @@ export default function LoginPage() {
                 >
                   <ChampPiege value={piege} onChange={setPiege} />
                   <Input
-                    label="Téléphone ou email"
+                    label={tr('Téléphone ou email')}
                     type="text"
                     required
                     autoComplete="username"
@@ -190,16 +197,19 @@ export default function LoginPage() {
                       setIdentifier(e.target.value);
                       vMdp.effacer('identifier');
                     }}
-                    placeholder="+224 6XX XX XX XX ou email"
+                    placeholder={tr('+224 6XX XX XX XX ou email')}
                     className="dark:bg-night-800 dark:border-night-600"
                   />
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label htmlFor="login-password" className="block text-sm font-medium text-slate-300">
-                        Mot de passe
+                        {tr('Mot de passe')}
                       </label>
-                      <Link to="/mot-de-passe-oublie" className="inline-block py-1.5 text-xs text-sky-400 hover:underline">
-                        Mot de passe oublié ?
+                      <Link
+                        to="/mot-de-passe-oublie"
+                        className="inline-block py-1.5 text-xs text-sky-400 hover:underline"
+                      >
+                        {tr('Mot de passe oublié ?')}
                       </Link>
                     </div>
                     <Input
@@ -218,7 +228,7 @@ export default function LoginPage() {
                     />
                   </div>
                   <Button type="submit" loading={loading} fullWidth size="lg">
-                    Se connecter
+                    {tr('Se connecter')}
                   </Button>
                 </motion.form>
               ) : (
@@ -234,7 +244,7 @@ export default function LoginPage() {
                 >
                   <ChampPiege value={piege} onChange={setPiege} />
                   <Input
-                    label="Téléphone ou email"
+                    label={tr('Téléphone ou email')}
                     type="text"
                     required
                     autoComplete="username"
@@ -244,25 +254,25 @@ export default function LoginPage() {
                       setIdentifier(e.target.value);
                       vCode.effacer('identifier');
                     }}
-                    placeholder="+224 6XX XX XX XX ou email"
+                    placeholder={tr('+224 6XX XX XX XX ou email')}
                     className="dark:bg-night-800 dark:border-night-600"
                   />
 
                   {!otpSent ? (
-                    <Button
-                      type="button"
-                      onClick={handleRequestOtp}
-                      loading={loading}
-                      fullWidth
-                      size="lg"
-                    >
-                      Recevoir un code par WhatsApp/SMS
+                    <Button type="button" onClick={handleRequestOtp} loading={loading} fullWidth size="lg">
+                      {tr('Recevoir un code par WhatsApp/SMS')}
                     </Button>
                   ) : (
                     <>
                       <OtpInput value={otpCode} onChange={setOtpCode} />
-                      <Button type="submit" loading={loading} disabled={otpCode.length < OTP_LENGTH} fullWidth size="lg">
-                        Valider le code
+                      <Button
+                        type="submit"
+                        loading={loading}
+                        disabled={otpCode.length < OTP_LENGTH}
+                        fullWidth
+                        size="lg"
+                      >
+                        {tr('Valider le code')}
                       </Button>
                       <button
                         type="button"
@@ -270,7 +280,7 @@ export default function LoginPage() {
                         disabled={loading}
                         className="w-full text-sky-400 text-sm hover:underline"
                       >
-                        Renvoyer le code
+                        {tr('Renvoyer le code')}
                       </button>
                     </>
                   )}
@@ -279,17 +289,20 @@ export default function LoginPage() {
             </AnimatePresence>
 
             <p className="mt-8 text-center text-xs text-slate-400">
-              <Link to="/" className="group inline-flex items-center gap-1.5 py-1.5 transition-colors hover:text-slate-300">
+              <Link
+                to="/"
+                className="group inline-flex items-center gap-1.5 py-1.5 transition-colors hover:text-slate-300"
+              >
                 <ArrowLeft size={13} className="transition-transform group-hover:-translate-x-0.5" />
-                Retour à l'accueil
+                {tr("Retour à l'accueil")}
               </Link>
               <span className="mx-2 text-slate-600">·</span>
               <Link to="/conditions-generales" className="inline-block py-1.5 transition-colors hover:text-slate-300">
-                Conditions
+                {tr('Conditions')}
               </Link>
               <span className="mx-2 text-slate-600">·</span>
               <Link to="/confidentialite" className="inline-block py-1.5 transition-colors hover:text-slate-300">
-                Confidentialité
+                {tr('Confidentialité')}
               </Link>
             </p>
           </div>
@@ -308,7 +321,7 @@ function OtpInput({ value, onChange }: { value: string; onChange: (v: string) =>
   return (
     <div>
       <label htmlFor="login-otp" className="mb-1.5 block text-sm font-medium text-slate-300">
-        Code reçu (6 chiffres)
+        {tr('Code reçu (6 chiffres)')}
       </label>
       <div className="relative" onClick={() => inputRef.current?.focus()}>
         <div className="grid grid-cols-6 gap-2">
@@ -365,7 +378,7 @@ const GUANGZHOU = project([113.3, 23.1]);
 const CONAKRY = project([-13.7, 9.5]);
 const ARC = `M${GUANGZHOU.join(',')} Q${(GUANGZHOU[0] + CONAKRY[0]) / 2},${Math.min(GUANGZHOU[1], CONAKRY[1]) - 170} ${CONAKRY.join(',')}`;
 
-const STEPS = ['Réception à Guangzhou', 'Groupage et vol', 'Remise à Madina'];
+const STEPS = [tr('Réception à Guangzhou'), tr('Groupage et vol'), tr('Remise à Madina')];
 
 function BrandPanel() {
   return (
@@ -380,7 +393,10 @@ function BrandPanel() {
         transition={{ scale: { duration: 14, ease: 'easeOut' }, opacity: { duration: 1.6 } }}
         className="absolute inset-0 h-full w-full object-cover"
       />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-night-950/70 via-night-950/40 to-night-950/95" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-b from-night-950/70 via-night-950/40 to-night-950/95"
+      />
 
       <motion.div
         initial={{ opacity: 0, y: -8 }}
@@ -444,7 +460,14 @@ function BrandPanel() {
               <animate attributeName="r" values="5;22" dur="2.4s" repeatCount="indefinite" />
               <animate attributeName="opacity" values="0.9;0" dur="2.4s" repeatCount="indefinite" />
             </circle>
-            <text x={p[0] + dx} y={p[1] + 5} textAnchor={anchor} fill="rgba(226,232,240,0.85)" fontSize="17" fontFamily="inherit">
+            <text
+              x={p[0] + dx}
+              y={p[1] + 5}
+              textAnchor={anchor}
+              fill="rgba(226,232,240,0.85)"
+              fontSize="17"
+              fontFamily="inherit"
+            >
               {label}
             </text>
           </g>
@@ -454,7 +477,17 @@ function BrandPanel() {
         <g opacity="0">
           <animate attributeName="opacity" values="0;1" begin="2.6s" dur="0.4s" fill="freeze" />
           <g>
-            <animateMotion dur="6s" begin="2.6s" repeatCount="indefinite" rotate="auto" path={ARC} keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1" />
+            <animateMotion
+              dur="6s"
+              begin="2.6s"
+              repeatCount="indefinite"
+              rotate="auto"
+              path={ARC}
+              keyPoints="0;1"
+              keyTimes="0;1"
+              calcMode="spline"
+              keySplines="0.45 0 0.55 1"
+            />
             <path d="M14 0 L-8 -9 L-4 0 L-8 9 Z" fill="#fff" />
           </g>
         </g>
@@ -467,7 +500,7 @@ function BrandPanel() {
           transition={{ duration: 0.9, ease: EASE_OUT, delay: 0.3 }}
           className="max-w-md font-editorial text-5xl leading-[1.05] text-cream"
         >
-          Chaque colis, de Guangzhou à Madina.
+          {tr('Chaque colis, de Guangzhou à Madina.')}
         </motion.p>
         <ol className="mt-8 flex gap-6">
           {STEPS.map((step, i) => (

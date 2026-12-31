@@ -6,6 +6,8 @@ import { normalizePhone } from '../modules/auth/auth.service';
 import { changePasswordSchema } from '../modules/auth/auth.schema';
 import { parseSender, sendEmail } from '../lib/email';
 import { env } from '../config/env';
+import { cleProforma, lireCleProforma } from '../modules/corridors/proformaColis';
+import { lignesDesColis } from '../modules/corridors/facturationLot';
 import type { Paiement } from '@prisma/client';
 
 describe('Montant en toutes lettres (reçus)', () => {
@@ -165,5 +167,31 @@ describe('Liens envoyés aux clients : toujours en https', () => {
     expect(versHttps('http://www.dslcargo.com')).toBe('https://www.dslcargo.com');
     expect(versHttps('HTTP://dslcargo.com/document/x')).toBe('https://dslcargo.com/document/x');
     expect(versHttps('https://saasdslpro.vercel.app')).toBe('https://saasdslpro.vercel.app');
+  });
+});
+
+describe('Proforma des colis reçus', () => {
+  it('le lien signé porte le client, le corridor et la voie', () => {
+    const cle = { clientId: '3f2c1a5e-0000-4000-8000-000000000001', corridor: 'EU', transport: 'MARITIME' } as const;
+    const lu = verifyDocumentToken(signDocumentToken('pcolis', cleProforma(cle)));
+    expect(lu?.type).toBe('pcolis');
+    expect(lireCleProforma(lu!.id)).toEqual(cle);
+  });
+
+  it('annonce les mêmes lignes que la future facture, livraison comprise', () => {
+    const colis = {
+      transport: 'MARITIME',
+      trackingId: 'MAR-1',
+      volumeFactureM3: 1.25,
+      nombrePieces: 3,
+      description: 'Tissus',
+      poidsReelKg: 0,
+      montantEstime: 462.5,
+    } as unknown as Parameters<typeof lignesDesColis>[0][number];
+    const lignes = lignesDesColis([colis, { ...colis, trackingId: 'MAR-2' }], { nom: 'Chine - Europe', fraisLivraison: 15 });
+    expect(lignes).toHaveLength(3);
+    expect(lignes[0]).toMatchObject({ quantite: 1, prixUnitaire: 462.5 });
+    expect(lignes[0].libelle).toContain('dédouanement inclus · MAR-1 · 1,25 m³ · 3 pièces');
+    expect(lignes[2]).toMatchObject({ quantite: 2, prixUnitaire: 15 });
   });
 });

@@ -1,3 +1,4 @@
+import { LOCALE } from '@/lib/i18n';
 import { Colis, dateReceptionEffective } from './colis.api';
 
 // Classement des colis par mois de réception effective (date saisie à la réception, sinon date
@@ -21,7 +22,7 @@ export function cleMois(iso: string): string {
 
 export function libelleMois(cle: string): string {
   const [annee, mois] = cle.split('-').map(Number);
-  const texte = new Date(annee, mois - 1, 1).toLocaleDateString('fr-FR', {
+  const texte = new Date(annee, mois - 1, 1).toLocaleDateString(LOCALE, {
     month: 'long',
     year: 'numeric',
   });

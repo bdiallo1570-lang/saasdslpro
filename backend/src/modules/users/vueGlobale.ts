@@ -1,3 +1,4 @@
+import { tr } from '@/lib/langue';
 import type { CorridorCode, Currency, ModeTransport } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 
@@ -310,7 +311,7 @@ export async function getVueGlobale(periode: Periode, devise: DeviseAffichage) {
     const converti = enAffichage(local, DEVISES[code]);
     return {
       code,
-      nom: NOMS[code],
+      nom: tr(NOMS[code]),
       devise: DEVISES[code],
       etats: synthese(local),
       converti: converti ? synthese(converti) : null,

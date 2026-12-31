@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { listAllClients, ClientListItem } from '../clients.api';
@@ -14,7 +15,7 @@ const listItem = {
   show: { opacity: 1, y: 0, transition: { duration: 0.25, ease: 'easeOut' } },
 };
 
-const CORRIDOR_TOUS = 'Tous les corridors';
+const CORRIDOR_TOUS = tr('Tous les corridors');
 
 // Liste complète des clients avec nombre de colis associés — accessible à Admin, Agent Chine
 // et Agent Guinée. Recherche par nom + filtre par corridor (un seul corridor actif aujourd'hui,
@@ -39,10 +40,7 @@ export default function ClientsListPage() {
     refresh();
   }, [refresh]);
 
-  const corridors = useMemo(
-    () => [CORRIDOR_TOUS, ...Array.from(new Set(clients.map((c) => c.corridor)))],
-    [clients],
-  );
+  const corridors = useMemo(() => [CORRIDOR_TOUS, ...Array.from(new Set(clients.map((c) => c.corridor)))], [clients]);
 
   const filteredClients = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,14 +54,16 @@ export default function ClientsListPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Clients"
-        description="Cliquez sur un client pour voir ses colis, encaisser, le relancer ou modifier ses informations."
+        title={tr('Clients')}
+        description={tr(
+          'Cliquez sur un client pour voir ses colis, encaisser, le relancer ou modifier ses informations.',
+        )}
       />
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700 space-y-3">
           <h2 className="font-medium text-night-800 dark:text-slate-100">
-            Clients ({filteredClients.length})
+            {trx('Clients ({0})', filteredClients.length)}
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2">
@@ -71,7 +71,7 @@ export default function ClientsListPage() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Rechercher par nom ou code client..."
+                placeholder={tr('Rechercher par nom ou code client...')}
               />
             </div>
             <Select value={corridorFiltre} onChange={(e) => setCorridorFiltre(e.target.value)}>
@@ -85,22 +85,22 @@ export default function ClientsListPage() {
         </div>
 
         {loading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : filteredClients.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
             {query.trim() || corridorFiltre !== CORRIDOR_TOUS
-              ? 'Aucun client ne correspond à ces critères.'
-              : 'Aucun client enregistré pour le moment.'}
+              ? tr('Aucun client ne correspond à ces critères.')
+              : tr('Aucun client enregistré pour le moment.')}
           </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-night-700">
-                  <th className="px-5 py-3 font-medium">Client</th>
-                  <th className="px-3 py-3 font-medium">Téléphone</th>
-                  <th className="px-3 py-3 font-medium">Corridor</th>
-                  <th className="px-5 py-3 font-medium text-right">Colis</th>
+                  <th className="px-5 py-3 font-medium">{tr('Client')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Téléphone')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Corridor')}</th>
+                  <th className="px-5 py-3 font-medium text-right">{tr('Colis')}</th>
                 </tr>
               </thead>
               <motion.tbody variants={listContainer} initial="hidden" animate="show">
@@ -132,11 +132,7 @@ export default function ClientsListPage() {
         )}
       </Card>
 
-      <ClientActionsModal
-        clientId={selectedClientId}
-        onClose={() => setSelectedClientId(null)}
-        onUpdated={refresh}
-      />
+      <ClientActionsModal clientId={selectedClientId} onClose={() => setSelectedClientId(null)} onUpdated={refresh} />
     </AppShell>
   );
 }

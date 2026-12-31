@@ -1,3 +1,4 @@
+import { LOCALE, tr } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Download, FileText, Receipt } from 'lucide-react';
@@ -37,7 +38,7 @@ interface MesDocumentsData {
 }
 
 const dateFr = (d: string) =>
-  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Portail client : ses factures et reçus, téléchargeables en un geste (même route publique signée
 // que les liens envoyés sur WhatsApp).
@@ -59,23 +60,23 @@ export function MesDocuments() {
     <Card className="p-6">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-night-900 dark:text-slate-100">Mes factures et reçus</h2>
+          <h2 className="text-lg font-semibold text-night-900 dark:text-slate-100">{tr('Mes factures et reçus')}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {data?.client ? `${data.client.nom} · ${data.client.code}` : 'Téléchargez vos documents à tout moment.'}
+            {data?.client ? `${data.client.nom} · ${data.client.code}` : tr('Téléchargez vos documents à tout moment.')}
           </p>
         </div>
         {data && data.factures.length > 0 && (
           <div className="text-right">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Reste à payer</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Reste à payer')}</p>
             <p className={`text-lg font-bold tabular-nums ${resteTotal > 0 ? 'text-red-500' : 'text-emerald-500'}`}>
-              {resteTotal > 0 ? `${formatNumber(resteTotal)} GNF` : 'Tout est réglé'}
+              {resteTotal > 0 ? `${formatNumber(resteTotal)} GNF` : tr('Tout est réglé')}
             </p>
           </div>
         )}
       </div>
 
       {failed && (
-        <p className="text-sm text-red-500">Impossible de charger vos documents. Réessayez dans un instant.</p>
+        <p className="text-sm text-red-500">{tr('Impossible de charger vos documents. Réessayez dans un instant.')}</p>
       )}
       {!data && !failed && (
         <div className="space-y-2">
@@ -86,7 +87,9 @@ export function MesDocuments() {
       )}
       {data && !data.client && (
         <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500 dark:bg-night-700 dark:text-slate-400">
-          Votre compte n'est pas encore relié à votre fiche client. Contactez DSL Air Cargo sur WhatsApp pour l'activer.
+          {tr(
+            "Votre compte n'est pas encore relié à votre fiche client. Contactez DSL Air Cargo sur WhatsApp pour l'activer.",
+          )}
         </p>
       )}
 
@@ -94,8 +97,8 @@ export function MesDocuments() {
         <>
           <Tabs
             tabs={[
-              { key: 'factures', label: `Factures (${data.factures.length})` },
-              { key: 'recus', label: `Reçus (${data.recus.length})` },
+              { key: 'factures', label: tr('Factures ({0})', data.factures.length) },
+              { key: 'recus', label: tr('Reçus ({0})', data.recus.length) },
             ]}
             active={tab}
             onChange={setTab}
@@ -103,7 +106,7 @@ export function MesDocuments() {
           <div className="mt-3 space-y-2">
             {tab === 'factures' &&
               (data.factures.length === 0 ? (
-                <Vide texte="Aucune facture pour le moment." />
+                <Vide texte={tr('Aucune facture pour le moment.')} />
               ) : (
                 data.factures.map((f, i) => (
                   <Ligne
@@ -111,11 +114,18 @@ export function MesDocuments() {
                     index={i}
                     icon={<FileText size={17} />}
                     titre={f.numero}
-                    detail={`${f.destination ? `${f.destination} · ` : ''}${dateFr(f.date)} · ${f.colis} colis · ${formatNumber(f.montant)} ${f.devise}`}
+                    detail={tr(
+                      '{0}{1} · {2} colis · {3} {4}',
+                      f.destination ? `${f.destination} · ` : '',
+                      dateFr(f.date),
+                      f.colis,
+                      formatNumber(f.montant),
+                      f.devise,
+                    )}
                     statut={
                       f.reste > 0
-                        ? { texte: `Reste ${formatNumber(f.reste)} ${f.devise}`, ok: false }
-                        : { texte: 'Payée', ok: true }
+                        ? { texte: tr('Reste {0} {1}', formatNumber(f.reste), f.devise), ok: false }
+                        : { texte: tr('Payée'), ok: true }
                     }
                     token={f.token}
                   />
@@ -123,7 +133,7 @@ export function MesDocuments() {
               ))}
             {tab === 'recus' &&
               (data.recus.length === 0 ? (
-                <Vide texte="Aucun paiement enregistré pour le moment." />
+                <Vide texte={tr('Aucun paiement enregistré pour le moment.')} />
               ) : (
                 data.recus.map((r, i) => (
                   <Ligne
@@ -131,7 +141,7 @@ export function MesDocuments() {
                     index={i}
                     icon={<Receipt size={17} />}
                     titre={`${formatNumber(r.montant)} ${r.devise}`}
-                    detail={`${dateFr(r.date)} · Reçu ${r.numero} · Facture ${r.factureNumero}`}
+                    detail={tr('{0} · Reçu {1} · Facture {2}', dateFr(r.date), r.numero, r.factureNumero)}
                     token={r.token}
                   />
                 ))
@@ -192,7 +202,7 @@ function Ligne({
       <a
         href={publicPdfUrl(token, true)}
         className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-night-900 transition-colors hover:bg-slate-200 dark:bg-night-700 dark:text-slate-100 dark:hover:bg-night-600"
-        aria-label={`Télécharger ${titre}`}
+        aria-label={tr('Télécharger {0}', titre)}
       >
         <Download size={14} />
         <span className="hidden sm:inline">PDF</span>

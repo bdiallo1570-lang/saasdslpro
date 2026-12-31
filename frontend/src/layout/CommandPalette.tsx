@@ -1,8 +1,9 @@
+import { changerLangue, langue, tr, trx } from '@/lib/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import Fuse from 'fuse.js';
-import { Search, CornerDownLeft, Plus, SunMoon, LogOut, Globe, ArrowRight } from 'lucide-react';
+import { Languages, Search, CornerDownLeft, Plus, SunMoon, LogOut, Globe, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { ROLE_NAMES } from '@/lib/roles';
@@ -14,7 +15,7 @@ import { onCommandPaletteOpen, openNewColis } from './commandEvents';
 interface Command {
   id: string;
   label: string;
-  section: 'Aller à' | 'Actions';
+  section: string;
   hint?: string;
   keywords?: string[];
   icon: React.ReactNode;
@@ -77,10 +78,10 @@ export function CommandPalette() {
       // Pages de l'onglet Maritime : « · Maritime » (la Guinée a aussi une « Réception (Chine) » aérienne)
       label: [
         item.label,
-        ...(item.voie === 'MARITIME' && !/maritime/i.test(item.label) ? ['Maritime'] : []),
+        ...(item.voie === 'MARITIME' && !/maritime/i.test(item.label) ? [tr('Maritime')] : []),
         ...(item.espace && item.espace !== 'GN' && item.espace !== 'GLOBAL' ? [espaceInfo(item.espace).label] : []),
       ].join(' · '),
-      section: 'Aller à',
+      section: tr('Aller à'),
       hint: item.group,
       keywords: item.keywords,
       icon: <NavIcon icon={item.icon} className="h-4 w-4" />,
@@ -90,9 +91,9 @@ export function CommandPalette() {
     if (user.role === ROLE_NAMES.ADMIN || user.role === ROLE_NAMES.AGENT_CHINE) {
       actions.push({
         id: 'new-colis',
-        label: 'Enregistrer un nouveau colis',
-        section: 'Actions',
-        keywords: ['ajouter', 'créer', 'réception', 'colis'],
+        label: tr('Enregistrer un nouveau colis'),
+        section: tr('Actions'),
+        keywords: ['ajouter', 'créer', 'réception', 'colis', 'add', 'create', 'parcel'],
         icon: <Plus className="h-4 w-4" />,
         run: close(openNewColis),
       });
@@ -100,25 +101,33 @@ export function CommandPalette() {
     actions.push(
       {
         id: 'theme',
-        label: theme === 'dark' ? 'Passer en mode clair' : 'Passer en mode sombre',
-        section: 'Actions',
-        keywords: ['thème', 'couleur', 'nuit', 'jour'],
+        label: theme === 'dark' ? tr('Passer en mode clair') : tr('Passer en mode sombre'),
+        section: tr('Actions'),
+        keywords: ['thème', 'couleur', 'nuit', 'jour', 'theme', 'dark', 'light'],
         icon: <SunMoon className="h-4 w-4" />,
         run: close(toggleTheme),
       },
       {
+        id: 'langue',
+        label: langue === 'en' ? 'Passer le site en français' : 'Switch to English',
+        section: tr('Actions'),
+        keywords: ['langue', 'français', 'anglais', 'language', 'english', 'french'],
+        icon: <Languages className="h-4 w-4" />,
+        run: close(() => changerLangue(langue === 'en' ? 'fr' : 'en')),
+      },
+      {
         id: 'site',
-        label: 'Ouvrir le site public',
-        section: 'Actions',
-        keywords: ['landing', 'accueil', 'vitrine', 'maritime'],
+        label: tr('Ouvrir le site public'),
+        section: tr('Actions'),
+        keywords: ['landing', 'accueil', 'vitrine', 'maritime', 'home', 'website'],
         icon: <Globe className="h-4 w-4" />,
         run: close(() => navigate('/')),
       },
       {
         id: 'logout',
-        label: 'Se déconnecter',
-        section: 'Actions',
-        keywords: ['quitter', 'sortir'],
+        label: tr('Se déconnecter'),
+        section: tr('Actions'),
+        keywords: ['quitter', 'sortir', 'log out', 'sign out'],
         icon: <LogOut className="h-4 w-4" />,
         run: close(async () => {
           await logout();
@@ -171,7 +180,7 @@ export function CommandPalette() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="Palette de commandes"
+            aria-label={tr('Palette de commandes')}
             initial={{ opacity: 0, y: -16, scale: 0.97, filter: 'blur(8px)' }}
             animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, y: -8, scale: 0.98, filter: 'blur(4px)' }}
@@ -186,17 +195,19 @@ export function CommandPalette() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={onInputKey}
-                placeholder="Rechercher une page ou une action…"
+                placeholder={tr('Rechercher une page ou une action…')}
                 className="h-14 flex-1 bg-transparent text-[15px] text-night-900 outline-none placeholder:text-slate-400 dark:text-slate-100"
               />
               <kbd className="rounded-md border border-slate-200 px-1.5 py-0.5 font-label text-[10px] text-slate-400 dark:border-night-600">
-                Échap
+                {tr('Échap')}
               </kbd>
             </div>
 
             <div ref={listRef} className="max-h-[52vh] overflow-y-auto p-2">
               {results.length === 0 && (
-                <p className="px-3 py-10 text-center text-sm text-slate-400">Aucun résultat pour « {query} »</p>
+                <p className="px-3 py-10 text-center text-sm text-slate-400">
+                  {trx('Aucun résultat pour « {0} »', query)}
+                </p>
               )}
               {results.map((cmd, i) => {
                 const showSection = i === 0 || cmd.section !== results[i - 1].section;
@@ -238,7 +249,7 @@ export function CommandPalette() {
                         <span className="relative text-xs text-slate-500 dark:text-slate-400">{cmd.hint}</span>
                       )}
                       <span className={`relative transition-opacity ${active ? 'opacity-100' : 'opacity-0'}`}>
-                        {cmd.section === 'Aller à' ? (
+                        {cmd.section === tr('Aller à') ? (
                           <ArrowRight className="h-4 w-4 text-slate-400" />
                         ) : (
                           <CornerDownLeft className="h-4 w-4 text-slate-400" />
@@ -253,10 +264,10 @@ export function CommandPalette() {
             <div className="flex items-center gap-4 border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-400 dark:border-night-700">
               <span className="flex items-center gap-1.5">
                 <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd> naviguer
+                <Kbd>↓</Kbd> {tr('naviguer')}
               </span>
               <span className="flex items-center gap-1.5">
-                <Kbd>↵</Kbd> ouvrir
+                <Kbd>↵</Kbd> {tr('ouvrir')}
               </span>
               <span className="ml-auto">DSL Air Cargo</span>
             </div>

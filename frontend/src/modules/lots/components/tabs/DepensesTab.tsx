@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback, useMemo, FormEvent } from 'react';
 import Papa from 'papaparse';
 import {
@@ -30,9 +31,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 // Mêmes règles que le serveur (backend depenseLot.schema.ts)
 const schemaDepense = z.object({
-  libelle: z.string().trim().min(2, 'Le libellé est requis.'),
-  montant: nombrePositif('Le montant doit être supérieur à 0.'),
-  dateDepense: z.string().min(1, 'La date de la dépense est requise.'),
+  libelle: z.string().trim().min(2, tr('Le libellé est requis.')),
+  montant: nombrePositif(tr('Le montant doit être supérieur à 0.')),
+  dateDepense: z.string().min(1, tr('La date de la dépense est requise.')),
 });
 
 interface DepensesTabProps {
@@ -113,7 +114,7 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
         beneficiaire: beneficiaire || undefined,
         referenceRecu: referenceRecu || undefined,
       });
-      notify.success('Dépense enregistrée.');
+      notify.success(tr('Dépense enregistrée.'));
       setModalOpen(false);
       resetForm();
       await refresh();
@@ -126,12 +127,12 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
 
   function handleExportCsv() {
     const rows = depenses.map((d) => ({
-      Date: new Date(d.dateDepense).toLocaleDateString('fr-FR'),
-      Catégorie: libelleCategorie(d.categorie, devise),
-      Libellé: d.libelle,
-      Bénéficiaire: d.beneficiaire ?? '',
-      'Montant saisi': `${d.montant} ${d.currency}`,
-      'Équivalent GNF': Math.round(Number(d.montantGnf)),
+      [tr('Date')]: new Date(d.dateDepense).toLocaleDateString(LOCALE),
+      [tr('Catégorie')]: libelleCategorie(d.categorie, devise),
+      [tr('Libellé')]: d.libelle,
+      [tr('Bénéficiaire')]: d.beneficiaire ?? '',
+      [tr('Montant saisi')]: `${d.montant} ${d.currency}`,
+      [tr('Équivalent GNF')]: Math.round(Number(d.montantGnf)),
     }));
     const csv = Papa.unparse(rows);
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
@@ -147,14 +148,14 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <Button variant="cargo" onClick={() => setModalOpen(true)}>
-          + Nouvelle dépense
+          {tr('+ Nouvelle dépense')}
         </Button>
         <div className="flex gap-2">
           <Select
             value={filtreCategorie}
             onChange={(e) => setFiltreCategorie(e.target.value as CategorieDepenseLot | '')}
           >
-            <option value="">Toutes catégories</option>
+            <option value="">{tr('Toutes catégories')}</option>
             {categories.map((c) => (
               <option key={c} value={c}>
                 {libelleCategorie(c, devise)}
@@ -162,7 +163,7 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
             ))}
           </Select>
           <Button variant="secondary" onClick={handleExportCsv} disabled={depenses.length === 0}>
-            Exporter CSV
+            {tr('Exporter CSV')}
           </Button>
         </div>
       </div>
@@ -182,30 +183,30 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-          <h2 className="font-medium text-night-800 dark:text-slate-100">Dépenses ({depenses.length})</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100">{trx('Dépenses ({0})', depenses.length)}</h2>
         </div>
         {loading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : depenses.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Aucune dépense pour le moment.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Aucune dépense pour le moment.')}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-night-700">
-                  <th className="px-5 py-3 font-medium">Date</th>
-                  <th className="px-3 py-3 font-medium">Catégorie</th>
-                  <th className="px-3 py-3 font-medium">Libellé</th>
-                  <th className="px-3 py-3 font-medium">Bénéficiaire</th>
-                  <th className="px-3 py-3 font-medium text-right">Montant</th>
-                  {devise === 'GNF' && <th className="px-5 py-3 font-medium text-right">Équivalent GNF</th>}
+                  <th className="px-5 py-3 font-medium">{tr('Date')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Catégorie')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Libellé')}</th>
+                  <th className="px-3 py-3 font-medium">{tr('Bénéficiaire')}</th>
+                  <th className="px-3 py-3 font-medium text-right">{tr('Montant')}</th>
+                  {devise === 'GNF' && <th className="px-5 py-3 font-medium text-right">{tr('Équivalent GNF')}</th>}
                 </tr>
               </thead>
               <tbody>
                 {depenses.map((d) => (
                   <tr key={d.id} className="border-b border-slate-100 dark:border-night-700 last:border-0">
                     <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
-                      {new Date(d.dateDepense).toLocaleDateString('fr-FR')}
+                      {new Date(d.dateDepense).toLocaleDateString(LOCALE)}
                     </td>
                     <td className="px-3 py-3 text-night-800 dark:text-slate-100">
                       {libelleCategorie(d.categorie, devise)}
@@ -228,10 +229,15 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
         )}
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Nouvelle dépense" maxWidthClassName="max-w-md">
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={tr('Nouvelle dépense')}
+        maxWidthClassName="max-w-md"
+      >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Select
-            label="Catégorie"
+            label={tr('Catégorie')}
             value={categorie}
             onChange={(e) => setCategorie(e.target.value as CategorieDepenseLot)}
           >
@@ -242,7 +248,7 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
             ))}
           </Select>
           <Input
-            label="Libellé"
+            label={tr('Libellé')}
             type="text"
             required
             value={libelle}
@@ -254,7 +260,7 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
           />
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="Montant"
+              label={tr('Montant')}
               type="number"
               inputMode="numeric"
               min="0.01"
@@ -267,14 +273,14 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
                 v.effacer('montant');
               }}
             />
-            <Select label="Devise" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            <Select label={tr('Devise')} value={currency} onChange={(e) => setCurrency(e.target.value)}>
               <option value={devise}>{devise}</option>
             </Select>
           </div>
           {currency !== 'GNF' && (
             <div>
               <Input
-                label="Taux vers GNF"
+                label={tr('Taux vers GNF')}
                 type="number"
                 inputMode="numeric"
                 min="0.000001"
@@ -291,7 +297,7 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
             </div>
           )}
           <Input
-            label="Date"
+            label={tr('Date')}
             type="date"
             required
             value={dateDepense}
@@ -302,19 +308,19 @@ export function DepensesTab({ lotId, lotNumber, devise = 'GNF' }: DepensesTabPro
             }}
           />
           <Input
-            label="Bénéficiaire (optionnel)"
+            label={tr('Bénéficiaire (optionnel)')}
             type="text"
             value={beneficiaire}
             onChange={(e) => setBeneficiaire(e.target.value)}
           />
           <Input
-            label="N° reçu (optionnel)"
+            label={tr('N° reçu (optionnel)')}
             type="text"
             value={referenceRecu}
             onChange={(e) => setReferenceRecu(e.target.value)}
           />
           <Button type="submit" variant="cargo" fullWidth size="lg" loading={submitting}>
-            Enregistrer
+            {tr('Enregistrer')}
           </Button>
         </form>
       </Modal>

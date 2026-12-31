@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { AFRICA, ASIA, ISLANDS, LonLat, Traversee, cheminLisse, creerProjection, polygone } from './seaMap';
 
 // Traversées maritimes des corridors Europe, États-Unis et Canada, pour la scène animée de la page
@@ -227,22 +228,23 @@ export const TRAVERSEE_EU: Traversee = {
   paralleles: [0, 20, 40],
   route: cheminLisse(ROUTE_EUROPE, carteEurope.project),
   escales: [
-    { id: 'gz', label: 'Port de Nansha', detail: 'Guangzhou · chargement du conteneur', lonLat: [113.6, 22.6] },
-    { id: 'sg', label: 'Détroit de Malacca', detail: 'Singapour', lonLat: [103.6, 1.1] },
-    { id: 'aden', label: 'Golfe d’Aden', detail: 'Entrée de la mer Rouge', lonLat: [43.4, 12.6] },
-    { id: 'suez', label: 'Canal de Suez', detail: 'Passage vers la Méditerranée', lonLat: [32.6, 29.9] },
-    { id: 'gib', label: 'Détroit de Gibraltar', detail: 'Sortie vers l’Atlantique', lonLat: [-5.6, 35.95] },
-    { id: 'anv', label: 'Port d’Anvers', detail: 'Déchargement · dédouanement', lonLat: [4.4, 51.25] },
+    { id: 'gz', label: tr('Port de Nansha'), detail: tr('Guangzhou · chargement du conteneur'), lonLat: [113.6, 22.6] },
+    { id: 'sg', label: tr('Détroit de Malacca'), detail: tr('Singapour'), lonLat: [103.6, 1.1] },
+    { id: 'aden', label: tr('Golfe d’Aden'), detail: tr('Entrée de la mer Rouge'), lonLat: [43.4, 12.6] },
+    { id: 'suez', label: tr('Canal de Suez'), detail: tr('Passage vers la Méditerranée'), lonLat: [32.6, 29.9] },
+    { id: 'gib', label: tr('Détroit de Gibraltar'), detail: tr('Sortie vers l’Atlantique'), lonLat: [-5.6, 35.95] },
+    { id: 'anv', label: tr('Port d’Anvers'), detail: tr('Déchargement · dédouanement'), lonLat: [4.4, 51.25] },
   ],
-  depart: { titre: 'GUANGZHOU', sous: 'Chine', align: 'end' },
-  arrivee: { titre: 'ANVERS', sous: 'Belgique', align: 'start' },
+  depart: { titre: 'GUANGZHOU', sous: tr('Chine'), align: 'end' },
+  arrivee: { titre: tr('ANVERS'), sous: tr('Belgique'), align: 'start' },
   jours: 40,
-  libelleDuree: '5 à 6 semaines',
-  texte:
+  libelleDuree: tr('5 à 6 semaines'),
+  texte: tr(
     'Meubles, machines, stock de boutique : quand le kilo coûte trop cher, le conteneur prend le relais. Facturé au mètre cube, de Guangzhou jusqu’au port d’Anvers, puis livré chez vous.',
-  arriveeTitre: 'Arrivé à Anvers',
-  arriveeDetail: 'Dédouanement, puis livraison à domicile',
-  description: 'Route maritime de Guangzhou à Anvers par le canal de Suez et Gibraltar',
+  ),
+  arriveeTitre: tr('Arrivé à Anvers'),
+  arriveeDetail: tr('Dédouanement, puis livraison à domicile'),
+  description: tr('Route maritime de Guangzhou à Anvers par le canal de Suez et Gibraltar'),
   coinArrivee: 'haut-droite',
 };
 
@@ -545,13 +547,18 @@ const PACIFIQUE_PANAMA: LonLat[] = [
 ];
 
 const ESCALES_PACIFIQUE = [
-  { id: 'gz', label: 'Port de Nansha', detail: 'Guangzhou · chargement du conteneur', lonLat: [113.6, 22.6] as LonLat },
-  { id: 'pac', label: 'Océan Pacifique', detail: 'Traversée vers l’Amérique', lonLat: [180, 20] as LonLat },
-  { id: 'pan', label: 'Canal de Panama', detail: 'Passage vers l’Atlantique', lonLat: [280.1, 9.4] as LonLat },
+  {
+    id: 'gz',
+    label: tr('Port de Nansha'),
+    detail: tr('Guangzhou · chargement du conteneur'),
+    lonLat: [113.6, 22.6] as LonLat,
+  },
+  { id: 'pac', label: tr('Océan Pacifique'), detail: tr('Traversée vers l’Amérique'), lonLat: [180, 20] as LonLat },
+  { id: 'pan', label: tr('Canal de Panama'), detail: tr('Passage vers l’Atlantique'), lonLat: [280.1, 9.4] as LonLat },
   {
     id: 'car',
-    label: 'Mer des Caraïbes',
-    detail: 'Passage du Vent, entre Cuba et Haïti',
+    label: tr('Mer des Caraïbes'),
+    detail: tr('Passage du Vent, entre Cuba et Haïti'),
     lonLat: [286.1, 19.6] as LonLat,
   },
 ];
@@ -576,18 +583,19 @@ export const TRAVERSEE_US: Traversee = {
   ),
   escales: [
     ...ESCALES_PACIFIQUE,
-    { id: 'atl', label: 'Côte Est', detail: 'Remontée de l’Atlantique', lonLat: [288.3, 32] },
-    { id: 'ny', label: 'Port de New York', detail: 'Déchargement · dédouanement', lonLat: [286, 40.6] },
+    { id: 'atl', label: tr('Côte Est'), detail: tr('Remontée de l’Atlantique'), lonLat: [288.3, 32] },
+    { id: 'ny', label: tr('Port de New York'), detail: tr('Déchargement · dédouanement'), lonLat: [286, 40.6] },
   ],
-  depart: { titre: 'GUANGZHOU', sous: 'Chine', align: 'start' },
-  arrivee: { titre: 'NEW YORK', sous: 'États-Unis', align: 'end' },
+  depart: { titre: 'GUANGZHOU', sous: tr('Chine'), align: 'start' },
+  arrivee: { titre: 'NEW YORK', sous: tr('États-Unis'), align: 'end' },
   jours: 40,
-  libelleDuree: '5 à 6 semaines',
-  texte:
+  libelleDuree: tr('5 à 6 semaines'),
+  texte: tr(
     'Meubles, machines, stock de boutique : quand le kilo coûte trop cher, le conteneur prend le relais. Facturé au mètre cube, de Guangzhou jusqu’au port de New York, puis livré chez vous.',
-  arriveeTitre: 'Arrivé à New York',
-  arriveeDetail: 'Dédouanement, puis livraison à domicile',
-  description: 'Route maritime de Guangzhou à New York par le Pacifique et le canal de Panama',
+  ),
+  arriveeTitre: tr('Arrivé à New York'),
+  arriveeDetail: tr('Dédouanement, puis livraison à domicile'),
+  description: tr('Route maritime de Guangzhou à New York par le Pacifique et le canal de Panama'),
   coinArrivee: 'haut-gauche',
 };
 
@@ -618,18 +626,19 @@ export const TRAVERSEE_CA: Traversee = {
   ),
   escales: [
     ...ESCALES_PACIFIQUE,
-    { id: 'stl', label: 'Golfe du Saint-Laurent', detail: 'Remontée du fleuve', lonLat: [296.5, 49.5] },
-    { id: 'mtl', label: 'Port de Montréal', detail: 'Déchargement · dédouanement', lonLat: [286.5, 45.53] },
+    { id: 'stl', label: tr('Golfe du Saint-Laurent'), detail: tr('Remontée du fleuve'), lonLat: [296.5, 49.5] },
+    { id: 'mtl', label: tr('Port de Montréal'), detail: tr('Déchargement · dédouanement'), lonLat: [286.5, 45.53] },
   ],
-  depart: { titre: 'GUANGZHOU', sous: 'Chine', align: 'start' },
-  arrivee: { titre: 'MONTRÉAL', sous: 'Canada', align: 'end' },
+  depart: { titre: 'GUANGZHOU', sous: tr('Chine'), align: 'start' },
+  arrivee: { titre: tr('MONTRÉAL'), sous: tr('Canada'), align: 'end' },
   jours: 45,
-  libelleDuree: '6 à 7 semaines',
-  texte:
+  libelleDuree: tr('6 à 7 semaines'),
+  texte: tr(
     'Meubles, machines, stock de boutique : quand le kilo coûte trop cher, le conteneur prend le relais. Facturé au mètre cube, de Guangzhou jusqu’au port de Montréal, puis livré chez vous.',
-  arriveeTitre: 'Arrivé à Montréal',
-  arriveeDetail: 'Dédouanement, puis livraison à domicile',
-  description: 'Route maritime de Guangzhou à Montréal par le canal de Panama et le Saint-Laurent',
+  ),
+  arriveeTitre: tr('Arrivé à Montréal'),
+  arriveeDetail: tr('Dédouanement, puis livraison à domicile'),
+  description: tr('Route maritime de Guangzhou à Montréal par le canal de Panama et le Saint-Laurent'),
   coinArrivee: 'haut-gauche',
 };
 

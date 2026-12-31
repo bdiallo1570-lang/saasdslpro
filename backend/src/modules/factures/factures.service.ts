@@ -1,4 +1,3 @@
-import { Prisma } from '@prisma/client';
 import { prisma, TxClient } from '@/lib/prisma';
 import { nextSequenceNumber } from '@/lib/sequence';
 import { resolveRateForFacture } from '@/lib/exchangeRate';
@@ -24,6 +23,11 @@ export async function createFacture(clientId: string, colisIds: string[]) {
       throw new FactureError(
         'Certains colis sont introuvables, déjà facturés, ou n\'appartiennent pas à ce client.',
       );
+    }
+
+    // Les colis maritimes et ceux des autres corridors ont leurs propres factures (USD, EUR, CAD)
+    if (colis.some((c) => c.corridor !== 'GN' || c.transport === 'MARITIME')) {
+      throw new FactureError('Seuls les colis aériens de la Guinée se facturent ici.');
     }
 
     const currency = colis[0].currency;
@@ -85,6 +89,9 @@ export async function ensureFactureForColis(colisId: string, tx: TxClient) {
   if (colis.transport === 'MARITIME') {
     throw new FactureError('Ce colis est maritime : il est facturé à l’arrivée de son conteneur.');
   }
+  if (colis.corridor !== 'GN') {
+    throw new FactureError('Ce colis est facturé par les documents de son corridor.');
+  }
 
   const factureNumber = await nextSequenceNumber(tx, 'FACTURE', 'FAC');
 
@@ -136,7 +143,7 @@ export async function listFacturesByClient(clientId: string) {
 
 export async function listUnbilledColisForClient(clientId: string) {
   return prisma.colis.findMany({
-    where: { clientId, factureId: null, deletedAt: null },
+    where: { clientId, factureId: null, deletedAt: null, corridor: 'GN', transport: 'AERIEN' },
     orderBy: { createdAt: 'desc' },
   });
 }

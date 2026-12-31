@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { motion } from 'framer-motion';
 import { MessageCircle } from 'lucide-react';
 
@@ -10,17 +11,19 @@ const WHATSAPP_URL =
 // `href` : lien WhatsApp du corridor de la page (Europe, États-Unis, Canada) ; absent = Conakry
 export function WhatsAppFab({ href = WHATSAPP_URL }: { href?: string }) {
   return (
-    <motion.a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      whileHover={{ scale: 1.06 }}
-      whileTap={{ scale: 0.94 }}
-      aria-label="Nous contacter sur WhatsApp"
-      title="Nous contacter sur WhatsApp"
-      className="fixed bottom-5 right-24 z-40 h-14 w-14 rounded-full bg-emerald-500 hover:bg-emerald-400 shadow-glow-cargo flex items-center justify-center text-white"
-    >
-      <MessageCircle size={24} fill="currentColor" className="text-white" />
-    </motion.a>
+    <aside aria-label={tr('Contact rapide')}>
+      <motion.a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        whileHover={{ scale: 1.06 }}
+        whileTap={{ scale: 0.94 }}
+        aria-label={tr('Nous contacter sur WhatsApp')}
+        title={tr('Nous contacter sur WhatsApp')}
+        className="fixed bottom-4 right-[4.5rem] z-40 h-12 w-12 sm:bottom-5 sm:right-24 sm:h-14 sm:w-14 rounded-full bg-emerald-500 hover:bg-emerald-400 flex items-center justify-center text-white"
+      >
+        <MessageCircle size={24} fill="currentColor" className="text-white" />
+      </motion.a>
+    </aside>
   );
 }

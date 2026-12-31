@@ -1,3 +1,4 @@
+import { tr } from '@/lib/langue';
 import { Request, Response } from 'express';
 import { prisma } from '@/lib/prisma';
 
@@ -30,7 +31,7 @@ export async function publicTrackColisHandler(req: Request, res: Response) {
       trackingId: colis.trackingId,
       status: colis.status,
       // Destination (corridor) et, hors Guinée, livraison à domicile (transporteur, suivi)
-      destination: ({ GN: 'Guinée', EU: 'Europe', US: 'États-Unis', CA: 'Canada' } as const)[colis.corridor],
+      destination: tr({ GN: 'Guinée', EU: 'Europe', US: 'États-Unis', CA: 'Canada' }[colis.corridor]),
       // Voie : par avion ou par bateau (libellés « En mer », « Arrivé au port »…)
       transport: colis.transport,
       corridor: colis.corridor,

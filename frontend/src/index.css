@@ -107,6 +107,16 @@ body {
     visibility: visible;
   }
 
+  /* Bouton « Imprimer » : seule la copie d'impression compte, sinon la hauteur de la page affichée
+     répéterait l'étiquette sur plusieurs feuilles */
+  body:has(> .impression-etiquette) > *:not(.impression-etiquette) {
+    display: none !important;
+  }
+
+  .impression-etiquette {
+    position: static;
+  }
+
   .colis-label {
     position: absolute;
     top: 0;
@@ -127,27 +137,6 @@ body {
   }
 }
 
-@property --spin-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
-@keyframes spin-angle {
-  to {
-    --spin-angle: 360deg;
-  }
-}
-.spin-border {
-  background: conic-gradient(
-    from var(--spin-angle),
-    rgba(103, 232, 249, 0.08) 0deg,
-    rgba(103, 232, 249, 0.9) 70deg,
-    rgba(255, 179, 92, 0.7) 120deg,
-    rgba(103, 232, 249, 0.08) 180deg,
-    rgba(103, 232, 249, 0.08) 360deg
-  );
-  animation: spin-angle 6s linear infinite;
-}
 
 .container-steel {
   background-color: #c2560c;
@@ -187,11 +176,6 @@ body {
   box-shadow: inset 0 0 24px rgba(103, 232, 249, 0.12);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spin-border {
-    animation: none;
-  }
-}
 
 /* Lenis (défilement à inertie de la landing) — feuille de base du paquet, recopiée ici car le
    paquet ne l'expose pas dans ses « exports ». */
@@ -242,4 +226,10 @@ html.lenis body {
     width: 24px;
     height: 24px;
   }
+}
+
+/* Site public : repère net au clavier sur tout élément actif (invisible à la souris) */
+.landing :is(a, button, input[type='range']):focus-visible {
+  outline: 2px solid #f59e0b;
+  outline-offset: 3px;
 }

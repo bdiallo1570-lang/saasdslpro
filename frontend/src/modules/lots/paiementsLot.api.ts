@@ -1,21 +1,22 @@
+import { tr } from '@/lib/i18n';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 
 export type StatutPaiementColis = 'IMPAYE' | 'PARTIEL' | 'SOLDE' | 'TROP_PERCU';
 export type ModePaiement = 'ESPECES' | 'ORANGE_MONEY' | 'MTN_MOMO' | 'VIREMENT' | 'AUTRE';
 
 export const MODE_PAIEMENT_LABELS: Record<ModePaiement, string> = {
-  ESPECES: 'Espèces',
+  ESPECES: tr('Espèces'),
   ORANGE_MONEY: 'Orange Money',
   MTN_MOMO: 'MTN Mobile Money',
-  VIREMENT: 'Virement bancaire',
+  VIREMENT: tr('Virement bancaire'),
   AUTRE: 'Autre',
 };
 
 export const STATUT_PAIEMENT_LABELS: Record<StatutPaiementColis, string> = {
-  IMPAYE: 'Impayé',
-  PARTIEL: 'Partiel',
-  SOLDE: 'Soldé',
-  TROP_PERCU: 'Trop-perçu',
+  IMPAYE: tr('Impayé'),
+  PARTIEL: tr('Partiel'),
+  SOLDE: tr('Soldé'),
+  TROP_PERCU: tr('Trop-perçu'),
 };
 
 export interface ClientColisPaiement {

@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { tr, trx } from '@/lib/i18n';
 import { ReactNode, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -58,7 +60,10 @@ export function LegalLayout({
   usePageMeta({ titre, description });
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    // Lien direct vers une section (ex. « Crédits photos ») ; sinon, haut de page
+    const cible = document.getElementById(window.location.hash.slice(1));
+    if (cible) cible.scrollIntoView();
+    else window.scrollTo(0, 0);
   }, [titre]);
 
   // Surligne dans le sommaire la section en cours de lecture
@@ -103,10 +108,11 @@ export function LegalLayout({
             <span className={`font-semibold ${t.titre}`}>DSL Air Cargo</span>
           </Link>
           <div className="flex items-center gap-2">
+            <BoutonLangue sombre={isDark} />
             <button
               type="button"
               onClick={toggle}
-              aria-label={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+              aria-label={isDark ? tr('Passer en mode clair') : tr('Passer en mode sombre')}
               className={`rounded-full border p-2 transition-colors ${t.bord} ${t.survol}`}
             >
               {isDark ? <Sun size={15} /> : <Moon size={15} />}
@@ -116,7 +122,7 @@ export function LegalLayout({
               className={`group hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors sm:inline-flex ${t.bord} ${t.survol}`}
             >
               <ArrowLeft size={14} className="transition-transform group-hover:-translate-x-0.5" />
-              Accueil
+              {tr('Accueil')}
             </Link>
           </div>
         </div>
@@ -133,7 +139,7 @@ export function LegalLayout({
           </p>
           <h1 className={`mt-3 font-editorial text-4xl leading-tight sm:text-6xl ${t.titre}`}>{titre}</h1>
           <p className={`mt-4 max-w-2xl text-base sm:text-lg ${t.doux}`}>{intro}</p>
-          <p className={`mt-3 text-sm ${t.doux}`}>Dernière mise à jour : {miseAJour}</p>
+          <p className={`mt-3 text-sm ${t.doux}`}>{trx('Dernière mise à jour : {0}', miseAJour)}</p>
         </motion.div>
 
         <motion.ul
@@ -155,7 +161,7 @@ export function LegalLayout({
         </motion.ul>
 
         <div className="mt-14 grid gap-12 lg:grid-cols-[230px_1fr]">
-          <nav aria-label="Sommaire" className="hidden lg:block">
+          <nav aria-label={tr('Sommaire')} className="hidden lg:block">
             <ol className={`sticky top-24 space-y-1 border-l text-sm ${t.bord}`}>
               {sections.map((s, i) => (
                 <li key={s.id}>
@@ -206,7 +212,7 @@ export function LegalLayout({
 
             <div className={`rounded-2xl border p-5 ${t.carte}`}>
               <p className={`font-semibold ${t.titre}`}>{question}</p>
-              <p className={`mt-1 text-sm ${t.doux}`}>Notre équipe vous répond sur WhatsApp.</p>
+              <p className={`mt-1 text-sm ${t.doux}`}>{tr('Notre équipe vous répond sur WhatsApp.')}</p>
               <a
                 href={WHATSAPP_LIEN}
                 target="_blank"
@@ -225,13 +231,13 @@ export function LegalLayout({
       </main>
 
       <footer className={`border-t py-6 text-center text-xs ${t.bord} ${t.doux}`}>
-        © {new Date().getFullYear()} DSL Air Cargo, Conakry, Guinée ·{' '}
+        {trx('© {0} DSL Air Cargo, Conakry, Guinée ·', new Date().getFullYear())}{' '}
         <Link to={autrePage.to} className="inline-block py-1.5 underline-offset-2 hover:underline">
           {autrePage.label}
         </Link>{' '}
         ·{' '}
         <Link to="/" className="inline-block py-1.5 underline-offset-2 hover:underline">
-          Retour à l’accueil
+          {tr('Retour à l’accueil')}
         </Link>
       </footer>
       <CookieNotice isDark={isDark} />

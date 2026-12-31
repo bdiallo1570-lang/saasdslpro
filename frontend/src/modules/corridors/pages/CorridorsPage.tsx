@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -66,7 +67,7 @@ import { LienColis } from '@/modules/colis/components/LienColis';
 // Documents financiers des corridors, en deux sections :
 // - Finance aérienne (/corridors/:code/:page) : Europe, États-Unis, Canada, au kilo ;
 // - Finance maritime (/corridors/:code/maritime/:page) : les quatre corridors, au m³ (la Guinée y
-//   facture en USD, dédouanement compris).
+//   facture en USD). Le dédouanement est inclus dans le prix au m³.
 // Chaque page est une entrée du menu de l'espace (layout/navConfig.ts), qui dit aussi quels rôles
 // la voient. Rien ici ne touche la caisse de Madina, les soldes GNF ni les créances Guinée.
 
@@ -75,24 +76,24 @@ const ONGLETS: Onglet[] = ['bilan', 'clients', 'devis', 'factures', 'recus', 'en
 
 const TITRES: Record<Transport, Record<Onglet, string>> = {
   AERIEN: {
-    bilan: 'Bilan financier',
-    clients: 'Clients',
-    devis: 'Devis et proformas',
-    factures: 'Factures',
-    recus: 'Reçus et encaissements',
-    encours: 'Encours clients',
-    depenses: 'Dépenses',
-    reglages: 'Réglages',
+    bilan: tr('Bilan financier'),
+    clients: tr('Clients'),
+    devis: tr('Devis et proformas'),
+    factures: tr('Factures'),
+    recus: tr('Reçus et encaissements'),
+    encours: tr('Encours clients'),
+    depenses: tr('Dépenses'),
+    reglages: tr('Réglages'),
   },
   MARITIME: {
-    bilan: 'Bilan maritime',
-    clients: 'Clients',
-    devis: 'Devis maritimes',
-    factures: 'Factures maritimes',
-    recus: 'Reçus maritimes',
-    encours: 'Encours maritimes',
-    depenses: 'Dépenses et rentabilité',
-    reglages: 'Réglages maritimes',
+    bilan: tr('Bilan maritime'),
+    clients: tr('Clients'),
+    devis: tr('Devis maritimes'),
+    factures: tr('Factures maritimes'),
+    recus: tr('Reçus maritimes'),
+    encours: tr('Encours maritimes'),
+    depenses: tr('Dépenses et rentabilité'),
+    reglages: tr('Réglages maritimes'),
   },
 };
 
@@ -109,7 +110,7 @@ const TON_FACTURE: Record<FactureStatut, 'red' | 'amber' | 'green' | 'slate'> = 
   ANNULEE: 'slate',
 };
 const dateCourte = (d: string) =>
-  new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
 // Date au format AAAA-MM-JJ, en heure locale (toISOString décalerait la date le soir)
 const jourLocal = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -214,13 +215,21 @@ export default function CorridorsPage({ voie = 'AERIEN' }: { voie?: Transport })
         title={titres[onglet]}
         description={
           maritime
-            ? `${info.label} · voie maritime · ${devise}. Documents au m³ de ce corridor uniquement, séparés de l’aérien.`
-            : `${info.label} · ${devise}. Documents de ce corridor uniquement, séparés de la Guinée et des autres corridors.`
+            ? tr(
+                '{0} · voie maritime · {1}. Documents au m³ de ce corridor uniquement, séparés de l’aérien.',
+                info.label,
+                devise,
+              )
+            : tr(
+                '{0} · {1}. Documents de ce corridor uniquement, séparés de la Guinée et des autres corridors.',
+                info.label,
+                devise,
+              )
         }
         actions={
           onglet === 'clients' ? (
             <Button onClick={() => setNouveauClient(true)}>
-              <UserPlus size={16} className="mr-1.5" /> Nouveau client
+              <UserPlus size={16} className="mr-1.5" /> {tr('Nouveau client')}
             </Button>
           ) : onglet === 'devis' || onglet === 'factures' ? (
             <Button
@@ -228,7 +237,7 @@ export default function CorridorsPage({ voie = 'AERIEN' }: { voie?: Transport })
               disabled={!profil}
             >
               <FilePlus2 size={16} className="mr-1.5" />
-              {onglet === 'devis' ? 'Nouveau devis' : 'Nouvelle facture'}
+              {onglet === 'devis' ? tr('Nouveau devis') : tr('Nouvelle facture')}
             </Button>
           ) : undefined
         }
@@ -239,14 +248,18 @@ export default function CorridorsPage({ voie = 'AERIEN' }: { voie?: Transport })
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span>
             {maritime
-              ? 'Aucun tarif maritime (au m³) n’est encore saisi pour ce corridor : seules les lignes libres peuvent être chiffrées.'
-              : 'Aucun tarif n’est encore saisi pour ce corridor : seules les lignes libres et Gros volume peuvent être chiffrées.'}{' '}
+              ? tr(
+                  'Aucun tarif maritime (au m³) n’est encore saisi pour ce corridor : seules les lignes libres peuvent être chiffrées.',
+                )
+              : tr(
+                  'Aucun tarif n’est encore saisi pour ce corridor : seules les lignes libres et Gros volume peuvent être chiffrées.',
+                )}{' '}
             {estAdmin ? (
               <button type="button" className="font-semibold underline" onClick={() => navigate(cheminReglages)}>
-                Saisir les tarifs
+                {tr('Saisir les tarifs')}
               </button>
             ) : (
-              'Demandez à l’Admin de les saisir.'
+              tr('Demandez à l’Admin de les saisir.')
             )}
           </span>
         </p>
@@ -315,7 +328,7 @@ export default function CorridorsPage({ voie = 'AERIEN' }: { voie?: Transport })
           transport={voie}
           devise={devise}
           tauxTva={profil.tauxTva}
-          libelleTaxe={profil.libelleTaxe}
+          libelleTaxe={tr(profil.libelleTaxe)}
           tarifs={tarifs}
           devis={editeur?.devis ?? null}
           facture={editeur?.facture ?? null}
@@ -359,8 +372,8 @@ function Recherche({ q, setQ, filtres, filtre, setFiltre }: RechercheProps) {
         />
         <Input
           className="pl-9"
-          aria-label="Rechercher"
-          placeholder="Rechercher un numéro ou un client…"
+          aria-label={tr('Rechercher')}
+          placeholder={tr('Rechercher un numéro ou un client…')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -443,20 +456,20 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
         filtre={statut}
         setFiltre={setStatut}
         filtres={[
-          { key: '', label: 'Tous' },
-          { key: 'BROUILLON', label: 'Brouillons' },
-          { key: 'ENVOYE', label: 'Envoyés' },
-          { key: 'ACCEPTE', label: 'Acceptés' },
-          { key: 'REFUSE', label: 'Refusés' },
-          { key: 'EXPIRE', label: 'Expirés' },
+          { key: '', label: tr('Tous') },
+          { key: 'BROUILLON', label: tr('Brouillons') },
+          { key: 'ENVOYE', label: tr('Envoyés') },
+          { key: 'ACCEPTE', label: tr('Acceptés') },
+          { key: 'REFUSE', label: tr('Refusés') },
+          { key: 'EXPIRE', label: tr('Expirés') },
         ]}
       />
       {loading && devis.length === 0 ? (
         <Squelette />
       ) : devis.length === 0 ? (
         <Vide
-          texte={`Aucun devis ${statut ? 'dans ce filtre' : 'pour le moment'}`}
-          sous="Créez un devis pour chiffrer un envoi, puis transformez-le en facture une fois accepté."
+          texte={tr('Aucun devis {0}', statut ? tr('dans ce filtre') : tr('pour le moment'))}
+          sous={tr('Créez un devis pour chiffrer un envoi, puis transformez-le en facture une fois accepté.')}
         />
       ) : (
         <div className="space-y-3">
@@ -475,16 +488,21 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-semibold text-night-900 dark:text-slate-100">{d.numero}</p>
                         <Badge tone={d.expire ? 'red' : TON_DEVIS[d.status]}>
-                          {d.expire ? 'Expiré' : DEVIS_STATUS_LABELS[d.status]}
+                          {d.expire ? tr('Expiré') : DEVIS_STATUS_LABELS[d.status]}
                         </Badge>
-                        {d.facture && <Badge tone="cargo">Facturé · {d.facture.numero}</Badge>}
+                        {d.facture && <Badge tone="cargo">{trx('Facturé · {0}', d.facture.numero)}</Badge>}
                       </div>
                       <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
                         {d.client.nom} <span className="text-slate-500 dark:text-slate-400">· {d.client.code}</span>
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {d.lignes.length} ligne{d.lignes.length > 1 ? 's' : ''} · émis le {dateCourte(d.createdAt)} ·
-                        valable jusqu’au {dateCourte(d.validUntil)}
+                        {trx(
+                          '{0} ligne{1} · émis le {2} · valable jusqu’au {3}',
+                          d.lignes.length,
+                          d.lignes.length > 1 ? 's' : '',
+                          dateCourte(d.createdAt),
+                          dateCourte(d.validUntil),
+                        )}
                       </p>
                     </div>
                     <div className="lg:text-right">
@@ -493,7 +511,7 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                       </p>
                       {d.tauxTva > 0 && (
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          dont taxes {montant(d.montantTva, d.devise)}
+                          {trx('dont taxes {0}', montant(d.montantTva, d.devise))}
                         </p>
                       )}
                     </div>
@@ -512,7 +530,7 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                         )
                       }
                     >
-                      <Download size={14} className="mr-1.5" /> Devis
+                      <Download size={14} className="mr-1.5" /> {tr('Devis')}
                     </Button>
                     <Button
                       variant="secondary"
@@ -532,19 +550,24 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                         )
                       }
                     >
-                      <Download size={14} className="mr-1.5" /> Proforma
+                      <Download size={14} className="mr-1.5" /> {tr('Proforma')}
                     </Button>
-                    <SendToClientButton type="cdevis" corridor={corridor} id={d.id} label="Envoyer le devis" />
-                    <SendToClientButton type="cproforma" corridor={corridor} id={d.id} label="Envoyer la proforma" />
+                    <SendToClientButton type="cdevis" corridor={corridor} id={d.id} label={tr('Envoyer le devis')} />
+                    <SendToClientButton
+                      type="cproforma"
+                      corridor={corridor}
+                      id={d.id}
+                      label={tr('Envoyer la proforma')}
+                    />
                     {!d.facture && d.status !== 'REFUSE' && (
                       <Button size="sm" onClick={() => onFacturer(d)}>
-                        <Receipt size={14} className="mr-1.5" /> Facturer
+                        <Receipt size={14} className="mr-1.5" /> {tr('Facturer')}
                       </Button>
                     )}
                     <div className="ml-auto flex items-center gap-2">
                       {!d.facture && (
                         <Select
-                          aria-label="Statut du devis"
+                          aria-label={tr('Statut du devis')}
                           className="!py-1.5 text-xs"
                           value={d.status}
                           disabled={busy === d.id}
@@ -552,7 +575,7 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                             action(
                               d.id,
                               () => setDevisStatus(corridor, d.id, e.target.value as DevisStatus),
-                              'Statut mis à jour.',
+                              tr('Statut mis à jour.'),
                             )
                           }
                         >
@@ -564,7 +587,7 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                         </Select>
                       )}
                       {modifiable && (
-                        <Button variant="ghost" size="sm" aria-label="Modifier" onClick={() => onModifier(d)}>
+                        <Button variant="ghost" size="sm" aria-label={tr('Modifier')} onClick={() => onModifier(d)}>
                           <Pencil size={14} />
                         </Button>
                       )}
@@ -572,10 +595,10 @@ function ListeDevis({ corridor, transport, onModifier, onFacturer }: ListeDevisP
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label="Supprimer"
+                          aria-label={tr('Supprimer')}
                           onClick={() =>
-                            window.confirm(`Supprimer le brouillon ${d.numero} ?`) &&
-                            action(d.id, () => deleteDevis(corridor, d.id), 'Brouillon supprimé.')
+                            window.confirm(tr('Supprimer le brouillon {0} ?', d.numero)) &&
+                            action(d.id, () => deleteDevis(corridor, d.id), tr('Brouillon supprimé.'))
                           }
                         >
                           <Trash2 size={14} className="text-red-500" />
@@ -630,18 +653,18 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
         filtre={statut}
         setFiltre={setStatut}
         filtres={[
-          { key: '', label: 'Toutes' },
-          { key: 'A_ENCAISSER', label: 'À encaisser' },
-          { key: 'PAYEE', label: 'Payées' },
-          { key: 'ANNULEE', label: 'Annulées' },
+          { key: '', label: tr('Toutes') },
+          { key: 'A_ENCAISSER', label: tr('À encaisser') },
+          { key: 'PAYEE', label: tr('Payées') },
+          { key: 'ANNULEE', label: tr('Annulées') },
         ]}
       />
       {loading && factures.length === 0 ? (
         <Squelette />
       ) : factures.length === 0 ? (
         <Vide
-          texte={`Aucune facture ${statut ? 'dans ce filtre' : 'pour le moment'}`}
-          sous="Facturez un devis accepté, ou créez une facture directement."
+          texte={tr('Aucune facture {0}', statut ? tr('dans ce filtre') : tr('pour le moment'))}
+          sous={tr('Facturez un devis accepté, ou créez une facture directement.')}
         />
       ) : (
         <div className="space-y-3">
@@ -659,21 +682,26 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
                       <p className="font-semibold text-night-900 dark:text-slate-100">{f.numero}</p>
                       <Badge tone={TON_FACTURE[f.status]}>{FACTURE_STATUT_LABELS[f.status]}</Badge>
                       {f.devis && (
-                        <span className="text-xs text-slate-500 dark:text-slate-400">depuis {f.devis.numero}</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          {trx('depuis {0}', f.devis.numero)}
+                        </span>
                       )}
                     </div>
                     <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
                       {f.client.nom} <span className="text-slate-500 dark:text-slate-400">· {f.client.code}</span>
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Émise le {dateCourte(f.createdAt)}
-                      {f.dateEcheance ? ` · échéance ${dateCourte(f.dateEcheance)}` : ''}
-                      {f.status === 'ANNULEE' && f.motifAnnulation ? ` · motif : ${f.motifAnnulation}` : ''}
+                      {trx(
+                        'Émise le {0}{1}{2}',
+                        dateCourte(f.createdAt),
+                        f.dateEcheance ? ' ' + tr('· échéance {0}', dateCourte(f.dateEcheance)) : '',
+                        f.status === 'ANNULEE' && f.motifAnnulation ? ' ' + tr('· motif : {0}', f.motifAnnulation) : '',
+                      )}
                     </p>
                     {/* Colis de la facture (lot) : chaque numéro ouvre la fiche du colis */}
                     {f.colis && f.colis.length > 0 && (
                       <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                        Colis :
+                        {tr('Colis :')}
                         {f.colis.map((c) => (
                           <LienColis key={c.id} trackingId={c.trackingId} />
                         ))}
@@ -686,7 +714,7 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
                     </p>
                     {f.status !== 'ANNULEE' && f.status !== 'PAYEE' && (
                       <p className="text-xs font-medium text-red-600 dark:text-red-400">
-                        Reste {montant(f.reste, f.devise)}
+                        {trx('Reste {0}', montant(f.reste, f.devise))}
                       </p>
                     )}
                   </div>
@@ -706,7 +734,7 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
                           </span>
                           <button
                             type="button"
-                            aria-label={`Voir le reçu ${p.numero}`}
+                            aria-label={tr('Voir le reçu {0}', p.numero)}
                             className="inline-flex items-center gap-1 py-1 text-slate-600 hover:underline dark:text-slate-300"
                             onClick={() =>
                               voirPdf(corridor, `paiements/${p.id}/pdf`).catch((e) =>
@@ -714,22 +742,22 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
                               )
                             }
                           >
-                            <Eye size={12} /> Voir
+                            <Eye size={12} /> {tr('Voir')}
                           </button>
                           <button
                             type="button"
-                            aria-label={`Télécharger le reçu ${p.numero}`}
+                            aria-label={tr('Télécharger le reçu {0}', p.numero)}
                             className="inline-flex items-center gap-1 py-1 text-slate-600 hover:underline dark:text-slate-300"
                             onClick={() => pdf(p.id, `paiements/${p.id}/pdf`, `recu-${p.numero}.pdf`)}
                           >
-                            <Download size={12} /> Télécharger
+                            <Download size={12} /> {tr('Télécharger')}
                           </button>
                           <SendToClientButton
                             type="crecu"
                             corridor={corridor}
                             id={p.id}
                             appearance="link"
-                            label="Envoyer"
+                            label={tr('Envoyer')}
                           />
                         </span>
                       </div>
@@ -744,26 +772,26 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
                   <Button
                     variant="secondary"
                     size="sm"
-                    aria-label={`Voir la facture ${f.numero}`}
+                    aria-label={tr('Voir la facture {0}', f.numero)}
                     onClick={() =>
                       voirPdf(corridor, `factures/${f.id}/pdf`).catch((e) => notify.error(extractErrorMessage(e)))
                     }
                   >
-                    <Eye size={14} className="mr-1.5" /> Voir la facture
+                    <Eye size={14} className="mr-1.5" /> {tr('Voir la facture')}
                   </Button>
                   <Button
                     variant="secondary"
                     size="sm"
                     loading={busy === f.id}
                     onClick={() => pdf(f.id, `factures/${f.id}/pdf`, `facture-${f.numero}.pdf`)}
-                    aria-label={`Télécharger la facture ${f.numero}`}
+                    aria-label={tr('Télécharger la facture {0}', f.numero)}
                   >
-                    <Download size={14} className="mr-1.5" /> Télécharger
+                    <Download size={14} className="mr-1.5" /> {tr('Télécharger')}
                   </Button>
-                  <SendToClientButton type="cfacture" corridor={corridor} id={f.id} label="Envoyer la facture" />
+                  <SendToClientButton type="cfacture" corridor={corridor} id={f.id} label={tr('Envoyer la facture')} />
                   {(f.status === 'IMPAYEE' || f.status === 'PARTIELLE') && (
                     <Button size="sm" onClick={() => onEncaisser(f)}>
-                      <HandCoins size={14} className="mr-1.5" /> Encaisser
+                      <HandCoins size={14} className="mr-1.5" /> {tr('Encaisser')}
                     </Button>
                   )}
                   {(f.status === 'IMPAYEE' || f.status === 'PARTIELLE') && (
@@ -773,22 +801,22 @@ function ListeFactures({ corridor, transport, onEncaisser, onAnnuler, onModifier
                       onClick={() =>
                         relancerFacture(corridor, f.id)
                           .then((r) =>
-                            notify.success(`Relance envoyée par WhatsApp (reste ${montant(r.reste, f.devise)}).`),
+                            notify.success(tr('Relance envoyée par WhatsApp (reste {0}).', montant(r.reste, f.devise))),
                           )
                           .catch((err) => notify.error(extractErrorMessage(err)))
                       }
                     >
-                      <MessageCircle size={14} className="mr-1.5" /> Relancer
+                      <MessageCircle size={14} className="mr-1.5" /> {tr('Relancer')}
                     </Button>
                   )}
                   {f.status !== 'ANNULEE' && (
                     <Button variant="secondary" size="sm" onClick={() => onModifier(f)}>
-                      <Pencil size={14} className="mr-1.5" /> Modifier
+                      <Pencil size={14} className="mr-1.5" /> {tr('Modifier')}
                     </Button>
                   )}
                   {f.status === 'IMPAYEE' && f.paiements.length === 0 && (
                     <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onAnnuler(f)}>
-                      <Ban size={14} className="mr-1.5 text-red-500" /> Annuler
+                      <Ban size={14} className="mr-1.5 text-red-500" /> {tr('Annuler')}
                     </Button>
                   )}
                 </div>
@@ -833,12 +861,12 @@ function JournalEncaissements({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Input label="Du" type="date" value={du} onChange={(e) => setDu(e.target.value)} />
-        <Input label="Au" type="date" value={au} onChange={(e) => setAu(e.target.value)} />
+        <Input label={tr('Du')} type="date" value={du} onChange={(e) => setDu(e.target.value)} />
+        <Input label={tr('Au')} type="date" value={au} onChange={(e) => setAu(e.target.value)} />
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Card className="p-4">
-          <p className="text-xs text-slate-500 dark:text-slate-400">Total encaissé</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Total encaissé')}</p>
           <p className="mt-1 text-xl font-bold tabular-nums text-night-900 dark:text-white">
             {montant(data?.total ?? 0, devise)}
           </p>
@@ -856,21 +884,21 @@ function JournalEncaissements({
         <Squelette />
       ) : !data || data.paiements.length === 0 ? (
         <Vide
-          texte="Aucun reçu sur cette période"
-          sous="Chaque paiement enregistré sur une facture (bouton « Encaisser ») crée un reçu, qui apparaît ici."
+          texte={tr('Aucun reçu sur cette période')}
+          sous={tr('Chaque paiement enregistré sur une facture (bouton « Encaisser ») crée un reçu, qui apparaît ici.')}
         />
       ) : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[880px] text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500 dark:bg-night-800 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-2.5">Date</th>
-                <th className="px-4 py-2.5">Reçu</th>
-                <th className="px-4 py-2.5">Client</th>
-                <th className="px-4 py-2.5">Facture</th>
-                <th className="px-4 py-2.5">Moyen</th>
-                <th className="px-4 py-2.5 text-right">Montant</th>
-                <th className="px-4 py-2.5 text-right">Reçu PDF</th>
+                <th className="px-4 py-2.5">{tr('Date')}</th>
+                <th className="px-4 py-2.5">{tr('Reçu')}</th>
+                <th className="px-4 py-2.5">{tr('Client')}</th>
+                <th className="px-4 py-2.5">{tr('Facture')}</th>
+                <th className="px-4 py-2.5">{tr('Moyen')}</th>
+                <th className="px-4 py-2.5 text-right">{tr('Montant')}</th>
+                <th className="px-4 py-2.5 text-right">{tr('Reçu PDF')}</th>
               </tr>
             </thead>
             <tbody>
@@ -883,8 +911,8 @@ function JournalEncaissements({
                     {p.facture ? (
                       p.facture.numero
                     ) : (
-                      <span title="Versé avant la facture, déduit de la facture à l'arrivée du lot">
-                        Acompte · {p.colis ? <LienColis trackingId={p.colis.trackingId} /> : null}
+                      <span title={tr("Versé avant la facture, déduit de la facture à l'arrivée du lot")}>
+                        {tr('Acompte ·')} {p.colis ? <LienColis trackingId={p.colis.trackingId} /> : null}
                       </span>
                     )}
                   </td>
@@ -899,29 +927,29 @@ function JournalEncaissements({
                     <div className="flex items-center justify-end gap-3 text-xs">
                       <button
                         type="button"
-                        aria-label={`Voir le reçu ${p.numero}`}
+                        aria-label={tr('Voir le reçu {0}', p.numero)}
                         onClick={() =>
                           voirPdf(corridor, `paiements/${p.id}/pdf`).catch((e) => notify.error(extractErrorMessage(e)))
                         }
                         className="inline-flex items-center gap-1 py-1 text-slate-600 hover:underline dark:text-slate-300"
                       >
-                        <Eye size={12} /> Voir
+                        <Eye size={12} /> {tr('Voir')}
                       </button>
                       <button
                         type="button"
-                        aria-label={`Télécharger le reçu ${p.numero}`}
+                        aria-label={tr('Télécharger le reçu {0}', p.numero)}
                         disabled={enTelechargement === p.id}
                         onClick={() => telechargerRecu(p.id, p.numero)}
                         className="inline-flex items-center gap-1 py-1 text-slate-600 hover:underline disabled:opacity-50 dark:text-slate-300"
                       >
-                        <Download size={12} /> Télécharger
+                        <Download size={12} /> {tr('Télécharger')}
                       </button>
                       <SendToClientButton
                         type="crecu"
                         corridor={corridor}
                         id={p.id}
                         appearance="link"
-                        label="Envoyer"
+                        label={tr('Envoyer')}
                       />
                     </div>
                   </td>
@@ -949,11 +977,11 @@ function EncoursClients({
   if (!data || data.clients.length === 0) {
     return (
       <Vide
-        texte="Aucun impayé"
+        texte={tr('Aucun impayé')}
         sous={
           transport === 'MARITIME'
-            ? 'Toutes les factures maritimes de ce corridor sont réglées.'
-            : 'Toutes les factures de ce corridor sont réglées.'
+            ? tr('Toutes les factures maritimes de ce corridor sont réglées.')
+            : tr('Toutes les factures de ce corridor sont réglées.')
         }
       />
     );
@@ -961,7 +989,7 @@ function EncoursClients({
   return (
     <div className="space-y-4">
       <Card className="p-4">
-        <p className="text-xs text-slate-500 dark:text-slate-400">Total restant à encaisser</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{tr('Total restant à encaisser')}</p>
         <p className="mt-1 text-2xl font-bold tabular-nums text-red-600 dark:text-red-400">
           {montant(data.total, devise)}
         </p>
@@ -972,7 +1000,7 @@ function EncoursClients({
             <div>
               <p className="font-medium text-night-900 dark:text-slate-100">{x.client.nom}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {x.client.code} · {x.factures} facture{x.factures > 1 ? 's' : ''} à encaisser
+                {trx('{0} · {1} facture{2} à encaisser', x.client.code, x.factures, x.factures > 1 ? 's' : '')}
               </p>
             </div>
             <p className="font-semibold tabular-nums text-night-900 dark:text-white">{montant(x.reste, devise)}</p>

@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -49,15 +50,17 @@ export default function CaisseRegistrePage() {
   }, [refresh]);
 
   // Mêmes règles que le serveur (backend caisse.schema.ts)
-  const vOuverture = useValidation(z.object({ fondOuverture: nombrePositifOuNul("Le fond d'ouverture ne peut pas être négatif.") }));
+  const vOuverture = useValidation(
+    z.object({ fondOuverture: nombrePositifOuNul(tr("Le fond d'ouverture ne peut pas être négatif.")) }),
+  );
   const vTransaction = useValidation(
     z.object({
-      label: z.string().trim().min(2, 'Le libellé est requis.'),
-      montant: nombrePositif('Le montant doit être supérieur à 0.'),
+      label: z.string().trim().min(2, tr('Le libellé est requis.')),
+      montant: nombrePositif(tr('Le montant doit être supérieur à 0.')),
     }),
   );
   const vCloture = useValidation(
-    z.object({ comptagePhysique: nombrePositifOuNul('Indiquez le montant compté dans la caisse (0 ou plus).') }),
+    z.object({ comptagePhysique: nombrePositifOuNul(tr('Indiquez le montant compté dans la caisse (0 ou plus).')) }),
   );
 
   async function handleOpen() {
@@ -66,7 +69,7 @@ export default function CaisseRegistrePage() {
     setError(null);
     try {
       await openClosure(CURRENCY, Number(fondOuverture.replace(',', '.')) || 0);
-      notify.success('Caisse ouverte pour la journée.');
+      notify.success(tr('Caisse ouverte pour la journée.'));
       await refresh();
     } catch (err) {
       const msg = extractErrorMessage(err);
@@ -92,7 +95,7 @@ export default function CaisseRegistrePage() {
         currency: CURRENCY,
         method: type === 'ENTREE' ? method : undefined,
       });
-      notify.success('Transaction enregistrée.');
+      notify.success(tr('Transaction enregistrée.'));
       setLabel('');
       setMontant('');
       await refresh();
@@ -114,7 +117,7 @@ export default function CaisseRegistrePage() {
       const closed = await closeClosure(closure.id, Number(comptagePhysique));
       setClosure(closed);
       setShowCloture(false);
-      notify.success('Caisse clôturée avec succès.');
+      notify.success(tr('Caisse clôturée avec succès.'));
     } catch (err) {
       const msg = extractErrorMessage(err);
       setError(msg);
@@ -127,7 +130,7 @@ export default function CaisseRegistrePage() {
   async function handleDownloadReport() {
     if (!closure) return;
     try {
-      notify.success('Téléchargement du rapport en cours…');
+      notify.success(tr('Téléchargement du rapport en cours…'));
       await downloadClosureReportPdf(closure.id, closure.date.slice(0, 10));
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -135,17 +138,17 @@ export default function CaisseRegistrePage() {
   }
 
   if (loading) {
-    return <p className="text-center text-sm text-slate-400 py-10">Chargement…</p>;
+    return <p className="text-center text-sm text-slate-400 py-10">{tr('Chargement…')}</p>;
   }
 
   if (!closure) {
     return (
       <Card className="p-5 space-y-3">
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Aucune caisse ouverte aujourd'hui pour {CURRENCY}.
+          {trx("Aucune caisse ouverte aujourd'hui pour {0}.", CURRENCY)}
         </p>
         <Input
-          label="Fond d'ouverture (GNF)"
+          label={tr("Fond d'ouverture (GNF)")}
           type="number"
           min="0"
           value={fondOuverture}
@@ -157,7 +160,7 @@ export default function CaisseRegistrePage() {
         />
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <Button variant="cargo" fullWidth loading={saving} onClick={handleOpen}>
-          Ouvrir la caisse du jour
+          {tr('Ouvrir la caisse du jour')}
         </Button>
       </Card>
     );
@@ -173,17 +176,17 @@ export default function CaisseRegistrePage() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard label="Fond d'ouverture" value={Number(closure.fondOuverture)} tone="sky" suffix="GNF" />
-        <StatCard label="Entrées" value={totalEntrees} tone="green" suffix="GNF" />
-        <StatCard label="Dépenses" value={totalDepenses} tone="red" suffix="GNF" />
-        <StatCard label="Solde théorique" value={soldeTheorique} tone="sky" suffix="GNF" />
+        <StatCard label={tr("Fond d'ouverture")} value={Number(closure.fondOuverture)} tone="sky" suffix="GNF" />
+        <StatCard label={tr('Entrées')} value={totalEntrees} tone="green" suffix="GNF" />
+        <StatCard label={tr('Dépenses')} value={totalDepenses} tone="red" suffix="GNF" />
+        <StatCard label={tr('Solde théorique')} value={soldeTheorique} tone="sky" suffix="GNF" />
       </div>
 
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       {!estCloturee && (
         <Card className="p-5 space-y-3">
-          <h2 className="font-medium text-slate-800 dark:text-slate-200">Nouvelle transaction</h2>
+          <h2 className="font-medium text-slate-800 dark:text-slate-200">{tr('Nouvelle transaction')}</h2>
           <div className="relative flex bg-slate-100 dark:bg-night-700 rounded-lg p-1 text-sm font-medium">
             <button
               onClick={() => setType('ENTREE')}
@@ -197,7 +200,7 @@ export default function CaisseRegistrePage() {
                   className="absolute inset-0 bg-emerald-600 rounded-md shadow"
                 />
               )}
-              <span className="relative">Entrée (paiement)</span>
+              <span className="relative">{tr('Entrée (paiement)')}</span>
             </button>
             <button
               onClick={() => setType('DEPENSE')}
@@ -211,12 +214,12 @@ export default function CaisseRegistrePage() {
                   className="absolute inset-0 bg-red-600 rounded-md shadow"
                 />
               )}
-              <span className="relative">Dépense</span>
+              <span className="relative">{tr('Dépense')}</span>
             </button>
           </div>
 
           <Input
-            label="Libellé"
+            label={tr('Libellé')}
             type="text"
             value={label}
             error={vTransaction.erreurs.label}
@@ -224,12 +227,12 @@ export default function CaisseRegistrePage() {
               setLabel(e.target.value);
               vTransaction.effacer('label');
             }}
-            placeholder="Libellé (ex : paiement colis DSL-2026-00042)"
+            placeholder={tr('Libellé (ex : paiement colis DSL-2026-00042)')}
           />
 
           <div className="grid grid-cols-2 gap-2">
             <Input
-              label="Montant (GNF)"
+              label={tr('Montant (GNF)')}
               type="number"
               min="1"
               value={montant}
@@ -238,58 +241,47 @@ export default function CaisseRegistrePage() {
                 setMontant(e.target.value);
                 vTransaction.effacer('montant');
               }}
-              placeholder="Montant (GNF)"
+              placeholder={tr('Montant (GNF)')}
             />
             {type === 'ENTREE' ? (
-              <Select
-                label="Méthode"
-                value={method}
-                onChange={(e) => setMethod(e.target.value as typeof method)}
-              >
-                <option value="ESPECES">Espèces</option>
+              <Select label={tr('Méthode')} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+                <option value="ESPECES">{tr('Espèces')}</option>
                 <option value="ORANGE_MONEY">Orange Money (+224628674895)</option>
-                <option value="VIREMENT">Virement</option>
+                <option value="VIREMENT">{tr('Virement')}</option>
               </Select>
             ) : (
-              <Select label="Catégorie" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <Select label={tr('Catégorie')} value={category} onChange={(e) => setCategory(e.target.value)}>
                 {DEPENSE_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {tr(c)}
                   </option>
                 ))}
               </Select>
             )}
           </div>
 
-          <Button
-            variant="primary"
-            fullWidth
-            loading={saving}
-            onClick={handleAddTransaction}
-          >
-            Enregistrer
+          <Button variant="primary" fullWidth loading={saving} onClick={handleAddTransaction}>
+            {tr('Enregistrer')}
           </Button>
         </Card>
       )}
 
       <Card className="p-5">
         <h2 className="font-medium text-slate-800 dark:text-slate-200 mb-3">
-          Journal du jour ({closure.transactions.length})
+          {trx('Journal du jour ({0})', closure.transactions.length)}
         </h2>
         {closure.transactions.length === 0 ? (
-          <p className="text-sm text-slate-400">Aucune transaction pour le moment.</p>
+          <p className="text-sm text-slate-400">{tr('Aucune transaction pour le moment.')}</p>
         ) : (
           <div className="divide-y divide-slate-100 dark:divide-night-700 max-h-72 overflow-y-auto">
             {closure.transactions.map((t) => (
               <div key={t.id} className="py-2 flex justify-between text-sm">
                 <span className="text-night-800 dark:text-slate-200">
-                  {t.label} {t.category ? `(${t.category})` : ''}
+                  {t.label} {t.category ? `(${tr(t.category)})` : ''}
                 </span>
                 <span
                   className={
-                    t.type === 'ENTREE'
-                      ? 'text-green-600 dark:text-emerald-400'
-                      : 'text-red-600 dark:text-red-400'
+                    t.type === 'ENTREE' ? 'text-green-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                   }
                 >
                   {t.type === 'ENTREE' ? '+' : '-'}
@@ -305,12 +297,12 @@ export default function CaisseRegistrePage() {
         <Card className="p-5 space-y-3">
           {!showCloture ? (
             <Button variant="cargo" fullWidth onClick={() => setShowCloture(true)}>
-              Clôturer la caisse du jour
+              {tr('Clôturer la caisse du jour')}
             </Button>
           ) : (
             <>
               <Input
-                label="Comptage physique (GNF)"
+                label={tr('Comptage physique (GNF)')}
                 type="number"
                 min="0"
                 value={comptagePhysique}
@@ -328,7 +320,7 @@ export default function CaisseRegistrePage() {
                     exit={{ opacity: 0, height: 0 }}
                     className="text-xs text-slate-500 dark:text-slate-400 overflow-hidden"
                   >
-                    Écart prévisionnel :{' '}
+                    {tr('Écart prévisionnel :')}{' '}
                     <span
                       className={
                         Number(comptagePhysique) - soldeTheorique === 0
@@ -338,27 +330,22 @@ export default function CaisseRegistrePage() {
                             : 'text-red-600 dark:text-red-400'
                       }
                     >
-                      {formatNumber((Number(comptagePhysique) - soldeTheorique))} GNF
+                      {formatNumber(Number(comptagePhysique) - soldeTheorique)} GNF
                     </span>
                   </motion.p>
                 )}
               </AnimatePresence>
-              <Button
-                variant="cargo"
-                fullWidth
-                loading={saving}
-                onClick={handleClose}
-              >
-                Confirmer la clôture
+              <Button variant="cargo" fullWidth loading={saving} onClick={handleClose}>
+                {tr('Confirmer la clôture')}
               </Button>
             </>
           )}
         </Card>
       ) : (
         <Card className="p-5 space-y-2 text-center">
-          <p className="font-semibold text-slate-800 dark:text-slate-200">Caisse clôturée</p>
+          <p className="font-semibold text-slate-800 dark:text-slate-200">{tr('Caisse clôturée')}</p>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Comptage physique : {formatNumber(Number(closure.comptagePhysique))} GNF
+            {trx('Comptage physique : {0} GNF', formatNumber(Number(closure.comptagePhysique)))}
           </p>
           <p
             className={`text-sm font-medium ${
@@ -369,11 +356,10 @@ export default function CaisseRegistrePage() {
                   : 'text-red-600 dark:text-red-400'
             }`}
           >
-            Écart : {Number(closure.ecart) >= 0 ? '+' : ''}
-            {formatNumber(Number(closure.ecart))} GNF
+            {trx('Écart : {0}{1} GNF', Number(closure.ecart) >= 0 ? '+' : '', formatNumber(Number(closure.ecart)))}
           </p>
           <Button variant="cargo" fullWidth className="mt-2" onClick={handleDownloadReport}>
-            Télécharger le rapport de clôture (PDF)
+            {tr('Télécharger le rapport de clôture (PDF)')}
           </Button>
         </Card>
       )}

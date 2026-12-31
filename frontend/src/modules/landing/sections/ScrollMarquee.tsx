@@ -1,7 +1,8 @@
+import { tr } from '@/lib/i18n';
 import { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 
-const PHRASE = 'Guangzhou → Conakry  ·  Fret aérien  ·  ';
+const PHRASE = tr('Guangzhou → Conakry  ·  Fret aérien  ·') + '  ';
 
 // Grand bandeau typographique : deux lignes qui glissent en sens inverse au rythme du défilement
 // (l'une en contour, l'autre en aplat très clair). Pur transform, lié au scroll, sans animation
@@ -27,10 +28,7 @@ export function ScrollMarquee({ isDark }: { isDark: boolean }) {
       >
         {text}
       </motion.p>
-      <motion.p
-        style={{ x: right }}
-        className={`${base} ${isDark ? 'text-cream/[0.12]' : 'text-slate-900/[0.07]'}`}
-      >
+      <motion.p style={{ x: right }} className={`${base} ${isDark ? 'text-cream/[0.12]' : 'text-slate-900/[0.07]'}`}>
         {text}
       </motion.p>
     </div>

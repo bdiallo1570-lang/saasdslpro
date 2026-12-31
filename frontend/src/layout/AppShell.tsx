@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Sidebar } from './Sidebar';
@@ -33,7 +34,7 @@ export function AppShell({ children }: AppShellProps) {
       ? entree.label
       : `${entree.label} · ${espaceInfo(espace).label}`
     : undefined;
-  usePageMeta({ titre: titre ?? 'Espace de gestion', indexable: false });
+  usePageMeta({ titre: titre ?? tr('Espace de gestion'), indexable: false });
 
   return (
     <div className="relative min-h-screen bg-slate-50 dark:bg-night-900 flex">
@@ -54,7 +55,7 @@ export function AppShell({ children }: AppShellProps) {
           animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
           transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           style={{ transformOrigin: '50% 0%' }}
-          className="flex-1 px-4 sm:px-6 lg:px-10 py-6 lg:py-8 max-w-7xl w-full mx-auto"
+          className="flex-1 px-4 sm:px-6 lg:px-10 pt-6 pb-24 lg:pt-8 max-w-7xl w-full mx-auto"
         >
           {children}
         </motion.main>

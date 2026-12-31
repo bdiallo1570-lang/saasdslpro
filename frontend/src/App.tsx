@@ -122,14 +122,16 @@ export default function App() {
                   }
                 />
                 {/* Livraison à domicile du corridor (Admin, Agent destination) */}
-                <Route
-                  path="/corridors/:code/livraisons"
-                  element={
-                    <GardeCorridor>
-                      <LivraisonsPage />
-                    </GardeCorridor>
-                  }
-                />
+                <Route element={<ProtectedRoute allowedRoles={[ROLE_NAMES.ADMIN, ROLE_NAMES.AGENT_DESTINATION]} />}>
+                  <Route
+                    path="/corridors/:code/livraisons"
+                    element={
+                      <GardeCorridor>
+                        <LivraisonsPage />
+                      </GardeCorridor>
+                    }
+                  />
+                </Route>
                 <Route path="/corridors/:code" element={<CorridorsPage />} />
                 <Route path="/corridors/:code/:page" element={<CorridorsPage />} />
               </Route>

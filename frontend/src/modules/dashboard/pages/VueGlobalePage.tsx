@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -34,9 +35,9 @@ import {
 // Chaque corridor reste aussi lisible dans sa propre devise.
 
 const PERIODES: { code: Periode; label: string }[] = [
-  { code: 'mois', label: 'Ce mois' },
-  { code: 'trimestre', label: 'Ce trimestre' },
-  { code: 'annee', label: 'Cette année' },
+  { code: 'mois', label: tr('Ce mois') },
+  { code: 'trimestre', label: tr('Ce trimestre') },
+  { code: 'annee', label: tr('Cette année') },
 ];
 const DEVISES: DeviseAffichage[] = ['GNF', 'EUR', 'USD'];
 const ORDRE: CodeCorridor[] = ['GN', 'EU', 'US', 'CA'];
@@ -48,7 +49,12 @@ const COULEURS: Record<CodeCorridor, { clair: string; sombre: string }> = {
   US: { clair: '#1baf7a', sombre: '#199e70' },
   CA: { clair: '#eda100', sombre: '#c98500' },
 };
-const NOMS: Record<CodeCorridor, string> = { GN: 'Guinée', EU: 'Europe', US: 'États-Unis', CA: 'Canada' };
+const NOMS: Record<CodeCorridor, string> = {
+  GN: tr('Guinée'),
+  EU: tr('Europe'),
+  US: tr('États-Unis'),
+  CA: tr('Canada'),
+};
 
 // Page de chaque corridor ouverte depuis le tableau
 const PAGE_CORRIDOR: Record<CodeCorridor, string> = {
@@ -63,7 +69,7 @@ const ESPACE_FINE = new RegExp(String.fromCharCode(0x202f), 'g');
 const ESPACE_INSECABLE = String.fromCharCode(0xa0);
 
 function formatMontant(valeur: number, devise: string, compact = false) {
-  return new Intl.NumberFormat('fr-FR', {
+  return new Intl.NumberFormat(LOCALE, {
     style: 'currency',
     currency: devise,
     notation: compact ? 'compact' : 'standard',
@@ -78,7 +84,7 @@ const formatMarge = (m: number | null) => (m === null ? '—' : `${formatNumber(
 
 const libelleMois = (cle: string) => {
   const [a, m] = cle.split('-').map(Number);
-  return new Date(a, m - 1, 1).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
+  return new Date(a, m - 1, 1).toLocaleDateString(LOCALE, { month: 'short', year: '2-digit' });
 };
 
 export default function VueGlobalePage() {
@@ -110,13 +116,13 @@ export default function VueGlobalePage() {
   return (
     <AppShell>
       <PageHeader
-        title="Dashboard global"
-        description="États financiers des quatre corridors : chacun dans sa devise, et convertis pour les totaux."
+        title={tr('Dashboard global')}
+        description={tr('États financiers des quatre corridors : chacun dans sa devise, et convertis pour les totaux.')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Segments label="Période" valeur={periode} options={PERIODES} onChange={setPeriode} />
+            <Segments label={tr('Période')} valeur={periode} options={PERIODES} onChange={setPeriode} />
             <Segments
-              label="Devise des totaux"
+              label={tr('Devise des totaux')}
               valeur={devise}
               options={DEVISES.map((d) => ({ code: d, label: d }))}
               onChange={setDevise}
@@ -138,10 +144,13 @@ export default function VueGlobalePage() {
         >
           <AlertTriangle size={18} className="mt-0.5 shrink-0" />
           <p>
-            Taux de change manquant : <strong>{vue.tauxManquants.map((d) => `${d} → GNF`).join(', ')}</strong>. Les
-            corridors concernés restent affichés dans leur devise mais ne sont pas comptés dans les totaux en {devise}.{' '}
+            {tr('Taux de change manquant :')} <strong>{vue.tauxManquants.map((d) => `${d} → GNF`).join(', ')}</strong>
+            {trx(
+              '. Les corridors concernés restent affichés dans leur devise mais ne sont pas comptés dans les totaux en {0}.',
+              devise,
+            )}{' '}
             <Link to="/parametres/taux-change" className="font-semibold underline underline-offset-2">
-              Saisir les taux
+              {tr('Saisir les taux')}
             </Link>
           </p>
         </div>
@@ -150,7 +159,7 @@ export default function VueGlobalePage() {
       {/* Totaux de la période, dans la devise choisie */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard
-          label="Chiffre d'affaires (HT)"
+          label={tr("Chiffre d'affaires (HT)")}
           value={total?.facture ?? 0}
           formatter={fmt}
           icon={<Receipt size={18} />}
@@ -158,7 +167,7 @@ export default function VueGlobalePage() {
           loading={chargement && !vue}
         />
         <StatCard
-          label="Encaissé"
+          label={tr('Encaissé')}
           value={total?.encaisse ?? 0}
           formatter={fmt}
           icon={<HandCoins size={18} />}
@@ -166,7 +175,7 @@ export default function VueGlobalePage() {
           loading={chargement && !vue}
         />
         <StatCard
-          label="Reste à encaisser"
+          label={tr('Reste à encaisser')}
           value={total?.reste ?? 0}
           formatter={fmt}
           icon={<Wallet size={18} />}
@@ -174,7 +183,7 @@ export default function VueGlobalePage() {
           loading={chargement && !vue}
         />
         <StatCard
-          label="Dépenses"
+          label={tr('Dépenses')}
           value={total?.depenses ?? 0}
           formatter={fmt}
           icon={<Banknote size={18} />}
@@ -182,7 +191,7 @@ export default function VueGlobalePage() {
           loading={chargement && !vue}
         />
         <StatCard
-          label={`Résultat · marge ${formatMarge(total?.marge ?? null)}`}
+          label={tr('Résultat · marge {0}', formatMarge(total?.marge ?? null))}
           value={total?.resultat ?? 0}
           formatter={fmt}
           icon={<Scale size={18} />}
@@ -192,12 +201,12 @@ export default function VueGlobalePage() {
       </div>
       {vue && !vue.total.complet && (
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Totaux sans{' '}
+          {tr('Totaux sans')}{' '}
           {vue.corridors
             .filter((c) => !c.converti)
             .map((c) => c.nom)
             .join(', ')}{' '}
-          (taux de change manquant).
+          {tr('(taux de change manquant).')}
         </p>
       )}
 
@@ -208,10 +217,9 @@ export default function VueGlobalePage() {
           <Evolution vue={vue} />
           <TableauActivite vue={vue} />
           <p className="mt-6 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Chiffre d’affaires : factures émises sur la période, hors taxe. Encaissé : paiements reçus, taxe comprise.
-            Dépenses : dépenses des lots, dépenses maritimes et sorties de caisse. Résultat : encaissé hors taxe moins
-            les dépenses. Reste à encaisser : soldes impayés à ce jour. Aérien et maritime : mêmes calculs par voie,
-            sans les sorties de caisse (frais généraux). Conversion aux derniers taux saisis dans « Taux de change ».
+            {tr(
+              'Chiffre d’affaires : factures émises sur la période, hors taxe. Encaissé : paiements reçus, taxe comprise. Dépenses : dépenses des lots, dépenses maritimes et sorties de caisse. Résultat : encaissé hors taxe moins les dépenses. Reste à encaisser : soldes impayés à ce jour. Aérien et maritime : mêmes calculs par voie, sans les sorties de caisse (frais généraux). Conversion aux derniers taux saisis dans « Taux de change ».',
+            )}
           </p>
         </>
       )}
@@ -261,11 +269,11 @@ function Segments<T extends string>({
 // ─── États financiers par corridor ─────────────────────────────────────────
 
 const COLONNES: { cle: keyof Etats; label: string }[] = [
-  { cle: 'facture', label: 'CA (HT)' },
-  { cle: 'encaisse', label: 'Encaissé' },
-  { cle: 'reste', label: 'Reste à encaisser' },
-  { cle: 'depenses', label: 'Dépenses' },
-  { cle: 'resultat', label: 'Résultat' },
+  { cle: 'facture', label: tr('CA (HT)') },
+  { cle: 'encaisse', label: tr('Encaissé') },
+  { cle: 'reste', label: tr('Reste à encaisser') },
+  { cle: 'depenses', label: tr('Dépenses') },
+  { cle: 'resultat', label: tr('Résultat') },
 ];
 
 // Montant d'un corridor dans SA devise (Guinée en GNF, Europe en EUR, États-Unis en USD, Canada en
@@ -283,7 +291,7 @@ function Cellule({ c, cle, devise }: { c: CorridorGlobal; cle: keyof Etats; devi
       </span>
       {!memeDevise && (
         <span className="block text-xs text-slate-500 dark:text-slate-400">
-          {converti !== undefined ? `≈ ${formatMontant(converti, devise)}` : 'taux manquant'}
+          {converti !== undefined ? `≈ ${formatMontant(converti, devise)}` : tr('taux manquant')}
         </span>
       )}
     </td>
@@ -294,24 +302,24 @@ function TableauEtats({ vue }: { vue: VueGlobale }) {
   return (
     <Card className="mt-6 overflow-hidden">
       <div className="border-b border-slate-100 px-5 py-4 dark:border-night-700">
-        <h2 className="font-semibold text-night-900 dark:text-white">États financiers par corridor</h2>
+        <h2 className="font-semibold text-night-900 dark:text-white">{tr('États financiers par corridor')}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Chaque corridor dans sa devise ; en dessous, l’équivalent en {vue.devise}, la devise du total.
+          {trx('Chaque corridor dans sa devise ; en dessous, l’équivalent en {0}, la devise du total.', vue.devise)}
         </p>
       </div>
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              <th className="px-5 py-3 font-medium">Corridor</th>
+              <th className="px-5 py-3 font-medium">{tr('Corridor')}</th>
               {COLONNES.map((col) => (
                 <th key={col.cle} className="px-4 py-3 text-right font-medium">
                   {col.label}
                 </th>
               ))}
-              <th className="px-4 py-3 text-right font-medium">Marge</th>
+              <th className="px-4 py-3 text-right font-medium">{tr('Marge')}</th>
               <th className="px-4 py-3">
-                <span className="sr-only">Ouvrir</span>
+                <span className="sr-only">{tr('Ouvrir')}</span>
               </th>
             </tr>
           </thead>
@@ -338,7 +346,7 @@ function TableauEtats({ vue }: { vue: VueGlobale }) {
                     to={PAGE_CORRIDOR[c.code]}
                     className="inline-flex items-center gap-1 text-xs font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
-                    Ouvrir <ArrowUpRight size={13} />
+                    {tr('Ouvrir')} <ArrowUpRight size={13} />
                   </Link>
                 </td>
               </tr>
@@ -347,8 +355,10 @@ function TableauEtats({ vue }: { vue: VueGlobale }) {
           <tfoot>
             <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold dark:border-night-600 dark:bg-night-800/60">
               <td className="px-5 py-3 text-night-900 dark:text-white">
-                Total {vue.devise}
-                {!vue.total.complet && <span className="block text-xs font-normal text-slate-500">incomplet</span>}
+                {trx('Total {0}', vue.devise)}
+                {!vue.total.complet && (
+                  <span className="block text-xs font-normal text-slate-500">{tr('incomplet')}</span>
+                )}
               </td>
               {COLONNES.map((col) => (
                 <td
@@ -377,13 +387,13 @@ function TableauEtats({ vue }: { vue: VueGlobale }) {
 // ─── Aérien et maritime ────────────────────────────────────────────────────
 
 const VOIES: { voie: Voie; label: string }[] = [
-  { voie: 'AERIEN', label: 'Aérien' },
-  { voie: 'MARITIME', label: 'Maritime' },
+  { voie: 'AERIEN', label: tr('Aérien') },
+  { voie: 'MARITIME', label: tr('Maritime') },
 ];
 const COLONNES_VOIE: { cle: 'facture' | 'depenses' | 'resultat'; label: string }[] = [
-  { cle: 'facture', label: 'CA (HT)' },
-  { cle: 'depenses', label: 'Dépenses' },
-  { cle: 'resultat', label: 'Résultat' },
+  { cle: 'facture', label: tr('CA (HT)') },
+  { cle: 'depenses', label: tr('Dépenses') },
+  { cle: 'resultat', label: tr('Résultat') },
 ];
 
 // Chaque corridor séparé entre sa voie aérienne et sa voie maritime, dans sa devise (équivalent en
@@ -392,10 +402,11 @@ function TableauVoies({ vue }: { vue: VueGlobale }) {
   return (
     <Card className="mt-6 overflow-hidden">
       <div className="border-b border-slate-100 px-5 py-4 dark:border-night-700">
-        <h2 className="font-semibold text-night-900 dark:text-white">Aérien et maritime</h2>
+        <h2 className="font-semibold text-night-900 dark:text-white">{tr('Aérien et maritime')}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Les mêmes états séparés par voie, sans les sorties de caisse. Guinée maritime : documents en USD, convertis en
-          GNF.
+          {tr(
+            'Les mêmes états séparés par voie, sans les sorties de caisse. Guinée maritime : documents en USD, convertis en GNF.',
+          )}
         </p>
       </div>
       <div className="relative overflow-x-auto">
@@ -403,7 +414,7 @@ function TableauVoies({ vue }: { vue: VueGlobale }) {
           <thead>
             <tr className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
               <th rowSpan={2} className="px-5 py-3 text-left font-medium">
-                Corridor
+                {tr('Corridor')}
               </th>
               {VOIES.map((v) => (
                 <th
@@ -454,7 +465,7 @@ function TableauVoies({ vue }: { vue: VueGlobale }) {
                         </span>
                         {c.devise !== vue.devise && (
                           <span className="block text-xs text-slate-500 dark:text-slate-400">
-                            {converti !== undefined ? `≈ ${formatMontant(converti, vue.devise)}` : 'taux manquant'}
+                            {converti !== undefined ? `≈ ${formatMontant(converti, vue.devise)}` : tr('taux manquant')}
                           </span>
                         )}
                       </td>
@@ -466,7 +477,7 @@ function TableauVoies({ vue }: { vue: VueGlobale }) {
           </tbody>
           <tfoot>
             <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold dark:border-night-600 dark:bg-night-800/60">
-              <td className="px-5 py-3 text-night-900 dark:text-white">Total {vue.devise}</td>
+              <td className="px-5 py-3 text-night-900 dark:text-white">{trx('Total {0}', vue.devise)}</td>
               {VOIES.flatMap((v) => {
                 const t = vue.totalParVoie.find((x) => x.voie === v.voie);
                 return COLONNES_VOIE.map((col, i) => {
@@ -510,16 +521,16 @@ function Evolution({ vue }: { vue: VueGlobale }) {
     <Card className="mt-6 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-semibold text-night-900 dark:text-white">Évolution sur douze mois</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Par corridor, en {vue.devise}.</p>
+          <h2 className="font-semibold text-night-900 dark:text-white">{tr('Évolution sur douze mois')}</h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{trx('Par corridor, en {0}.', vue.devise)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Segments
-            label="Mesure"
+            label={tr('Mesure')}
             valeur={mesure}
             options={[
-              { code: 'facture', label: "Chiffre d'affaires" },
-              { code: 'resultat', label: 'Résultat' },
+              { code: 'facture', label: tr("Chiffre d'affaires") },
+              { code: 'resultat', label: tr('Résultat') },
             ]}
             onChange={setMesure}
           />
@@ -528,7 +539,7 @@ function Evolution({ vue }: { vue: VueGlobale }) {
             onClick={() => setTableau((t) => !t)}
             className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-night-900 dark:border-night-700 dark:text-slate-300 dark:hover:text-white"
           >
-            {tableau ? 'Voir le graphique' : 'Voir le tableau'}
+            {tableau ? tr('Voir le graphique') : tr('Voir le tableau')}
           </button>
         </div>
       </div>
@@ -538,7 +549,7 @@ function Evolution({ vue }: { vue: VueGlobale }) {
           <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                <th className="py-2 pr-4 font-medium">Mois</th>
+                <th className="py-2 pr-4 font-medium">{tr('Mois')}</th>
                 {ORDRE.map((c) => (
                   <th key={c} className="px-3 py-2 text-right font-medium">
                     {NOMS[c]}
@@ -615,7 +626,7 @@ function Evolution({ vue }: { vue: VueGlobale }) {
       )}
       {absents.length > 0 && (
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-          Non affiché (taux de change manquant) : {absents.map((c) => NOMS[c]).join(', ')}.
+          {tr('Non affiché (taux de change manquant) :')} {absents.map((c) => NOMS[c]).join(', ')}.
         </p>
       )}
     </Card>
@@ -627,25 +638,25 @@ function Evolution({ vue }: { vue: VueGlobale }) {
 function TableauActivite({ vue }: { vue: VueGlobale }) {
   const lignes = [
     ...vue.corridors.map((c) => ({ code: c.code as CodeCorridor | null, nom: c.nom, a: c.activite })),
-    { code: null, nom: 'Total', a: vue.activiteTotale },
+    { code: null, nom: tr('Total'), a: vue.activiteTotale },
   ];
   return (
     <Card className="mt-6 overflow-hidden">
       <div className="border-b border-slate-100 px-5 py-4 dark:border-night-700">
-        <h2 className="font-semibold text-night-900 dark:text-white">Activité</h2>
+        <h2 className="font-semibold text-night-900 dark:text-white">{tr('Activité')}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Colis reçus et poids sur la période ; colis en route et lots en cours à ce jour.
+          {tr('Colis reçus et poids sur la période ; colis en route et lots en cours à ce jour.')}
         </p>
       </div>
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              <th className="px-5 py-3 font-medium">Corridor</th>
-              <th className="px-4 py-3 text-right font-medium">Colis reçus</th>
-              <th className="px-4 py-3 text-right font-medium">Poids</th>
-              <th className="px-4 py-3 text-right font-medium">Colis en route</th>
-              <th className="px-4 py-3 text-right font-medium">Lots en cours</th>
+              <th className="px-5 py-3 font-medium">{tr('Corridor')}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr('Colis reçus')}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr('Poids')}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr('Colis en route')}</th>
+              <th className="px-4 py-3 text-right font-medium">{tr('Lots en cours')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-night-700">

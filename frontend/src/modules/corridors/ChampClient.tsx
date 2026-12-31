@@ -1,3 +1,5 @@
+import { ChampLangue, LangueClient } from '@/modules/clients/components/ChampLangue';
+import { tr, trx } from '@/lib/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AlertCircle, Loader2, Plus, Search, UserCheck, X } from 'lucide-react';
 import { z } from 'zod';
@@ -18,7 +20,7 @@ export interface ClientChoisi {
 }
 
 const schema = z.object({
-  fullName: texteRequis('Le nom complet est requis.', 2),
+  fullName: texteRequis(tr('Le nom complet est requis.'), 2),
   phoneWhatsapp: telephoneFacultatif,
 });
 
@@ -48,6 +50,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
   const [nom, setNom] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [adresse, setAdresse] = useState('');
+  const [langue, setLangue] = useState<LangueClient>('fr');
   const [enregistrement, setEnregistrement] = useState(false);
   const v = useValidation(schema);
   const conteneur = useRef<HTMLDivElement>(null);
@@ -97,6 +100,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
     setNom(saisie.trim());
     setWhatsapp('');
     setAdresse('');
+    setLangue('fr');
     v.setErreurs({});
     setCreation(true);
     setOuvert(false);
@@ -110,8 +114,9 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
         fullName: nom.trim(),
         phoneWhatsapp: whatsapp.trim() || undefined,
         address: adresse.trim() || undefined,
+        langue,
       });
-      notify.success(`Client ${c.nom} enregistré (${c.code}).`);
+      notify.success(tr('Client {0} enregistré ({1}).', c.nom, c.code));
       onChange(c);
       setCreation(false);
       setSaisie('');
@@ -145,7 +150,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
   if (value) {
     return (
       <div>
-        <p className="mb-1.5 block text-sm font-medium text-night-700 dark:text-slate-300">Client</p>
+        <p className="mb-1.5 block text-sm font-medium text-night-700 dark:text-slate-300">{tr('Client')}</p>
         <div className="flex items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-night-600 dark:bg-night-800">
           <UserCheck size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span className="min-w-0 flex-1 truncate text-sm text-night-900 dark:text-slate-100">
@@ -157,7 +162,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
               onClick={() => onChange(null)}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-night-700"
             >
-              <X size={13} /> Changer
+              <X size={13} /> {tr('Changer')}
             </button>
           )}
         </div>
@@ -170,7 +175,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
   return (
     <div ref={conteneur} className="relative">
       <label htmlFor={`${id}-champ`} className="mb-1.5 block text-sm font-medium text-night-700 dark:text-slate-300">
-        Client
+        {tr('Client')}
       </label>
       {!creation && (
         <>
@@ -187,7 +192,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
               aria-describedby={erreur ? `${id}-erreur` : `${id}-aide`}
               aria-activedescendant={ouvert && options.length ? `${id}-option-${actif}` : undefined}
               autoComplete="off"
-              placeholder="Tapez le nom du client, son code DSL-… ou son numéro"
+              placeholder={tr('Tapez le nom du client, son code DSL-… ou son numéro')}
               value={saisie}
               disabled={disabled}
               onChange={(e) => {
@@ -212,7 +217,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
             <ul
               id={listeId}
               role="listbox"
-              aria-label="Clients correspondants"
+              aria-label={tr('Clients correspondants')}
               className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl dark:border-night-700 dark:bg-night-900"
             >
               {options.map((o, i) => (
@@ -240,11 +245,13 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
                           {o.c.telephone ? ` · ${o.c.telephone}` : ''}
                         </span>
                       </span>
-                      {o.c.reste > 0 && <span className="shrink-0 text-xs text-red-600 dark:text-red-400">impayé</span>}
+                      {o.c.reste > 0 && (
+                        <span className="shrink-0 text-xs text-red-600 dark:text-red-400">{tr('impayé')}</span>
+                      )}
                     </>
                   ) : (
                     <span className="flex items-center gap-2 font-medium text-cargo-700 dark:text-cargo-300">
-                      <Plus size={15} /> Créer le client « {saisie.trim()} »
+                      <Plus size={15} /> {trx('Créer le client « {0} »', saisie.trim())}
                     </span>
                   )}
                 </li>
@@ -263,7 +270,7 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
             </p>
           ) : (
             <p id={`${id}-aide`} className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-              Nouveau client ? Tapez son nom puis choisissez « Créer le client ».
+              {tr('Nouveau client ? Tapez son nom puis choisissez « Créer le client ».')}
             </p>
           )}
         </>
@@ -272,12 +279,12 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
       {creation && (
         <div className="rounded-xl border border-cargo-500/40 bg-cargo-500/5 p-3">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-cargo-700 dark:text-cargo-300">
-            Nouveau client
+            {tr('Nouveau client')}
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Input
-              aria-label="Nom complet du nouveau client"
-              placeholder="Nom complet (ou raison sociale)"
+              aria-label={tr('Nom complet du nouveau client')}
+              placeholder={tr('Nom complet (ou raison sociale)')}
               value={nom}
               error={v.erreurs.fullName}
               onChange={(e) => {
@@ -286,9 +293,9 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
               }}
             />
             <Input
-              aria-label="WhatsApp du nouveau client (facultatif)"
+              aria-label={tr('WhatsApp du nouveau client (facultatif)')}
               inputMode="tel"
-              placeholder={`WhatsApp (facultatif) : ${EXEMPLES[corridor]}`}
+              placeholder={tr('WhatsApp (facultatif) : {0}', EXEMPLES[corridor])}
               value={whatsapp}
               error={v.erreurs.phoneWhatsapp}
               onChange={(e) => {
@@ -299,19 +306,22 @@ export function ChampClient({ corridor, value, onChange, erreur, disabled = fals
           </div>
           <div className="mt-2">
             <Textarea
-              aria-label="Adresse du nouveau client"
+              aria-label={tr('Adresse du nouveau client')}
               rows={2}
-              placeholder="Adresse (imprimée sur la facture) : n°, rue, code postal, ville, pays"
+              placeholder={tr('Adresse (imprimée sur la facture) : n°, rue, code postal, ville, pays')}
               value={adresse}
               onChange={(e) => setAdresse(e.target.value)}
             />
           </div>
+          <div className="mt-2">
+            <ChampLangue value={langue} onChange={setLangue} />
+          </div>
           <div className="mt-2 flex justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setCreation(false)}>
-              Annuler
+              {tr('Annuler')}
             </Button>
             <Button size="sm" loading={enregistrement} onClick={creer}>
-              Créer et choisir ce client
+              {tr('Créer et choisir ce client')}
             </Button>
           </div>
         </div>

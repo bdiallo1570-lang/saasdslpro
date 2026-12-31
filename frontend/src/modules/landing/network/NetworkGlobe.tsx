@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef } from 'react';
 
 // Globe du réseau DSL, dessiné sur un canvas 2D (aucune bibliothèque) : la terre en points, les
@@ -167,7 +168,7 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
 
       // Halo ambré très léger, puis le disque du globe
       const halo = ctx!.createRadialGradient(cx, cy, R * 0.92, cx, cy, R * 1.28);
-      halo.addColorStop(0, `rgba(${EMBER},0.10)`);
+      halo.addColorStop(0, `rgba(${EMBER},0.2)`);
       halo.addColorStop(1, `rgba(${EMBER},0)`);
       ctx!.fillStyle = halo;
       ctx!.fillRect(0, 0, W, H);
@@ -228,8 +229,8 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
         if (estActive) {
           ctx!.save();
           ctx!.shadowColor = `rgba(${EMBER},0.9)`;
-          ctx!.shadowBlur = 10 * dpr;
-          ctx!.lineWidth = 1.8 * dpr;
+          ctx!.shadowBlur = 20 * dpr;
+          ctx!.lineWidth = 2.4 * dpr;
           ctx!.strokeStyle = `rgba(${EMBER},0.95)`;
           ctx!.stroke();
           ctx!.restore();
@@ -252,7 +253,7 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
             if (cache(p)) continue;
             const a = (1 - k / 10) * (estActive ? 1 : 0.45);
             ctx!.beginPath();
-            ctx!.arc(p[0], p[1], (estActive ? 2.2 : 1.5) * dpr * (1 - k / 14), 0, Math.PI * 2);
+            ctx!.arc(p[0], p[1], (estActive ? 3.2 : 2) * dpr * (1 - k / 14), 0, Math.PI * 2);
             ctx!.fillStyle = `rgba(${estActive ? '255,217,168' : CREAM},${a.toFixed(3)})`;
             ctx!.fill();
           }
@@ -272,7 +273,7 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
         if ((actif || depart) && !reduit) {
           const t = (now % 2400) / 2400;
           ctx!.beginPath();
-          ctx!.arc(p[0], p[1], (4 + 14 * t) * dpr, 0, Math.PI * 2);
+          ctx!.arc(p[0], p[1], (4 + 26 * t) * dpr, 0, Math.PI * 2);
           ctx!.strokeStyle = `rgba(${EMBER},${(0.6 * (1 - t) * fondu).toFixed(3)})`;
           ctx!.lineWidth = dpr;
           ctx!.stroke();
@@ -284,7 +285,12 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
         ctx!.shadowColor = 'rgba(0,0,0,0.85)';
         ctx!.shadowBlur = 6 * dpr;
         ctx!.fillStyle = depart || actif ? `rgba(255,217,168,${fondu})` : `rgba(${CREAM},${(0.55 * fondu).toFixed(3)})`;
-        ctx!.fillText(label.toUpperCase(), p[0] + 9 * dpr, p[1]);
+        // À droite du point, ou à gauche si l'étiquette sortait du cadre (téléphone)
+        const texte = label.toUpperCase();
+        const aGauche = p[0] + 9 * dpr + ctx!.measureText(texte).width > W - 4 * dpr;
+        ctx!.textAlign = aGauche ? 'right' : 'left';
+        ctx!.fillText(texte, p[0] + (aGauche ? -9 : 9) * dpr, p[1]);
+        ctx!.textAlign = 'left';
         ctx!.shadowBlur = 0;
       };
       for (const l of lignes) repere(l.toV, l.label, l.code === enCours, false);
@@ -298,7 +304,7 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
       // Caméra : rejoint la vue du trajet actif (approche exponentielle), avec une légère dérive
       if (!glisse && now > libreJusqua) {
         const [tLon, tLat] = cible().vue;
-        const derive = reduit ? 0 : Math.sin(now / 7000) * 5;
+        const derive = reduit ? 0 : Math.sin(now / 6000) * 9;
         const k = reduit ? 1 : 1 - Math.exp(-dt * 2.4);
         lon += ecartAngle(lon, tLon + derive) * k;
         lat += (tLat - lat) * k;
@@ -374,7 +380,11 @@ export function NetworkGlobe({ hub, routes, active, className, onInteract }: Net
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label={`Carte du réseau DSL Air Cargo : départ de ${hub.label} vers ${routes.map((r) => r.label).join(', ')}.`}
+        aria-label={tr(
+          'Carte du réseau DSL Air Cargo : départ de {0} vers {1}.',
+          hub.label,
+          routes.map((r) => r.label).join(', '),
+        )}
         className="absolute inset-0 h-full w-full cursor-grab touch-pan-y active:cursor-grabbing"
       />
     </div>

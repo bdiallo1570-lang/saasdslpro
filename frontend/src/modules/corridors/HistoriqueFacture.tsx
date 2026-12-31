@@ -1,3 +1,4 @@
+import { LOCALE, tr, trx } from '@/lib/i18n';
 import { useState } from 'react';
 import { ChevronDown, History } from 'lucide-react';
 import { EtatFacture, ModificationFacture, montant } from './corridors.api';
@@ -6,7 +7,7 @@ import { EtatFacture, ModificationFacture, montant } from './corridors.api';
 // motif, et ce qui a changé (avant → après). Replié par défaut sous la facture.
 
 const date = (d: string) =>
-  new Date(d).toLocaleString('fr-FR', {
+  new Date(d).toLocaleString(LOCALE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -14,31 +15,31 @@ const date = (d: string) =>
     minute: '2-digit',
   });
 const jour = (d: string | null) =>
-  d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : 'aucune';
+  d ? new Date(d).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' }) : tr('aucune');
 const ligneTexte = (l: EtatFacture['lignes'][number], devise: string) =>
-  `${l.libelle} · ${l.quantite.toLocaleString('fr-FR')} ${l.unite} × ${montant(l.prixUnitaire, devise)}`;
+  `${l.libelle} · ${l.quantite.toLocaleString(LOCALE)} ${l.unite} × ${montant(l.prixUnitaire, devise)}`;
 
 // Liste des changements lisibles entre deux états
 function changements(a: EtatFacture, b: EtatFacture, devise: string) {
   const c: { quoi: string; avant: string; apres: string }[] = [];
   if (a.client.id !== b.client.id) {
     c.push({
-      quoi: 'Client',
+      quoi: tr('Client'),
       avant: `${a.client.nom} (${a.client.code})`,
       apres: `${b.client.nom} (${b.client.code})`,
     });
   }
   const la = a.lignes.map((l) => ligneTexte(l, devise));
   const lb = b.lignes.map((l) => ligneTexte(l, devise));
-  if (la.join('|') !== lb.join('|')) c.push({ quoi: 'Lignes', avant: la.join(' ; '), apres: lb.join(' ; ') });
+  if (la.join('|') !== lb.join('|')) c.push({ quoi: tr('Lignes'), avant: la.join(' ; '), apres: lb.join(' ; ') });
   if (a.remise !== b.remise)
-    c.push({ quoi: 'Remise', avant: montant(a.remise, devise), apres: montant(b.remise, devise) });
+    c.push({ quoi: tr('Remise'), avant: montant(a.remise, devise), apres: montant(b.remise, devise) });
   if ((a.dateEcheance ?? '') !== (b.dateEcheance ?? '')) {
-    c.push({ quoi: 'Échéance', avant: jour(a.dateEcheance), apres: jour(b.dateEcheance) });
+    c.push({ quoi: tr('Échéance'), avant: jour(a.dateEcheance), apres: jour(b.dateEcheance) });
   }
-  if ((a.note ?? '') !== (b.note ?? '')) c.push({ quoi: 'Note', avant: a.note || '—', apres: b.note || '—' });
+  if ((a.note ?? '') !== (b.note ?? '')) c.push({ quoi: tr('Note'), avant: a.note || '—', apres: b.note || '—' });
   if (a.totalTtc !== b.totalTtc) {
-    c.push({ quoi: 'Total', avant: montant(a.totalTtc, devise), apres: montant(b.totalTtc, devise) });
+    c.push({ quoi: tr('Total'), avant: montant(a.totalTtc, devise), apres: montant(b.totalTtc, devise) });
   }
   return c;
 }
@@ -58,7 +59,12 @@ export function HistoriqueFacture({ modifications, devise }: { modifications: Mo
       >
         <History size={13} className="shrink-0" />
         <span className="flex-1">
-          Modifiée {modifications.length} fois · dernière le {date(derniere.createdAt)} par {derniere.auteur}
+          {trx(
+            'Modifiée {0} fois · dernière le {1} par {2}',
+            modifications.length,
+            date(derniere.createdAt),
+            derniere.auteur,
+          )}
         </span>
         <ChevronDown size={14} className={`shrink-0 transition-transform ${ouvert ? 'rotate-180' : ''}`} />
       </button>
@@ -69,7 +75,7 @@ export function HistoriqueFacture({ modifications, devise }: { modifications: Mo
               <p className="font-medium text-night-900 dark:text-slate-100">
                 {date(m.createdAt)} · {m.auteur}
               </p>
-              <p className="mt-0.5 text-slate-600 dark:text-slate-300">Motif : {m.motif}</p>
+              <p className="mt-0.5 text-slate-600 dark:text-slate-300">{trx('Motif : {0}', m.motif)}</p>
               <ul className="mt-1.5 space-y-1">
                 {changements(m.avant, m.apres, devise).map((c) => (
                   <li key={c.quoi} className="text-slate-600 dark:text-slate-300">

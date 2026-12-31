@@ -1,3 +1,4 @@
+import { avecLangue } from '@/lib/langue';
 import { AppError } from '@/lib/errors';
 import { DocumentType, documentUrl, signDocumentToken } from '@/lib/documentLinks';
 import { generateFacturePdf, FactureCompletePourPdf } from '@/lib/pdf/facturePdf';
@@ -7,6 +8,7 @@ import { getPaiementForReceipt } from '@/modules/paiements/paiements.service';
 import { getDevis, serializeDevis } from '@/modules/devis/devis.service';
 import { generateDevisPdf } from '@/lib/pdf/devisPdf';
 import { getCorridorDocument } from '@/modules/corridors/corridors.documents';
+import { getProformaColis } from '@/modules/corridors/proformaColis';
 
 export class DocumentError extends AppError {}
 
@@ -18,6 +20,8 @@ export interface DocumentSummary {
   numero: string;
   clientNom: string;
   clientTelephone: string | null;
+  // Langue de la fiche client : PDF et message d'envoi
+  langue: string;
   date: string;
   montant: number;
   devise: string;
@@ -30,6 +34,8 @@ export interface DocumentSummary {
   whatsapp?: string | null;
   // Reçu d'un acompte versé avant la facture (factureNumero porte alors le colis concerné)
   acompte?: boolean;
+  // Proforma des colis reçus : nombre de colis annoncés
+  nombreColis?: number;
 }
 
 export interface DocumentFile {
@@ -48,6 +54,7 @@ async function factureDocument(id: string, withPdf: boolean): Promise<DocumentFi
     numero: facture.factureNumber,
     clientNom: facture.client.fullName,
     clientTelephone: facture.client.phoneWhatsapp || facture.client.phoneGn || null,
+    langue: facture.client.langue,
     date: facture.createdAt.toISOString(),
     montant: Number(facture.montantTotal),
     devise: facture.currency,
@@ -55,7 +62,9 @@ async function factureDocument(id: string, withPdf: boolean): Promise<DocumentFi
     factureNumero: facture.factureNumber,
   };
   const buffer = withPdf
-    ? await generateFacturePdf(facture as FactureCompletePourPdf, { documentUrl: documentUrl('facture', id) })
+    ? await avecLangue(facture.client.langue, () =>
+        generateFacturePdf(facture as FactureCompletePourPdf, { documentUrl: documentUrl('facture', id) }),
+      )
     : Buffer.alloc(0);
   return { buffer, filename: `facture-${facture.factureNumber}.pdf`, summary };
 }
@@ -72,6 +81,7 @@ async function recuDocument(id: string, withPdf: boolean): Promise<DocumentFile>
     numero,
     clientNom: facture.client.fullName,
     clientTelephone: facture.client.phoneWhatsapp || facture.client.phoneGn || null,
+    langue: facture.client.langue,
     date: (paiement.datePaiement ?? paiement.createdAt).toISOString(),
     montant: Number(paiement.montant),
     devise: paiement.currency,
@@ -79,14 +89,16 @@ async function recuDocument(id: string, withPdf: boolean): Promise<DocumentFile>
     factureNumero: facture.factureNumber,
   };
   const buffer = withPdf
-    ? await generatePaymentReceiptPdf({
-        paiement,
-        facture,
-        client: facture.client,
-        colis: facture.colis,
-        agent,
-        documentUrl: documentUrl('recu', id),
-      })
+    ? await avecLangue(facture.client.langue, () =>
+        generatePaymentReceiptPdf({
+          paiement,
+          facture,
+          client: facture.client,
+          colis: facture.colis,
+          agent,
+          documentUrl: documentUrl('recu', id),
+        }),
+      )
     : Buffer.alloc(0);
   return { buffer, filename: `recu-${numero}.pdf`, summary };
 }
@@ -100,6 +112,7 @@ async function devisDocument(variante: 'devis' | 'proforma', id: string, withPdf
     numero,
     clientNom: devis.client.nom,
     clientTelephone: devis.client.telephone,
+    langue: devis.client.langue,
     date: new Date(devis.createdAt).toISOString(),
     montant: devis.total,
     devise: 'GNF',
@@ -109,7 +122,9 @@ async function devisDocument(variante: 'devis' | 'proforma', id: string, withPdf
     expire: devis.expire,
   };
   const buffer = withPdf
-    ? await generateDevisPdf(devis, variante, { documentUrl: documentUrl(variante, id) })
+    ? await avecLangue(devis.client.langue, () =>
+        generateDevisPdf(devis, variante, { documentUrl: documentUrl(variante, id) }),
+      )
     : Buffer.alloc(0);
   return { buffer, filename: `${variante === 'proforma' ? 'proforma' : 'devis'}-${numero}.pdf`, summary };
 }
@@ -118,6 +133,7 @@ export function getDocument(type: DocumentType, id: string, withPdf = true): Pro
   if (type === 'cdevis' || type === 'cproforma' || type === 'cfacture' || type === 'crecu') {
     return getCorridorDocument(type, id, withPdf);
   }
+  if (type === 'pcolis') return getProformaColis(id, withPdf);
   if (type === 'devis' || type === 'proforma') return devisDocument(type, id, withPdf);
   return type === 'facture' ? factureDocument(id, withPdf) : recuDocument(id, withPdf);
 }

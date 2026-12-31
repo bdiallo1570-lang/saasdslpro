@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ReactNode, useEffect, useId, useRef } from 'react';
 import { X } from 'lucide-react';
@@ -66,7 +67,7 @@ export function Modal({ open, onClose, title, children, maxWidthClassName = 'max
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Fermer"
+                  aria-label={tr('Fermer')}
                   className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-all duration-200 hover:rotate-90 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-night-700 dark:hover:text-slate-200"
                 >
                   <X size={17} />

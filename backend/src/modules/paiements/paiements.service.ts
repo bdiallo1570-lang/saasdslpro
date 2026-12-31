@@ -4,6 +4,7 @@ import { resolveRateForFacture } from '@/lib/exchangeRate';
 import { sendRelanceImpaye } from '@/lib/whatsapp/notifications';
 import { ensureFactureForColis } from '@/modules/factures/factures.service';
 import { computePaiementColis } from '@/modules/colis/colis.presenter';
+import { verrouillerCaisse } from '@/modules/caisse/caisse.service';
 import { AppError } from '@/lib/errors';
 
 export class PaiementError extends AppError {}
@@ -63,6 +64,7 @@ export async function createPaiement(input: CreatePaiementInput, receivedByUserI
 
     let cashTransactionId: string | null = null;
     if (input.closureId) {
+      await verrouillerCaisse(tx, input.closureId);
       const closure = await tx.cashRegisterClosure.findFirst({
         where: { id: input.closureId, status: 'OUVERTE' },
       });
@@ -130,7 +132,8 @@ export async function createPaiement(input: CreatePaiementInput, receivedByUserI
     }
     const montantTotalGnf = Number(facture.montantTotal) * tauxFactureVersGnf;
 
-    const newStatus = totalPayeGnf >= montantTotalGnf ? 'PAYE' : totalPayeGnf > 0 ? 'PARTIEL' : 'IMPAYE';
+    // Moins d'un franc d'écart (conversion d'une devise) : soldée, comme à l'écran (computePaiementColis)
+    const newStatus = totalPayeGnf > montantTotalGnf - 1 ? 'PAYE' : totalPayeGnf > 0 ? 'PARTIEL' : 'IMPAYE';
 
     await tx.facture.update({ where: { id: input.factureId }, data: { status: newStatus } });
 
@@ -175,7 +178,7 @@ export async function createPaiementForColis(lotId: string, input: CreatePaiemen
   }
   // Encaissements tenus en GNF (Guinée) ; ceux des autres corridors arrivent avec leurs factures
   if (colis.corridor !== 'GN' || colis.transport === 'MARITIME') {
-    throw new PaiementError('Les paiements des colis de ce corridor ne sont pas encore disponibles.');
+    throw new PaiementError('Encaissez ce colis depuis sa fiche : il est réglé par les documents de son corridor.');
   }
 
   const factureId = await prisma.$transaction(async (tx) => {

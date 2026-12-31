@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
@@ -9,11 +11,11 @@ import { DESTINATIONS, DestinationCode } from '../network/destinations';
 
 // Un lien = une section distincte (l'ancien menu pointait deux fois vers le calculateur).
 const NAV_LINKS = [
-  { label: 'Destinations', id: 'destinations' },
-  { label: 'Tarifs', id: 'calculateur' },
-  { label: 'Maritime', id: 'maritime' },
-  { label: 'Entrepôts', id: 'entrepots' },
-  { label: 'Produits interdits', id: 'produits-interdits' },
+  { label: tr('Destinations'), id: 'destinations' },
+  { label: tr('Tarifs'), id: 'calculateur' },
+  { label: tr('Maritime'), id: 'maritime' },
+  { label: tr('Entrepôts'), id: 'entrepots' },
+  { label: tr('Produits interdits'), id: 'produits-interdits' },
   { label: 'FAQ', id: 'faq' },
 ];
 
@@ -79,7 +81,9 @@ export function Navbar({
   const [hidden, setHidden] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const lastY = useRef(0);
-  const onDark = isDark || overHero;
+  // Section « nuit » sous la barre (marquée data-nuit) : la barre s'assombrit avec elle
+  const [surNuit, setSurNuit] = useState(false);
+  const onDark = isDark || overHero || surNuit;
   const { scrollY } = useScroll();
 
   useMotionValueEvent(scrollY, 'change', (y) => {
@@ -92,6 +96,22 @@ export function Navbar({
     else if (delta > 2) setHidden(true);
     lastY.current = y;
   });
+
+  useEffect(() => {
+    const dessous = new Set<Element>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) dessous.add(e.target);
+          else dessous.delete(e.target);
+        }
+        setSurNuit(dessous.size > 0);
+      },
+      { rootMargin: '-3% 0px -96% 0px' },
+    );
+    document.querySelectorAll('[data-nuit]').forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [destination, isDark]);
 
   // Section « active » : celle qui traverse le tiers haut de l'écran
   useEffect(() => {
@@ -108,9 +128,16 @@ export function Navbar({
     return () => observer.disconnect();
   }, [liens]);
 
+  // Menu mobile ouvert : la section visée descend de sa hauteur ; on défile une fois qu'il est refermé
+  const cibleApresMenu = useRef<string | null>(null);
   function go(id: string) {
+    if (!mobileOpen) return scrollToId(id);
+    cibleApresMenu.current = id;
     setMobileOpen(false);
-    scrollToId(id);
+  }
+  function menuReferme() {
+    if (cibleApresMenu.current) scrollToId(cibleApresMenu.current);
+    cibleApresMenu.current = null;
   }
 
   const linkTone = onDark ? 'text-slate-200 hover:text-white' : 'text-slate-600 hover:text-night-900';
@@ -126,10 +153,12 @@ export function Navbar({
       transition={{ duration: ready ? 0.7 : 0, ease: EASE_OUT }}
       className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-colors duration-300 ${
         overHero
-          ? 'bg-black/25 border-white/10'
+          ? `${mobileOpen ? 'bg-ink-950' : 'bg-black/25'} border-white/10`
           : isDark
             ? 'bg-night-900/80 border-white/10'
-            : 'bg-white/80 border-slate-200'
+            : surNuit
+              ? 'bg-ink-950/90 border-white/10'
+              : 'bg-white/[0.97] border-slate-200'
       }`}
     >
       <motion.div
@@ -141,7 +170,7 @@ export function Navbar({
         <button
           type="button"
           onClick={() => (logoVersAccueil ? navigate('/') : go('suivi'))}
-          aria-label="DSL Air Cargo — retour à l'accueil"
+          aria-label={tr('DSL Air Cargo — retour à l’accueil')}
           className="group flex items-center gap-3"
         >
           <motion.img
@@ -150,10 +179,10 @@ export function Navbar({
             transition={{ duration: 0.25, ease: 'easeOut', rotate: { duration: 0.9, ease: EASE_OUT } }}
             src="/images/backgrounds/dsl-logo-96.webp"
             alt=""
-            className="rounded-full object-cover shadow-glow-cargo shrink-0"
+            className="rounded-full object-cover shrink-0"
           />
           <span
-            className={`font-editorial text-[26px] sm:text-[30px] font-normal leading-none tracking-normal ${
+            className={`whitespace-nowrap font-editorial text-[17px] min-[350px]:text-[21px] min-[400px]:text-[26px] sm:text-[30px] font-normal leading-none tracking-normal ${
               onDark ? 'text-white' : 'text-night-900'
             }`}
           >
@@ -167,13 +196,13 @@ export function Navbar({
                   : 'bg-cargo-50 text-cargo-700 border-cargo-200'
               }`}
             >
-              Chine ➔ 4 destinations
+              {tr('Chine ➔ 4 destinations')}
             </span>
           )}
         </button>
 
         {/* Liens : repère qui glisse d'un lien à l'autre, texte qui roule au survol */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Navigation principale">
+        <nav className="hidden xl:flex items-center gap-1" aria-label={tr('Navigation principale')}>
           {liens.map((link, i) => {
             const isActive = active === link.id;
             return (
@@ -202,12 +231,13 @@ export function Navbar({
           })}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <BoutonLangue sombre={onDark} />
           <motion.button
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.92 }}
             onClick={onToggleTheme}
-            aria-label="Basculer le thème clair/sombre"
+            aria-label={tr('Basculer le thème clair/sombre')}
             className={`h-9 w-9 flex items-center justify-center rounded-full transition-colors overflow-hidden ${
               onDark ? 'text-slate-300 hover:bg-white/10' : 'text-slate-500 hover:bg-slate-100'
             }`}
@@ -233,7 +263,7 @@ export function Navbar({
               transition={{ duration: 0.6, ease: EASE_OUT, delay: ready ? 0.95 : 0 }}
               whileTap={{ scale: 0.96 }}
               onClick={() => navigate('/connexion')}
-              className={`group relative inline-flex items-center gap-2 overflow-hidden rounded-full border pl-4 pr-3 py-2 font-display text-[13px] font-bold tracking-wide transition-colors ${
+              className={`group relative inline-flex items-center gap-2 overflow-hidden rounded-full border pl-4 pr-3 py-2 text-sm font-semibold transition-colors ${
                 onDark
                   ? 'border-white/30 text-white hover:bg-white/10'
                   : 'border-slate-300 text-night-900 hover:bg-slate-100'
@@ -242,10 +272,10 @@ export function Navbar({
               {/* Reflet qui traverse le bouton au survol */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/4 -skew-x-12 bg-white/30 opacity-0 transition-all duration-700 group-hover:left-[120%] group-hover:opacity-100"
+                className="pointer-events-none absolute inset-y-0 -left-1/3 w-1/4 -skew-x-12 bg-white/30 opacity-0 transition-[left,opacity] duration-700 group-hover:left-[120%] group-hover:opacity-100"
               />
               <span className="relative">
-                <RollText>Connexion</RollText>
+                <RollText>{tr('Connexion')}</RollText>
               </span>
               <ArrowUpRight
                 size={15}
@@ -257,9 +287,9 @@ export function Navbar({
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={() => setMobileOpen((v) => !v)}
-            aria-label={mobileOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-label={mobileOpen ? tr('Fermer le menu') : tr('Ouvrir le menu')}
             aria-expanded={mobileOpen}
-            className={`md:hidden h-9 w-9 flex items-center justify-center rounded-full ${
+            className={`xl:hidden h-9 w-9 flex items-center justify-center rounded-full ${
               onDark ? 'text-slate-200' : 'text-slate-600'
             }`}
           >
@@ -282,15 +312,17 @@ export function Navbar({
       {/* Onglets des destinations : la landing affiche les tarifs et informations de la destination choisie */}
       {onDestination && (
         <div className={`border-t ${onDark ? 'border-white/10' : 'border-slate-200'}`}>
-          <div className="mx-auto flex h-11 max-w-7xl items-center gap-3 overflow-x-auto px-4 sm:px-6 [scrollbar-width:none]">
+          <div className="mx-auto flex h-11 max-w-7xl items-center gap-3 overflow-x-auto px-2 min-[380px]:px-4 sm:px-6 [scrollbar-width:none]">
             <span
-              className={`hidden shrink-0 font-label text-[10px] uppercase tracking-[0.25em] sm:block ${
-                onDark ? 'text-slate-400' : 'text-slate-500'
-              }`}
+              className={`hidden shrink-0 text-xs font-medium sm:block ${onDark ? 'text-slate-300' : 'text-slate-600'}`}
             >
-              Envoyer vers
+              {tr('Envoyer vers')}
             </span>
-            <div role="tablist" aria-label="Choisir la destination" className="mx-auto flex shrink-0 gap-1 sm:mx-0">
+            <div
+              role="tablist"
+              aria-label={tr('Choisir la destination')}
+              className="mx-auto flex shrink-0 gap-0 min-[380px]:gap-1 sm:mx-0"
+            >
               {DESTINATIONS.map((d) => {
                 const choisie = d.code === destination;
                 return (
@@ -303,7 +335,7 @@ export function Navbar({
                       setMobileOpen(false);
                       if (!choisie) onDestination(d.code);
                     }}
-                    className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm ${
+                    className={`relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1.5 text-xs min-[380px]:px-2.5 font-medium transition-colors sm:px-3.5 sm:text-sm ${
                       choisie
                         ? onDark
                           ? 'text-white'
@@ -333,14 +365,14 @@ export function Navbar({
       )}
 
       {/* Menu mobile : grands liens qui se lèvent un à un depuis un masque */}
-      <AnimatePresence>
+      <AnimatePresence onExitComplete={menuReferme}>
         {mobileOpen && (
           <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.5, ease: EASE_OUT }}
-            className={`md:hidden overflow-hidden border-t ${
+            className={`xl:hidden overflow-hidden border-t ${
               onDark ? 'border-white/10 bg-night-950/90' : 'border-slate-200 bg-white/95'
             }`}
           >
@@ -350,7 +382,7 @@ export function Navbar({
               variants={{ show: { transition: { staggerChildren: 0.07, delayChildren: 0.12 } } }}
               className="px-6 py-6 flex flex-col gap-1"
             >
-              {liens.map((link, i) => (
+              {liens.map((link) => (
                 <span key={link.id} className="block overflow-hidden">
                   <motion.button
                     type="button"
@@ -363,7 +395,6 @@ export function Navbar({
                       active === link.id ? 'text-emerald-400' : onDark ? 'text-white' : 'text-night-900'
                     }`}
                   >
-                    <span className="font-label text-[11px] text-ember-400/90">0{i + 1}</span>
                     {link.label}
                   </motion.button>
                 </span>
@@ -375,11 +406,11 @@ export function Navbar({
                 }}
                 whileTap={{ scale: 0.97 }}
                 onClick={() => navigate('/connexion')}
-                className={`mt-4 inline-flex items-center justify-center gap-2 rounded-full border px-5 py-3 font-display text-sm font-bold tracking-wide ${
+                className={`mt-4 inline-flex items-center justify-center gap-2 rounded-full border px-5 py-3 text-sm font-semibold sm:hidden ${
                   onDark ? 'border-white/30 text-white' : 'border-slate-300 text-night-900'
                 }`}
               >
-                Connexion <ArrowUpRight size={16} />
+                {tr('Connexion')} <ArrowUpRight size={16} />
               </motion.button>
             </motion.div>
           </motion.div>

@@ -1,5 +1,5 @@
-import { Prisma, SequenceType } from '@prisma/client';
-import { prisma, TxClient } from '@/lib/prisma';
+import { SequenceType } from '@prisma/client';
+import { TxClient } from '@/lib/prisma';
 
 // Numérotation séquentielle sans trou, réinitialisée chaque année (règle 3.3 GEMINI.md).
 // Doit être appelée à l'intérieur d'une transaction Prisma pour garantir l'absence de

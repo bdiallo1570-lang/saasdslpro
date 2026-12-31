@@ -1,4 +1,5 @@
-import { Currency, Prisma } from '@prisma/client';
+import { Currency } from '@prisma/client';
+import { AppError } from '@/lib/errors';
 import { prisma, TxClient } from '@/lib/prisma';
 
 type PrismaClientOrTx = typeof prisma | TxClient;
@@ -18,7 +19,10 @@ export async function getCurrentRateToGnf(
   });
 
   if (!rate) {
-    throw new Error(`Aucun taux de change configuré pour ${fromCurrency} → GNF.`);
+    throw new AppError(
+      `Aucun taux de change ${fromCurrency} → GNF : l'Admin doit le saisir dans « Taux de change ».`,
+      409,
+    );
   }
 
   return Number(rate.rate);

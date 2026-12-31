@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { listAlertes, Alerte, NiveauAlerte } from '../alertes.api';
@@ -37,27 +38,31 @@ export default function AlertesPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Alertes"
-        description="Toutes les alertes actives, tous lots confondus — impayés, marges faibles, dépenses manquantes."
+        title={tr('Alertes')}
+        description={tr(
+          'Toutes les alertes actives, tous lots confondus — impayés, marges faibles, dépenses manquantes.',
+        )}
       />
 
       <div className="flex justify-end mb-4">
         <Select value={filtreNiveau} onChange={(e) => setFiltreNiveau(e.target.value as NiveauAlerte | '')}>
-          <option value="">Tous niveaux</option>
-          <option value="CRITIQUE">Critique</option>
-          <option value="ATTENTION">Attention</option>
-          <option value="INFO">Info</option>
+          <option value="">{tr('Tous niveaux')}</option>
+          <option value="CRITIQUE">{tr('Critique')}</option>
+          <option value="ATTENTION">{tr('Attention')}</option>
+          <option value="INFO">{tr('Info')}</option>
         </Select>
       </div>
 
       <Card className="overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 dark:border-night-700">
-          <h2 className="font-medium text-night-800 dark:text-slate-100">Alertes ({alertes.length})</h2>
+          <h2 className="font-medium text-night-800 dark:text-slate-100">{trx('Alertes ({0})', alertes.length)}</h2>
         </div>
         {loading ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Chargement…</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">{tr('Chargement…')}</p>
         ) : alertes.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">Aucune alerte active pour le moment.</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400 px-5 py-6">
+            {tr('Aucune alerte active pour le moment.')}
+          </p>
         ) : (
           <motion.div
             variants={listContainer}

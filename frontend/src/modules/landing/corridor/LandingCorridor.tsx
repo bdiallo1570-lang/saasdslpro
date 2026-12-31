@@ -1,15 +1,17 @@
+import { tr, trx } from '@/lib/i18n';
 import { ReactNode, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, CreditCard, MapPin, MessageCircle, Package, Plane, Receipt, Ship, Truck } from 'lucide-react';
 import { scrollToId } from '@/lib/smoothScroll';
 import { WarehouseAddressModal } from '@/modules/warehouses/WarehouseAddressModal';
-import { PriceCalculator } from '../sections/PriceCalculator';
+import { CalculateursSection } from '../sections/CalculateursSection';
 import { SectionHeading } from '../sections/SectionHeading';
+import { FondCorridor } from '../sections/FondCorridor';
+import { FONDS_DESTINATION, Photo, PHOTOS } from '../photos';
 import { ForbiddenItems } from '../sections/ForbiddenItems';
 import { FAQ } from '../sections/FAQ';
 import { Footer } from '../sections/Footer';
 import { AirVsSea } from '../maritime/AirVsSea';
-import { CbmCalculator } from '../maritime/CbmCalculator';
 import { SeaRouteScene } from '../maritime/SeaRouteScene';
 import { TRAVERSEE_CA, TRAVERSEE_EU, TRAVERSEE_US, dureeTraversee } from '../maritime/traverseesCorridors';
 import { FlagIcon } from '../network/FlagIcon';
@@ -48,7 +50,7 @@ export function ContenuCorridor({
           isDark ? 'border-t border-white/10 bg-ink-950' : 'bg-paper'
         }`}
       >
-        <PriceCalculator isDark={isDark} offre={offreAir} />
+        <CalculateursSection isDark={isDark} offreAir={offreAir} offreMer={offreMer} />
         <LivraisonSection isDark={isDark} c={c} />
         {/* La traversée, épinglée au défilement comme pour la Guinée : de Guangzhou au port du corridor */}
         <SeaRouteScene
@@ -56,21 +58,20 @@ export function ContenuCorridor({
           jours={dureeTraversee(TRAVERSEES[c.code], c.delaiMaritime).jours}
           libelleDuree={dureeTraversee(TRAVERSEES[c.code], c.delaiMaritime).libelle}
         />
-        <section aria-label="Fret maritime" className="relative bg-ink-950 py-20 sm:py-28">
-          <div className="mx-auto max-w-5xl space-y-16 px-4 sm:px-6">
+        <section aria-label={tr('Fret maritime')} data-nuit className="relative bg-ink-950 py-20 sm:py-24">
+          <div className="mx-auto max-w-5xl space-y-12 px-4 sm:px-6">
             <SectionHeading
               isDark
-              eyebrow="Avion ou bateau ?"
-              title="Le bon mode pour chaque envoi"
-              description="L’avion pour la vitesse, le bateau pour le volume. Même équipe, même suivi."
+              eyebrow={tr('Avion ou bateau ?')}
+              title={tr('Le bon mode pour chaque envoi')}
+              description={tr('L’avion pour la vitesse, le bateau pour le volume. Même équipe, même suivi.')}
             />
             <AirVsSea isDark offre={offreMer} />
-            <CbmCalculator isDark offre={offreMer} />
           </div>
         </section>
         <ForbiddenItems isDark />
         <FAQ isDark items={faq} />
-        <Footer isDark onToggleTheme={onToggleTheme} pageSombre={isDark} />
+        <Footer isDark corridor={nom} lienWhatsApp={lienWhatsApp} onToggleTheme={onToggleTheme} pageSombre={isDark} />
       </div>
     </>
   );
@@ -93,58 +94,65 @@ function HeroCorridor({
   const lignes: { icone: ReactNode; libelle: string; valeur: string | null }[] = [
     {
       icone: <Plane size={15} />,
-      libelle: 'Avion',
-      valeur: c.standardKg ? `dès ${formatPrixDevise(c.standardKg, c.devise)}/kg` : 'Sur devis',
+      libelle: tr('Avion'),
+      valeur: c.standardKg ? tr('dès {0}/kg', formatPrixDevise(c.standardKg, c.devise)) : tr('Sur devis'),
     },
     {
       icone: <Ship size={15} />,
-      libelle: 'Bateau',
-      valeur: c.maritimeM3 ? `dès ${formatPrixDevise(c.maritimeM3, c.devise)}/m³` : 'Sur devis',
+      libelle: tr('Bateau'),
+      valeur: c.maritimeM3 ? tr('dès {0}/m³', formatPrixDevise(c.maritimeM3, c.devise)) : tr('Sur devis'),
     },
-    { icone: <Package size={15} />, libelle: 'Délai en avion', valeur: c.delaiAerien ? `≈ ${c.delaiAerien}` : null },
+    {
+      icone: <Package size={15} />,
+      libelle: tr('Délai en avion'),
+      valeur: c.delaiAerien ? `≈ ${c.delaiAerien}` : null,
+    },
     {
       icone: <Truck size={15} />,
-      libelle: 'Livraison à domicile',
-      valeur: c.fraisLivraison ? `${formatPrixDevise(c.fraisLivraison, c.devise)} par colis` : 'Sur devis',
+      libelle: tr('Livraison'),
+      valeur: c.fraisLivraison ? tr('{0} par colis', formatPrixDevise(c.fraisLivraison, c.devise)) : tr('Sur devis'),
     },
-    { icone: <CreditCard size={15} />, libelle: 'Paiement', valeur: moyens.length ? moyens.join(' · ') : null },
+    { icone: <CreditCard size={15} />, libelle: tr('Paiement'), valeur: moyens.length ? moyens.join(' · ') : null },
   ];
 
   return (
     <section
       id="suivi"
-      aria-label={`Fret de Chine ${VERS[c.code]}`}
-      className="relative -mt-[65px] overflow-hidden bg-ink-950 text-cream"
+      aria-label={tr('Fret de Chine {0}', VERS[c.code])}
+      className="relative -mt-[110px] overflow-hidden bg-ink-950 text-cream"
     >
+      {/* Fond propre au corridor : ses lieux emblématiques en diaporama */}
+      <FondCorridor photos={FONDS_DESTINATION[c.code]} mise="panneau" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_55%_at_72%_48%,rgba(255,179,92,0.10),transparent_70%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(237,231,219,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(237,231,219,0.035)_1px,transparent_1px)] bg-[size:72px_72px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_45%,black,transparent)]" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink-950 to-transparent" />
       </div>
 
-      <div className="relative mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-6 pb-24 pt-32 sm:px-12 lg:min-h-[88svh] lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:pt-28">
-        <div className="text-center lg:text-left">
+      <div className="relative mx-auto flex max-w-7xl items-center px-6 pb-24 pt-44 sm:px-12 lg:min-h-[92svh] lg:pt-36">
+        <div className="w-full text-center lg:w-[54%] lg:text-left">
           <Apparition delay={0.05}>
-            <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-label text-[11px] uppercase tracking-[0.3em] text-ember-300 lg:justify-start">
+            <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm font-semibold text-ember-300 sm:text-base lg:justify-start">
               <span className="inline-flex items-center gap-3 whitespace-nowrap">
                 <FlagIcon code={c.code} className="h-3.5 w-5" />
-                Chine → {nom}
+                {trx('Chine → {0}', nom)}
               </span>
-              {c.couverture && <span className="whitespace-nowrap text-cream/45">· {c.couverture}</span>}
+              {c.couverture && <span className="whitespace-nowrap font-normal text-cream/75">{tr(c.couverture)}</span>}
             </p>
           </Apparition>
           <h1 className="mt-6 font-editorial text-[2.6rem] font-normal leading-[0.98] tracking-tight text-cream sm:text-6xl lg:text-[4.2rem]">
             <Apparition delay={0.2} as="span" className="block">
-              Vos achats en Chine,
+              {tr('Vos achats en Chine,')}
             </Apparition>
             <Apparition delay={0.35} as="span" className="block italic text-ember-300">
-              livrés chez vous {VERS[c.code]}.
+              {trx('livrés chez vous {0}', VERS[c.code])}
             </Apparition>
           </h1>
           <Apparition delay={0.5}>
-            <p className="mx-auto mt-7 max-w-xl text-base leading-relaxed text-cream/70 sm:text-lg lg:mx-0">
-              Vos fournisseurs livrent notre entrepôt de {HUB.nom}, on s’occupe du vol, de la facture et de la livraison
-              jusqu’à votre porte. Des tarifs clairs et un suivi WhatsApp à chaque étape.
+            <p className="mx-auto mt-7 max-w-xl text-pretty text-base leading-relaxed text-cream/85 sm:text-lg lg:mx-0">
+              {trx(
+                'Vos fournisseurs livrent notre entrepôt de {0}, on s’occupe du vol, de la facture et de la livraison jusqu’à votre porte. Des tarifs clairs et un suivi WhatsApp à chaque étape.',
+                HUB.nom,
+              )}
             </p>
           </Apparition>
           <Apparition delay={0.65}>
@@ -152,9 +160,9 @@ function HeroCorridor({
               <button
                 type="button"
                 onClick={() => scrollToId('calculateur')}
-                className="inline-flex items-center gap-2 rounded-full bg-cargo-500 px-6 py-3.5 text-sm font-semibold text-ink-950 shadow-glow-cargo transition-colors hover:bg-cargo-400"
+                className="inline-flex items-center gap-2 rounded-full bg-cargo-500 px-6 py-3.5 text-sm font-semibold text-ink-950 transition-colors hover:bg-cargo-400"
               >
-                Calculer mon envoi <ArrowRight size={15} />
+                {tr('Calculer mon envoi')} <ArrowRight size={15} />
               </button>
               <a
                 href={lienWhatsApp}
@@ -162,60 +170,56 @@ function HeroCorridor({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 rounded-full border border-white/15 px-6 py-3.5 text-sm font-medium text-cream transition-colors hover:border-ember-400/50 hover:bg-ember-400/10"
               >
-                <MessageCircle size={15} /> Nous écrire sur WhatsApp
+                <MessageCircle size={15} /> {tr('Nous écrire sur WhatsApp')}
               </a>
             </div>
           </Apparition>
-        </div>
 
-        {/* Fiche du corridor */}
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1.1, ease: EASE, delay: 0.3 }}
-          className="relative mx-auto w-full max-w-md rounded-3xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-sm sm:p-8"
-        >
-          <div className="flex items-center justify-between">
-            <FlagIcon code={c.code} className="h-9 w-14 rounded-md" />
-            <span className="font-label text-[10px] uppercase tracking-[0.25em] text-cream/45">Prix en {c.devise}</span>
-          </div>
-          <div className="mt-6 flex items-center gap-2 font-label text-[10px] uppercase tracking-[0.18em] text-cream/45">
-            <span>{HUB.nom}</span>
-            <span className="relative h-px flex-1 overflow-hidden bg-white/10">
-              <motion.span
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-ember-400 to-transparent"
-                animate={{ x: ['-100%', '300%'] }}
-                transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut', repeatDelay: 0.8 }}
-              />
-            </span>
-            <span>{nom}</span>
-          </div>
-          <dl className="mt-6 divide-y divide-white/[0.07] text-sm">
-            {lignes
-              .filter((l) => l.valeur !== null)
-              .map((l) => (
-                <div key={l.libelle} className="flex items-start justify-between gap-4 py-3">
-                  <dt className="inline-flex shrink-0 items-center gap-2 text-cream/60">
-                    <span className="text-ember-300">{l.icone}</span>
-                    {l.libelle}
-                  </dt>
-                  <dd className="text-right font-medium text-cream">
-                    {chargement ? (
-                      <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-white/10 align-middle" />
-                    ) : (
-                      l.valeur
-                    )}
-                  </dd>
-                </div>
-              ))}
-          </dl>
-          {c.tauxTva > 0 && (
-            <p className="mt-4 text-xs text-cream/45">
-              Tarifs hors {c.libelleTaxe} ; le calculateur affiche le prix {c.libelleTaxe} comprise.
+          {/* Fiche du corridor : les repères clés, en cartes vitrées sous les actions (la photo reste dégagée) */}
+          <motion.div
+            initial={{ opacity: 0, y: 32 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1.1, ease: EASE, delay: 0.8 }}
+            className="mt-10"
+          >
+            <dl className="grid grid-cols-2 gap-3 text-left sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+              {lignes
+                .filter((l) => l.valeur !== null && l.libelle !== tr('Paiement'))
+                .map((l) => (
+                  <div
+                    key={l.libelle}
+                    className="rounded-2xl border border-white/10 bg-ink-950/55 px-3 py-4 backdrop-blur-md transition-colors duration-300 hover:border-ember-400/40"
+                  >
+                    <dt className="flex items-center gap-2 text-xs text-cream/75">
+                      <span className="text-ember-300">{l.icone}</span>
+                      {l.libelle}
+                    </dt>
+                    <dd className="mt-2 whitespace-nowrap text-sm font-semibold text-cream">
+                      {chargement ? (
+                        <span className="inline-block h-3.5 w-20 animate-pulse rounded bg-white/10 align-middle" />
+                      ) : (
+                        l.valeur
+                      )}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+            <p className="mt-4 text-center text-xs text-cream/75 lg:text-left">
+              {trx('Prix en {0}', c.devise)}
+              {moyens.length > 0 && <> {trx('· Paiement : {0}', moyens.join(', '))}</>}
+              {c.tauxTva > 0 && (
+                <>
+                  {' '}
+                  {trx(
+                    '· Tarifs hors {0}, le calculateur affiche le prix {1} comprise',
+                    tr(c.libelleTaxe),
+                    tr(c.libelleTaxe),
+                  )}
+                </>
+              )}
             </p>
-          )}
-        </motion.div>
+          </motion.div>
+        </div>
       </div>
     </section>
   );
@@ -224,66 +228,76 @@ function HeroCorridor({
 // ─── Livraison à domicile : les quatre étapes, du fournisseur à la porte ───
 
 // « vers l'Europe », « vers les États-Unis », « vers le Canada »
-const VOL_VERS: Record<CodeCorridor, string> = { EU: 'l’Europe', US: 'les États-Unis', CA: 'le Canada' };
+const VOL_VERS: Record<CodeCorridor, string> = { EU: tr('l’Europe'), US: tr('les États-Unis'), CA: tr('le Canada') };
 
 function LivraisonSection({ isDark, c }: { isDark: boolean; c: CorridorPublic }) {
   const [adresses, setAdresses] = useState(false);
   const moyens = moyensDePaiement(c);
-  const etapes: { icone: ReactNode; titre: string; texte: string; action?: ReactNode }[] = [
+  const etapes: { photo: Photo; icone: ReactNode; titre: string; texte: string; action?: ReactNode }[] = [
     {
+      photo: PHOTOS.etiquetage,
       icone: <MapPin size={18} />,
-      titre: `Vos fournisseurs livrent ${HUB.nom}`,
-      texte:
+      titre: tr('Vos fournisseurs livrent {0}', HUB.nom),
+      texte: tr(
         'Vos colis sont pesés et enregistrés à votre nom à notre entrepôt. Vous recevez le numéro de suivi sur WhatsApp.',
+      ),
       action: (
         <button
           type="button"
           onClick={() => setAdresses(true)}
-          className={`mt-4 inline-flex items-center gap-1.5 text-sm font-semibold ${
+          className={`mt-4 inline-flex items-center gap-1.5 text-left text-sm font-semibold ${
             isDark ? 'text-ember-300 hover:text-ember-200' : 'text-cargo-700 hover:text-cargo-800'
           }`}
         >
-          Adresses d’expédition en Chine <ArrowRight size={14} />
+          {tr('Voir les adresses')} <ArrowRight size={14} />
         </button>
       ),
     },
     {
+      photo: PHOTOS.chargementAvion,
       icone: <Plane size={18} />,
-      titre: `Vol vers ${VOL_VERS[c.code]}`,
+      titre: tr('Vol vers {0}', VOL_VERS[c.code]),
       texte: c.delaiAerien
-        ? `Comptez environ ${c.delaiAerien} en avion. Vous êtes prévenu à chaque étape.`
-        : 'Votre colis part dans le prochain vol. Vous êtes prévenu à chaque étape.',
+        ? tr('Comptez environ {0} en avion. Vous êtes prévenu à chaque étape.', c.delaiAerien)
+        : tr('Votre colis part dans le prochain vol. Vous êtes prévenu à chaque étape.'),
     },
     {
+      photo: PHOTOS.telephone,
       icone: <Receipt size={18} />,
-      titre: 'Votre facture sur WhatsApp',
-      texte: `À l’arrivée, une seule facture pour tous vos colis du lot${
-        moyens.length ? `, à régler par ${moyens.join(', ').toLowerCase()}` : ''
-      }.`,
+      titre: tr('Votre facture sur WhatsApp'),
+      texte: tr(
+        'À l’arrivée, une seule facture pour tous vos colis du lot{0}.',
+        moyens.length ? tr(', à régler par {0}', moyens.join(', ').toLowerCase()) : '',
+      ),
     },
     {
+      photo: PHOTOS.livreur,
       icone: <Truck size={18} />,
-      titre: 'Livré chez vous',
-      texte: `Une fois la facture réglée, votre colis part${
-        c.transporteurs.length ? ` avec ${c.transporteurs.join(', ')}` : ''
-      }, avec le numéro de suivi du transporteur.`,
+      titre: tr('Livré chez vous'),
+      texte: tr(
+        'Une fois la facture réglée, votre colis part{0}, avec le numéro de suivi du transporteur.',
+        c.transporteurs.length ? ' ' + tr('avec {0}', c.transporteurs.join(', ')) : '',
+      ),
     },
   ];
 
   return (
     <section
       id="livraison"
-      className={`relative py-20 sm:py-28 transition-colors duration-300 ${isDark ? 'bg-ink-900' : 'bg-paper'}`}
+      className={`relative py-20 sm:py-24 transition-colors duration-300 ${isDark ? 'bg-ink-900' : 'bg-paper'}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeading
           isDark={isDark}
-          eyebrow="Livraison à domicile"
-          title="De Guangzhou jusqu’à votre porte"
+          eyebrow={tr('Livraison à domicile')}
+          title={tr('De Guangzhou jusqu’à votre porte')}
           description={
             c.fraisLivraison
-              ? `Livraison à domicile : ${formatPrixDevise(c.fraisLivraison, c.devise)} par colis, déjà compris dans le calculateur.`
-              : 'Pas de dépôt à aller chercher : on vous livre chez vous.'
+              ? tr(
+                  'Livraison à domicile : {0} par colis, déjà compris dans le calculateur.',
+                  formatPrixDevise(c.fraisLivraison, c.devise),
+                )
+              : tr('Pas de dépôt à aller chercher : on vous livre chez vous.')
           }
           className="mb-14"
         />
@@ -295,20 +309,33 @@ function LivraisonSection({ isDark, c }: { isDark: boolean; c: CorridorPublic })
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-60px' }}
               transition={{ duration: 0.7, delay: i * 0.08, ease: EASE }}
-              className={`relative flex flex-col rounded-3xl border p-6 ${
+              className={`group relative flex flex-col overflow-hidden rounded-3xl border p-6 ${
                 isDark ? 'border-white/10 bg-white/[0.025]' : 'border-slate-200 bg-white shadow-sm'
               }`}
             >
-              <div className="flex items-center justify-between">
+              {/* Photo de l'étape : zoom lent au survol, icône posée sur le bord */}
+              <div className="-mx-6 -mt-6 aspect-[4/3] overflow-hidden">
+                <img
+                  src={e.photo.src}
+                  style={{ objectPosition: e.photo.position }}
+                  alt={e.photo.alt}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover transition-transform duration-[1400ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                />
+              </div>
+              <div className="relative -mt-5 flex items-end justify-between">
                 <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                    isDark ? 'bg-ember-400/15 text-ember-300' : 'bg-cargo-50 text-cargo-700'
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-lg ${
+                    isDark ? 'bg-ink-800 text-ember-300' : 'bg-white text-cargo-700'
                   }`}
                 >
                   {e.icone}
                 </span>
-                <span className={`font-editorial text-3xl ${isDark ? 'text-cream/20' : 'text-slate-200'}`}>
-                  {String(i + 1).padStart(2, '0')}
+                <span
+                  className={`translate-y-4 font-editorial text-3xl leading-none ${isDark ? 'text-cream/70' : 'text-slate-500'}`}
+                >
+                  {i + 1}
                 </span>
               </div>
               <h3 className={`mt-5 font-semibold ${isDark ? 'text-cream' : 'text-night-900'}`}>{e.titre}</h3>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
 
@@ -54,32 +55,32 @@ const MOTS_DE_PASSE_INTERDITS = ['changemoi123!'];
 // Identique à motDePasseSolide (backend auth.schema.ts)
 export const motDePasseSolide = z
   .string()
-  .min(10, 'Le nouveau mot de passe doit contenir au moins 10 caractères.')
-  .regex(/[A-Za-z]/, 'Le nouveau mot de passe doit contenir au moins une lettre.')
-  .regex(/\d/, 'Le nouveau mot de passe doit contenir au moins un chiffre.')
+  .min(10, tr('Le nouveau mot de passe doit contenir au moins 10 caractères.'))
+  .regex(/[A-Za-z]/, tr('Le nouveau mot de passe doit contenir au moins une lettre.'))
+  .regex(/\d/, tr('Le nouveau mot de passe doit contenir au moins un chiffre.'))
   .refine(
     (v) => !MOTS_DE_PASSE_INTERDITS.includes(v.toLowerCase()),
-    'Ce mot de passe est public : choisissez-en un autre.',
+    tr('Ce mot de passe est public : choisissez-en un autre.'),
   );
 
-export const identifiant = z.string().trim().min(3, 'Numéro de téléphone ou email requis.');
+export const identifiant = z.string().trim().min(3, tr('Numéro de téléphone ou email requis.'));
 
 export const codeOtp = z
   .string()
   .trim()
-  .regex(/^\d{6}$/, 'Le code doit contenir 6 chiffres.');
+  .regex(/^\d{6}$/, tr('Le code doit contenir 6 chiffres.'));
 
 // Numéro facultatif : s'il est saisi, il doit compter entre 8 et 15 chiffres (espaces, « + »,
 // tirets et parenthèses tolérés). Évite les numéros incomplets qui bloqueraient WhatsApp.
 export const telephoneFacultatif = z
   .string()
   .trim()
-  .refine((v) => v === '' || /^\+?[\d\s().-]+$/.test(v), 'Numéro invalide : chiffres, espaces et « + » uniquement.')
+  .refine((v) => v === '' || /^\+?[\d\s().-]+$/.test(v), tr('Numéro invalide : chiffres, espaces et « + » uniquement.'))
   .refine((v) => {
     if (v === '') return true;
     const n = v.replace(/\D/g, '').length;
     return n >= 8 && n <= 15;
-  }, 'Numéro incomplet : indiquez le numéro complet avec l’indicatif (8 à 15 chiffres).');
+  }, tr('Numéro incomplet : indiquez le numéro complet avec l’indicatif (8 à 15 chiffres).'));
 
 // Nombre saisi dans un champ texte : virgule acceptée, vide = absent
 const versNombre = (v: unknown) =>
@@ -105,8 +106,8 @@ export const normaliserNumeroSuivi = (v: string) => v.trim().toUpperCase().repla
 export const numeroSuivi = z
   .string()
   .transform(normaliserNumeroSuivi)
-  .refine((v) => v.length > 0, 'Saisissez le numéro de suivi du colis.')
+  .refine((v) => v.length > 0, tr('Saisissez le numéro de suivi du colis.'))
   .refine(
     (v) => v.length === 0 || /^(DSL|MAR)-\d{4}-\d{5}$/.test(v),
-    'Numéro de suivi invalide : il ressemble à DSL-2026-00042 (aérien) ou MAR-2026-00042 (maritime).',
+    tr('Numéro de suivi invalide : il ressemble à DSL-2026-00042 (aérien) ou MAR-2026-00042 (maritime).'),
   );

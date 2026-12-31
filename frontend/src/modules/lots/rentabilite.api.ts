@@ -1,3 +1,4 @@
+import { LOCALE } from '@/lib/i18n';
 import { apiClient, ApiResponse } from '@/lib/apiClient';
 import { SousTotalCategorie } from './depenses.api';
 
@@ -27,7 +28,7 @@ export async function downloadBilanPdf(lotId: string, lotNumber: string): Promis
   const url = window.URL.createObjectURL(new Blob([res.data]));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `bilan-${lotNumber}.pdf`;
+  link.download = `rapport-${lotNumber}.pdf`;
   link.click();
   window.URL.revokeObjectURL(url);
 }
@@ -39,7 +40,7 @@ const INSECABLE = String.fromCharCode(0xa0);
 export function formatMontantLot(value: number, devise = 'GNF') {
   const nombre =
     devise === 'GNF'
-      ? Math.round(value).toLocaleString('fr-FR')
-      : value.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      ? Math.round(value).toLocaleString(LOCALE)
+      : value.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return `${nombre.replace(ESPACE_FINE, INSECABLE)} ${devise}`;
 }

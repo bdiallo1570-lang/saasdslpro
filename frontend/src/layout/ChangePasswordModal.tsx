@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { FormEvent, useEffect, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { apiClient, ApiResponse, extractErrorMessage } from '@/lib/apiClient';
@@ -9,20 +10,23 @@ import { motDePasseSolide, useValidation } from '@/lib/validation';
 // Mêmes règles que le serveur (backend auth.schema.ts : changePasswordSchema), plus la confirmation
 const schema = z
   .object({
-    current: z.string().min(1, 'Mot de passe actuel requis.'),
+    current: z.string().min(1, tr('Mot de passe actuel requis.')),
     next: motDePasseSolide,
     confirm: z.string(),
   })
   .refine((d) => d.next !== d.current, {
-    message: "Le nouveau mot de passe doit être différent de l'actuel.",
+    message: tr("Le nouveau mot de passe doit être différent de l'actuel."),
     path: ['next'],
   })
-  .refine((d) => d.confirm === d.next, { message: 'Les deux mots de passe ne correspondent pas.', path: ['confirm'] });
+  .refine((d) => d.confirm === d.next, {
+    message: tr('Les deux mots de passe ne correspondent pas.'),
+    path: ['confirm'],
+  });
 
 const RULES = [
-  { label: '10 caractères minimum', test: (v: string) => v.length >= 10 },
-  { label: 'Au moins une lettre', test: (v: string) => /[A-Za-z]/.test(v) },
-  { label: 'Au moins un chiffre', test: (v: string) => /\d/.test(v) },
+  { label: tr('10 caractères minimum'), test: (v: string) => v.length >= 10 },
+  { label: tr('Au moins une lettre'), test: (v: string) => /[A-Za-z]/.test(v) },
+  { label: tr('Au moins un chiffre'), test: (v: string) => /\d/.test(v) },
 ];
 
 // « Changer mon mot de passe » (menu utilisateur). L'ancien mot de passe est exigé ; le serveur
@@ -47,7 +51,6 @@ export function ChangePasswordModal() {
     [setErreurs],
   );
 
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!valider({ current, next, confirm })) return;
@@ -60,7 +63,7 @@ export function ChangePasswordModal() {
       // Les anciennes sessions sont fermées côté serveur : on garde la nouvelle
       localStorage.setItem('dsl_access_token', res.data.data!.accessToken);
       localStorage.setItem('dsl_refresh_token', res.data.data!.refreshToken);
-      notify.success('Mot de passe modifié. Vos autres appareils sont déconnectés.');
+      notify.success(tr('Mot de passe modifié. Vos autres appareils sont déconnectés.'));
       setOpen(false);
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -70,10 +73,15 @@ export function ChangePasswordModal() {
   }
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title="Changer mon mot de passe" maxWidthClassName="max-w-sm">
+    <Modal
+      open={open}
+      onClose={() => setOpen(false)}
+      title={tr('Changer mon mot de passe')}
+      maxWidthClassName="max-w-sm"
+    >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <Input
-          label="Mot de passe actuel"
+          label={tr('Mot de passe actuel')}
           type="password"
           autoComplete="current-password"
           value={current}
@@ -84,7 +92,7 @@ export function ChangePasswordModal() {
           }}
         />
         <Input
-          label="Nouveau mot de passe"
+          label={tr('Nouveau mot de passe')}
           type="password"
           autoComplete="new-password"
           value={next}
@@ -109,7 +117,7 @@ export function ChangePasswordModal() {
           })}
         </ul>
         <Input
-          label="Confirmer le nouveau mot de passe"
+          label={tr('Confirmer le nouveau mot de passe')}
           type="password"
           autoComplete="new-password"
           value={confirm}
@@ -117,10 +125,13 @@ export function ChangePasswordModal() {
             setConfirm(e.target.value);
             effacer('confirm');
           }}
-          error={erreurs.confirm ?? (confirm && confirm !== next ? 'Les deux mots de passe ne correspondent pas.' : undefined)}
+          error={
+            erreurs.confirm ??
+            (confirm && confirm !== next ? tr('Les deux mots de passe ne correspondent pas.') : undefined)
+          }
         />
         <Button type="submit" fullWidth loading={saving}>
-          Enregistrer le nouveau mot de passe
+          {tr('Enregistrer le nouveau mot de passe')}
         </Button>
       </form>
     </Modal>

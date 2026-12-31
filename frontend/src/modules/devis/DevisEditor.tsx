@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Plane, Plus, Ship, Trash2 } from 'lucide-react';
@@ -5,7 +6,17 @@ import { Button, Input, Modal, Select, Textarea, notify } from '@/ui';
 import { extractErrorMessage } from '@/lib/apiClient';
 import { formatNumber } from '@/lib/format';
 import { listAllClients, ClientListItem } from '@/modules/clients/clients.api';
-import { Devis, DevisLigneType, getTarifs, LIGNE_LABELS, LigneSaisie, prixApercu, prixSaisi, saveDevis, Tarifs } from './devis.api';
+import {
+  Devis,
+  DevisLigneType,
+  getTarifs,
+  LIGNE_LABELS,
+  LigneSaisie,
+  prixApercu,
+  prixSaisi,
+  saveDevis,
+  Tarifs,
+} from './devis.api';
 import { z } from 'zod';
 import { useValidation } from '@/lib/validation';
 
@@ -37,38 +48,54 @@ const nombre = (v: string) => Number(v.replace(',', '.'));
 // champ, ligne par ligne (« lignes.2.quantite »), au lieu d'un seul message après l'envoi
 const schemaDevis = z
   .object({
-    clientId: z.string().min(1, 'Choisissez un client.'),
-    validUntil: z.string().min(1, 'Indiquez la date de fin de validité.'),
+    clientId: z.string().min(1, tr('Choisissez un client.')),
+    validUntil: z.string().min(1, tr('Indiquez la date de fin de validité.')),
     remise: z.string(),
     sousTotal: z.number(),
     standardGnfKg: z.number().nullable(),
-    lignes: z.array(z.object({ type: z.string(), quantite: z.string(), libelle: z.string(), prixUnitaire: z.string() })),
+    lignes: z.array(
+      z.object({ type: z.string(), quantite: z.string(), libelle: z.string(), prixUnitaire: z.string() }),
+    ),
   })
   .superRefine((d, ctx) => {
     const remise = d.remise.trim() === '' ? 0 : nombre(d.remise);
-    if (!(remise >= 0)) ctx.addIssue({ code: 'custom', path: ['remise'], message: 'La remise ne peut pas être négative.' });
+    if (!(remise >= 0))
+      ctx.addIssue({ code: 'custom', path: ['remise'], message: tr('La remise ne peut pas être négative.') });
     else if (remise > d.sousTotal) {
-      ctx.addIssue({ code: 'custom', path: ['remise'], message: 'La remise ne peut pas dépasser le sous-total.' });
+      ctx.addIssue({ code: 'custom', path: ['remise'], message: tr('La remise ne peut pas dépasser le sous-total.') });
     }
     d.lignes.forEach((l, i) => {
       if (!(nombre(l.quantite) > 0)) {
-        ctx.addIssue({ code: 'custom', path: ['lignes', i, 'quantite'], message: 'La quantité doit être supérieure à 0.' });
+        ctx.addIssue({
+          code: 'custom',
+          path: ['lignes', i, 'quantite'],
+          message: tr('La quantité doit être supérieure à 0.'),
+        });
       }
       const prix = l.prixUnitaire.trim() === '' ? NaN : nombre(l.prixUnitaire);
       if (l.type === 'LIBRE') {
-        if (!l.libelle.trim()) ctx.addIssue({ code: 'custom', path: ['lignes', i, 'libelle'], message: 'Indiquez la désignation.' });
+        if (!l.libelle.trim())
+          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'libelle'], message: tr('Indiquez la désignation.') });
         if (!(prix >= 0)) {
-          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'prixUnitaire'], message: 'Indiquez un prix unitaire (0 ou plus).' });
+          ctx.addIssue({
+            code: 'custom',
+            path: ['lignes', i, 'prixUnitaire'],
+            message: tr('Indiquez un prix unitaire (0 ou plus).'),
+          });
         }
       }
       if (l.type === 'AERIEN_GROS_VOLUME') {
         if (!(prix > 0)) {
-          ctx.addIssue({ code: 'custom', path: ['lignes', i, 'prixUnitaire'], message: 'Indiquez le prix négocié au kilo.' });
+          ctx.addIssue({
+            code: 'custom',
+            path: ['lignes', i, 'prixUnitaire'],
+            message: tr('Indiquez le prix négocié au kilo.'),
+          });
         } else if (d.standardGnfKg && prix > d.standardGnfKg) {
           ctx.addIssue({
             code: 'custom',
             path: ['lignes', i, 'prixUnitaire'],
-            message: 'Le prix Gros volume ne peut pas dépasser le tarif Standard.',
+            message: tr('Le prix Gros volume ne peut pas dépasser le tarif Standard.'),
           });
         }
       }
@@ -100,7 +127,9 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
 
   useEffect(() => {
     if (!open) return;
-    listAllClients().then(setClients).catch(() => setClients([]));
+    listAllClients()
+      .then(setClients)
+      .catch(() => setClients([]));
     getTarifs()
       // Un devis existant garde le taux USD → GNF figé à sa création
       .then((t) => setTarifs(devis?.tauxUsdGnf ? { ...t, tauxUsdGnf: devis.tauxUsdGnf } : t))
@@ -145,7 +174,10 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
   const maritimeSansTaux = lignes.some((l) => l.type === 'MARITIME') && tarifs !== null && !tarifs.tauxUsdGnf;
 
   function ajouter(type: DevisLigneType) {
-    setLignes((ls) => [...ls, { type, quantite: '', libelle: '', unite: type === 'LIBRE' ? 'forfait' : UNITES[type], prixUnitaire: '' }]);
+    setLignes((ls) => [
+      ...ls,
+      { type, quantite: '', libelle: '', unite: type === 'LIBRE' ? 'forfait' : UNITES[type], prixUnitaire: '' },
+    ]);
   }
 
   function modifier(i: number, patch: Partial<LigneForm>) {
@@ -175,7 +207,7 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
         },
         devis?.id,
       );
-      notify.success(devis ? `Devis ${saved.numero} mis à jour.` : `Devis ${saved.numero} créé.`);
+      notify.success(devis ? tr('Devis {0} mis à jour.', saved.numero) : tr('Devis {0} créé.', saved.numero));
       onSaved(saved);
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -185,11 +217,16 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={devis ? `Modifier ${devis.numero}` : 'Nouveau devis'} maxWidthClassName="max-w-3xl">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={devis ? tr('Modifier {0}', devis.numero) : tr('Nouveau devis')}
+      maxWidthClassName="max-w-3xl"
+    >
       <div className="space-y-5">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px]">
           <Select
-            label="Client"
+            label={tr('Client')}
             value={clientId}
             error={v.erreurs.clientId}
             onChange={(e) => {
@@ -197,7 +234,7 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
               v.effacer('clientId');
             }}
           >
-            <option value="">Choisir un client…</option>
+            <option value="">{tr('Choisir un client…')}</option>
             {[...clients]
               .sort((a, b) => a.fullName.localeCompare(b.fullName, 'fr'))
               .map((c) => (
@@ -207,7 +244,7 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
               ))}
           </Select>
           <Input
-            label="Valable jusqu'au"
+            label={tr("Valable jusqu'au")}
             type="date"
             value={validUntil}
             error={v.erreurs.validUntil}
@@ -219,7 +256,7 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium text-night-800 dark:text-slate-200">Lignes</p>
+          <p className="mb-2 text-sm font-medium text-night-800 dark:text-slate-200">{tr('Lignes')}</p>
           <div className="space-y-2">
             <AnimatePresence initial={false}>
               {lignes.map((l, i) => {
@@ -241,10 +278,12 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
                         onClick={() => {
                           setLignes((ls) => ls.filter((_, k) => k !== i));
                           // Les lignes suivantes changent de numéro : leurs erreurs ne correspondent plus
-                          v.setErreurs((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith('lignes.'))));
+                          v.setErreurs((e) =>
+                            Object.fromEntries(Object.entries(e).filter(([k]) => !k.startsWith('lignes.'))),
+                          );
                         }}
                         disabled={lignes.length === 1}
-                        aria-label="Retirer la ligne"
+                        aria-label={tr('Retirer la ligne')}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-red-500/10 hover:text-red-500 disabled:opacity-30"
                       >
                         <Trash2 size={14} />
@@ -253,8 +292,12 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_110px_90px_130px]">
                       <div className="col-span-2 sm:col-span-1">
                         <Input
-                          placeholder={l.type === 'LIBRE' ? 'Désignation (ex. dédouanement)' : 'Précision facultative (ex. chaussures)'}
-                          aria-label={l.type === 'LIBRE' ? 'Désignation' : 'Précision'}
+                          placeholder={
+                            l.type === 'LIBRE'
+                              ? tr('Désignation (ex. emballage)')
+                              : tr('Précision facultative (ex. chaussures)')
+                          }
+                          aria-label={l.type === 'LIBRE' ? tr('Désignation') : tr('Précision')}
                           value={l.libelle}
                           error={errLigne(i, 'libelle')}
                           onChange={(e) => modifier(i, { libelle: e.target.value })}
@@ -262,31 +305,39 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
                       </div>
                       <Input
                         inputMode="decimal"
-                        placeholder={`Quantité (${l.unite})`}
-                        aria-label={`Quantité (${l.unite})`}
+                        placeholder={tr('Quantité ({0})', l.unite)}
+                        aria-label={tr('Quantité ({0})', l.unite)}
                         value={l.quantite}
                         error={errLigne(i, 'quantite')}
                         onChange={(e) => modifier(i, { quantite: e.target.value })}
                       />
                       {l.type === 'LIBRE' ? (
-                        <Input placeholder="Unité" value={l.unite} onChange={(e) => modifier(i, { unite: e.target.value })} />
+                        <Input
+                          placeholder={tr('Unité')}
+                          value={l.unite}
+                          onChange={(e) => modifier(i, { unite: e.target.value })}
+                        />
                       ) : (
                         <div className="flex items-center text-sm text-slate-500 dark:text-slate-400">{l.unite}</div>
                       )}
                       {prixSaisi(l.type) ? (
                         <Input
                           inputMode="numeric"
-                          placeholder={l.type === 'LIBRE' ? 'Prix unitaire GNF' : 'Prix négocié GNF/kg'}
-                          aria-label={l.type === 'LIBRE' ? 'Prix unitaire (GNF)' : 'Prix négocié (GNF/kg)'}
+                          placeholder={l.type === 'LIBRE' ? tr('Prix unitaire GNF') : tr('Prix négocié GNF/kg')}
+                          aria-label={l.type === 'LIBRE' ? tr('Prix unitaire (GNF)') : tr('Prix négocié (GNF/kg)')}
                           value={l.prixUnitaire}
                           error={errLigne(i, 'prixUnitaire')}
                           onChange={(e) => modifier(i, { prixUnitaire: e.target.value })}
                         />
                       ) : (
                         <div className="flex flex-col justify-center text-right text-sm tabular-nums">
-                          <span className="text-slate-700 dark:text-slate-200">{pu !== null ? `${formatNumber(pu)} GNF` : '—'}</span>
+                          <span className="text-slate-700 dark:text-slate-200">
+                            {pu !== null ? `${formatNumber(pu)} GNF` : '—'}
+                          </span>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {l.type === 'MARITIME' && tarifs?.maritimeUsdM3 ? `${tarifs.maritimeUsdM3} USD / m³` : `par ${l.unite}`}
+                            {l.type === 'MARITIME' && tarifs?.maritimeUsdM3
+                              ? `${tarifs.maritimeUsdM3} USD / m³`
+                              : tr('par {0}', l.unite)}
                           </span>
                         </div>
                       )}
@@ -301,33 +352,38 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={() => ajouter('AERIEN_STANDARD')}>
-              <Plane size={14} className="mr-1.5" /> Avion Standard
+              <Plane size={14} className="mr-1.5" /> {tr('Avion Standard')}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => ajouter('AERIEN_SENSIBLE')}>
-              <Plane size={14} className="mr-1.5" /> Avion Sensible
+              <Plane size={14} className="mr-1.5" /> {tr('Avion Sensible')}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => ajouter('AERIEN_GROS_VOLUME')}>
-              <Plane size={14} className="mr-1.5" /> Avion Gros volume
+              <Plane size={14} className="mr-1.5" /> {tr('Avion Gros volume')}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => ajouter('MARITIME')}>
-              <Ship size={14} className="mr-1.5" /> Bateau
+              <Ship size={14} className="mr-1.5" /> {tr('Bateau')}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => ajouter('LIBRE')}>
-              <Plus size={14} className="mr-1.5" /> Ligne libre
+              <Plus size={14} className="mr-1.5" /> {tr('Ligne libre')}
             </Button>
           </div>
           {maritimeSansTaux && (
             <p className="mt-3 flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-              Aucun taux USD → GNF n'est configuré : ajoutez-le dans « Taux de change » pour chiffrer le bateau.
+              {tr("Aucun taux USD → GNF n'est configuré : ajoutez-le dans « Taux de change » pour chiffrer le bateau.")}
             </p>
           )}
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_200px]">
-          <Textarea label="Note (imprimée sur le devis)" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Textarea
+            label={tr('Note (imprimée sur le devis)')}
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
           <Input
-            label="Remise (GNF)"
+            label={tr('Remise (GNF)')}
             inputMode="numeric"
             placeholder="0"
             value={remise}
@@ -342,16 +398,20 @@ export function DevisEditor({ open, devis, onClose, onSaved }: DevisEditorProps)
         <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 dark:border-night-700 sm:flex-row sm:items-center sm:justify-between">
           <div className="tabular-nums">
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Sous-total {formatNumber(apercu.sousTotal)} GNF{nombre(remise) > 0 ? ` · remise ${formatNumber(nombre(remise))} GNF` : ''}
+              {trx(
+                'Sous-total {0} GNF{1}',
+                formatNumber(apercu.sousTotal),
+                nombre(remise) > 0 ? ' ' + tr('· remise {0} GNF', formatNumber(nombre(remise))) : '',
+              )}
             </p>
             <p className="text-2xl font-bold text-night-900 dark:text-white">{formatNumber(apercu.total)} GNF</p>
           </div>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onClose}>
-              Annuler
+              {tr('Annuler')}
             </Button>
             <Button loading={saving} onClick={enregistrer}>
-              {devis ? 'Enregistrer' : 'Créer le devis'}
+              {devis ? tr('Enregistrer') : tr('Créer le devis')}
             </Button>
           </div>
         </div>

@@ -1,10 +1,12 @@
+import { tr } from '@/lib/langue';
 import { prisma } from '@/lib/prisma';
 import { getVolumetricDivisor, getBillingMode } from '@/lib/settings';
 import { computeVolumetricWeightKg, computeTaxableWeightKg } from '@/lib/weight';
 import { getActivePricingRule, PricingError } from './pricing';
 import { ModifierColisInput } from './colis.schema';
-import { getProfil } from '@/modules/corridors/corridors.service';
-import { prixMaritime, volumeM3 } from './volumeMaritime';
+import { getProfil, getTarifs } from '@/modules/corridors/corridors.service';
+import { compterPaiements, verrouillerPrix } from './verrouPrix';
+import { cbmDuColis, prixMaritime, refusTarifM3 } from './volumeMaritime';
 
 // Modification des informations saisies d'un colis, avec empreinte : chaque modification exige
 // un motif et enregistre au journal (audit_logs, jamais effacé) qui, quand, et chaque valeur
@@ -28,7 +30,10 @@ export const LIBELLES_CHAMPS: Record<string, string> = {
   hauteurCm: 'Hauteur (cm)',
   categorieTarif: 'Catégorie',
   prixKg: 'Prix au kilo',
-  volumeFactureM3: 'Volume facturé (m³)',
+  nombrePieces: 'Nombre de pièces',
+  volumeM3: 'CBM (m³)',
+  volumeFactureM3: 'CBM facturé (m³)',
+  tarifM3: 'Tarif au m³',
   montantEstime: 'Montant',
   dateReception: 'Date de réception',
 };
@@ -42,7 +47,10 @@ export const CHAMPS_PRIX = [
   'hauteurCm',
   'categorieTarif',
   'prixKg',
+  'nombrePieces',
+  'volumeM3',
   'volumeFactureM3',
+  'tarifM3',
   'montantEstime',
 ];
 
@@ -63,6 +71,7 @@ export async function modifierColis(trackingId: string, input: ModifierColisInpu
   });
   if (!colis) throw new PricingError('Colis introuvable.', 404);
   if (colis.transport === 'MARITIME') return modifierColisMaritime(colis.id, input, userId);
+  if (input.poidsReelKg === 0) throw new PricingError('Le poids réel doit être supérieur à 0.');
 
   const [divisor, billingMode] = await Promise.all([getVolumetricDivisor(), getBillingMode()]);
 
@@ -175,6 +184,10 @@ export async function modifierColis(trackingId: string, input: ModifierColisInpu
   const delta = montantEstime - ancienMontant;
 
   return prisma.$transaction(async (tx) => {
+    await verrouillerPrix(tx, colis);
+    if (changements.some((c) => CHAMPS_PRIX.includes(c.champ)) && (await compterPaiements(tx, colis)) > 0) {
+      throw new PricingError('Un paiement vient d’être enregistré sur ce colis : actualisez la page.', 409);
+    }
     await tx.colis.update({
       where: { id: colis.id },
       data: {
@@ -220,7 +233,8 @@ export async function modifierColis(trackingId: string, input: ModifierColisInpu
 
 // Colis maritime : facturé au m³ dans la devise du corridor, réglé par acomptes puis par la facture
 // du corridor émise à l'arrivée du conteneur. Il reste maritime (pas de catégorie au kilo) ; un
-// changement de dimensions recalcule le volume facturé au tarif au m³ déjà appliqué.
+// changement de CBM (saisi, ou recalculé des dimensions × pièces) refait le montant au tarif au m³
+// déjà appliqué, sauf si un autre tarif est accordé au client.
 async function modifierColisMaritime(colisId: string, input: ModifierColisInput, userId: string) {
   const colis = await prisma.colis.findUniqueOrThrow({
     where: { id: colisId },
@@ -245,28 +259,44 @@ async function modifierColisMaritime(colisId: string, input: ModifierColisInput,
   const largeurCm = input.largeurCm !== undefined ? input.largeurCm : num(colis.largeurCm);
   const hauteurCm = input.hauteurCm !== undefined ? input.hauteurCm : num(colis.hauteurCm);
   const dateReception = input.dateReception !== undefined ? input.dateReception : colis.dateReception;
-  if (!(longueurCm && largeurCm && hauteurCm)) {
-    throw new PricingError(
-      'Un colis maritime est facturé au m³ : sa longueur, sa largeur et sa hauteur restent obligatoires.',
-    );
-  }
+  const nombrePieces = input.nombrePieces ?? colis.nombrePieces;
 
   // Tarif au m³ effectivement appliqué (tient compte d'une correction de prix déjà faite)
   const volumeFactureAvant = num(colis.volumeFactureM3) ?? 0;
   const ancienMontant = Number(colis.montantEstime);
   const prixM3 = volumeFactureAvant > 0 ? ancienMontant / volumeFactureAvant : 0;
 
-  const dimensionsChangent =
-    longueurCm !== num(colis.longueurCm) || largeurCm !== num(colis.largeurCm) || hauteurCm !== num(colis.hauteurCm);
-  const volume = volumeM3(longueurCm, largeurCm, hauteurCm);
+  // Le CBM envoyé fait foi. Sinon, des dimensions ou un nombre de pièces modifiés le recalculent ;
+  // sans dimensions complètes, le CBM enregistré ne bouge pas.
+  const volumeAvant = num(colis.volumeM3) ?? volumeFactureAvant;
+  const mesuresChangent =
+    longueurCm !== num(colis.longueurCm) ||
+    largeurCm !== num(colis.largeurCm) ||
+    hauteurCm !== num(colis.hauteurCm) ||
+    nombrePieces !== colis.nombrePieces;
+  const volume =
+    cbmDuColis({
+      volumeM3: input.volumeM3,
+      ...(mesuresChangent ? { longueurCm, largeurCm, hauteurCm, nombrePieces } : {}),
+    }) ?? volumeAvant;
+  const tarifAvant = arrondi2(prixM3);
+  const tarifM3 = input.tarifM3 ?? tarifAvant;
+  if (tarifM3 !== tarifAvant) {
+    const refus = refusTarifM3(tarifM3, (await getTarifs(colis.corridor)).maritimeM3, colis.currency);
+    if (refus) throw new PricingError(refus);
+  }
+  // Tarif inchangé : le prix exact déjà appliqué, sans l'arrondi d'affichage
+  const prixApplique = tarifM3 === tarifAvant ? prixM3 : tarifM3;
   let volumeFacture = volumeFactureAvant;
   let montantEstime = ancienMontant;
-  if (dimensionsChangent) {
+  if (volume !== volumeAvant) {
     const profil = await getProfil(colis.corridor);
     const minimum = profil.minimumM3 === null ? null : Number(profil.minimumM3);
-    const prix = prixMaritime(volume, minimum, prixM3);
+    const prix = prixMaritime(volume, minimum, prixApplique);
     volumeFacture = prix.volumeFacture;
     montantEstime = prix.montant;
+  } else if (tarifM3 !== tarifAvant) {
+    montantEstime = arrondi2(volumeFactureAvant * tarifM3);
   }
 
   const clientLibelle = (c: { fullName: string; clientCode: string }) => `${c.fullName} (${c.clientCode})`;
@@ -274,22 +304,28 @@ async function modifierColisMaritime(colisId: string, input: ModifierColisInput,
     {
       client: clientLibelle(colis.client),
       description: colis.description,
-      poidsReelKg: Number(colis.poidsReelKg),
+      poidsReelKg: Number(colis.poidsReelKg) || null, // 0 = non pesé
       longueurCm: num(colis.longueurCm),
       largeurCm: num(colis.largeurCm),
       hauteurCm: num(colis.hauteurCm),
+      nombrePieces: colis.nombrePieces,
+      volumeM3: volumeAvant,
       volumeFactureM3: volumeFactureAvant,
+      tarifM3: tarifAvant,
       montantEstime: ancienMontant,
       dateReception: colis.dateReception?.toISOString() ?? null,
     },
     {
       client: clientLibelle(nouveauClient),
       description,
-      poidsReelKg,
+      poidsReelKg: poidsReelKg || null,
       longueurCm,
       largeurCm,
       hauteurCm,
+      nombrePieces,
+      volumeM3: volume,
       volumeFactureM3: volumeFacture,
+      tarifM3,
       montantEstime,
       dateReception: dateReception?.toISOString() ?? null,
     },
@@ -303,13 +339,17 @@ async function modifierColisMaritime(colisId: string, input: ModifierColisInput,
   if (regle && changements.some((c) => champsVerrouilles.includes(c.champ))) {
     throw new PricingError(
       colis.corridorFactureId
-        ? 'La facture du conteneur est déjà émise pour ce colis : ses dimensions et son client ne changent plus (corrigez la facture si besoin).'
+        ? 'La facture du conteneur est déjà émise pour ce colis : son CBM, ses dimensions et son client ne changent plus (corrigez la facture si besoin).'
         : 'Un acompte a déjà été versé sur ce colis : seuls la description, le poids et la date de réception peuvent encore être modifiés.',
       409,
     );
   }
 
   return prisma.$transaction(async (tx) => {
+    await verrouillerPrix(tx, colis);
+    if (changements.some((c) => champsVerrouilles.includes(c.champ)) && (await compterPaiements(tx, colis)) > 0) {
+      throw new PricingError('Un paiement vient d’être enregistré sur ce colis : actualisez la page.', 409);
+    }
     await tx.colis.update({
       where: { id: colis.id },
       data: {
@@ -319,6 +359,7 @@ async function modifierColisMaritime(colisId: string, input: ModifierColisInput,
         longueurCm,
         largeurCm,
         hauteurCm,
+        nombrePieces,
         volumeM3: volume,
         volumeFactureM3: volumeFacture,
         montantEstime,
@@ -401,11 +442,11 @@ export async function listHistoriqueColis(trackingId: string) {
   return logs.map((l) => ({
     id: l.id,
     action: l.action,
-    libelle: LIBELLES_ACTIONS[l.action] ?? l.action,
+    libelle: tr(LIBELLES_ACTIONS[l.action] ?? l.action),
     date: l.createdAt,
-    auteur: l.user?.fullName ?? 'Système',
+    auteur: l.user?.fullName ?? tr('Système'),
     role: l.user?.role?.roleName ?? null,
     motif: l.reason,
-    changements: changementsDe(l.action, l.metadata as Meta),
+    changements: changementsDe(l.action, l.metadata as Meta).map((c) => ({ ...c, libelle: tr(c.libelle) })),
   }));
 }

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { motion } from 'framer-motion';
 import { Plane, Ship } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -9,8 +10,8 @@ import { NAV_GROUPS, itemsDeLaVoie } from './navConfig';
 const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
 const VOIES: { voie: Voie; label: string; Icon: typeof Plane }[] = [
-  { voie: 'AERIEN', label: 'Aérien', Icon: Plane },
-  { voie: 'MARITIME', label: 'Maritime', Icon: Ship },
+  { voie: 'AERIEN', label: tr('Aérien'), Icon: Plane },
+  { voie: 'MARITIME', label: tr('Maritime'), Icon: Ship },
 ];
 
 // Onglets Aérien | Maritime sous le choix du corridor : chaque onglet a son propre menu (colis, lots
@@ -33,7 +34,7 @@ export function SelecteurVoie({ compact = false, onChange }: { compact?: boolean
   return (
     <div
       role="tablist"
-      aria-label="Voie de transport"
+      aria-label={tr('Voie de transport')}
       className={`flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-night-700 dark:bg-night-800/60 ${
         compact ? 'flex-col gap-1' : 'gap-1'
       }`}

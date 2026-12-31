@@ -115,8 +115,8 @@ export const profilSchema = z.object({
 });
 
 export const tarifSchema = z.object({
-  // DEDOUANEMENT : au m³ ; pour la Guinée il est saisi en GNF et converti en USD au taux du jour
-  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'MARITIME', 'DEDOUANEMENT']),
+  // MARITIME : prix au m³, dédouanement inclus
+  type: z.enum(['AERIEN_STANDARD', 'AERIEN_SENSIBLE', 'MARITIME']),
   prix: z.coerce.number().positive('Le prix doit être supérieur à 0.').max(1_000_000),
 });
 

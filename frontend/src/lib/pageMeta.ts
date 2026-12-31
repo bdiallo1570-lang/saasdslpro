@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { useEffect } from 'react';
 
 // Titre d'onglet, description et balises de partage propres à chaque page. Les valeurs d'origine
@@ -47,7 +48,7 @@ function lienCanonique(): HTMLLinkElement {
 // Valeurs d'index.html, relues au premier appel
 let defauts: { titre: string; description: string } | null = null;
 function lireDefauts() {
-  if (!defauts) defauts = { titre: document.title, description: description().content };
+  if (!defauts) defauts = { titre: tr(document.title), description: tr(description().content) };
   return defauts;
 }
 

@@ -1,5 +1,7 @@
+import { tr, trx } from '@/lib/i18n';
 import { QRCodeSVG } from 'qrcode.react';
 import { Colis } from '../colis.api';
+import { formatCbm } from '../cbm';
 
 interface ColisLabelProps {
   colis: Colis;
@@ -8,9 +10,9 @@ interface ColisLabelProps {
 // Destination imprimée selon le corridor du colis (Guinée par défaut)
 const DESTINATION: Record<string, string> = {
   GN: 'Conakry',
-  EU: 'Europe',
-  US: 'États-Unis',
-  CA: 'Canada',
+  EU: tr('Europe'),
+  US: tr('États-Unis'),
+  CA: tr('Canada'),
 };
 
 // Étiquette imprimable au format standard fret 100x150mm (voir @media print ci-dessous).
@@ -20,7 +22,7 @@ const DESTINATION: Record<string, string> = {
 export function ColisLabel({ colis }: ColisLabelProps) {
   return (
     <div className="print:shadow-none print:rounded-none print:p-0 rounded-2xl shadow-card dark:shadow-card-dark p-3 bg-slate-100 dark:bg-night-700 flex justify-center">
-      <div className="colis-label bg-white border-2 border-black p-4 w-[100mm] h-[150mm] flex flex-col justify-between mx-auto">
+      <div className="colis-label bg-white text-black border-2 border-black p-4 w-[100mm] h-[150mm] flex flex-col justify-between mx-auto">
         <div className="text-center border-b-2 border-black pb-2">
           <p className="font-bold text-lg tracking-wide">DSL AIR CARGO</p>
           <p className="text-xs">Guangzhou → {DESTINATION[colis.corridor ?? 'GN']}</p>
@@ -36,31 +38,47 @@ export function ColisLabel({ colis }: ColisLabelProps) {
 
         <div className="text-sm space-y-1 border-t-2 border-black pt-2">
           <p>
-            <span className="font-semibold">Client :</span> {colis.client.fullName}
+            <span className="font-semibold">{tr('Client :')}</span> {colis.client.fullName}
           </p>
           {(colis.client.phoneWhatsapp || colis.client.phoneGn) && (
             <p>
-              <span className="font-semibold">Téléphone :</span> {colis.client.phoneWhatsapp || colis.client.phoneGn}
+              <span className="font-semibold">{tr('Téléphone :')}</span>{' '}
+              {colis.client.phoneWhatsapp || colis.client.phoneGn}
             </p>
           )}
           <p>
-            <span className="font-semibold">Code :</span> {colis.client.clientCode}
+            <span className="font-semibold">{tr('Code :')}</span> {colis.client.clientCode}
           </p>
+          {Number(colis.poidsReelKg) > 0 && (
+            <p>
+              <span className="font-semibold">{tr('Poids réel :')}</span> {colis.poidsReelKg} kg
+            </p>
+          )}
+          {colis.transport === 'MARITIME' && (
+            <p>
+              <span className="font-semibold">{tr('CBM :')}</span>{' '}
+              {trx(
+                '{0} m³ · {1} pièce{2}',
+                formatCbm(Number(colis.volumeM3 ?? 0)),
+                colis.nombrePieces ?? 1,
+                (colis.nombrePieces ?? 1) > 1 ? 's' : '',
+              )}
+            </p>
+          )}
           <p>
-            <span className="font-semibold">Poids réel :</span> {colis.poidsReelKg} kg
-          </p>
-          <p>
-            <span className="font-semibold">Catégorie :</span>{' '}
+            <span className="font-semibold">{tr('Catégorie :')}</span>{' '}
             {colis.categorieTarif === 'STANDARD'
-              ? 'Standard'
+              ? tr('Standard')
               : colis.categorieTarif === 'RISQUE'
-                ? 'À risque'
+                ? tr('À risque')
                 : colis.categorieTarif === 'GROS_VOLUME'
-                  ? 'Gros volume'
-                  : 'Personnalisé'}
+                  ? tr('Gros volume')
+                  : colis.categorieTarif === 'MARITIME'
+                    ? tr('Maritime')
+                    : tr('Personnalisé')}
           </p>
           <p className="truncate">
-            <span className="font-semibold">Description :</span> {colis.description}
+            <span className="font-semibold">{tr('Description :')}</span> {colis.description}
           </p>
         </div>
       </div>

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/langue';
 import PDFDocument from 'pdfkit';
 import { Paiement, Facture, Client, Colis, User } from '@prisma/client';
 import { montantEnLettres } from '@/lib/montantEnLettres';
@@ -58,7 +59,7 @@ export function generatePaymentReceiptPdf({
       size: 'A5',
       margin: 0,
       bufferPages: true,
-      info: { Title: `Reçu ${numero}`, Author: COMPANY.name },
+      info: { Title: tr('Reçu {0}', numero), Author: COMPANY.name },
     });
     const chunks: Buffer[] = [];
     doc.on('data', (chunk) => chunks.push(chunk));
@@ -77,7 +78,7 @@ export function generatePaymentReceiptPdf({
     drawHeader(doc, {
       marginX: MARGIN_X,
       height: 82,
-      kind: 'Reçu de paiement',
+      kind: tr('Reçu de paiement'),
       number: numero,
       date: formatDate(datePaiement, true),
       flag: 'GN',
@@ -87,7 +88,7 @@ export function generatePaymentReceiptPdf({
 
     // ─── Client ─────────────────────────────────────────────────────────────
     doc.roundedRect(MARGIN_X, y, contentWidth, 50, 8).fill(COLORS.soft);
-    label(doc, 'Reçu de', MARGIN_X + 12, y + 10);
+    label(doc, tr('Reçu de'), MARGIN_X + 12, y + 10);
     doc
       .fillColor(COLORS.text)
       .font('Helvetica-Bold')
@@ -99,7 +100,9 @@ export function generatePaymentReceiptPdf({
       .font('Helvetica')
       .fontSize(8)
       .text(
-        [`Code client : ${client.clientCode}`, phone ? `Tél. : ${phone}` : null].filter(Boolean).join('   ·   '),
+        [tr('Code client : {0}', client.clientCode), phone ? tr('Tél. : {0}', phone) : null]
+          .filter(Boolean)
+          .join('   ·   '),
         MARGIN_X + 12,
         y + 37,
       );
@@ -107,7 +110,10 @@ export function generatePaymentReceiptPdf({
 
     // ─── Montant reçu ───────────────────────────────────────────────────────
     const devise = paiement.currency;
-    const enLettres = `Arrêté le présent reçu à la somme de : ${montantEnLettres(Number(paiement.montant), devise)}.`;
+    const enLettres = tr(
+      'Arrêté le présent reçu à la somme de : {0}.',
+      montantEnLettres(Number(paiement.montant), devise),
+    );
     doc.font('Helvetica-Oblique').fontSize(7.5);
     const lettresH = doc.heightOfString(enLettres, { width: contentWidth - 28 });
     const blocH = 74 + lettresH;
@@ -116,13 +122,13 @@ export function generatePaymentReceiptPdf({
       .fillColor(COLORS.ember)
       .font('Helvetica-Bold')
       .fontSize(7.5)
-      .text('MONTANT REÇU', MARGIN_X + 14, y + 14, { characterSpacing: 1.2 });
+      .text(tr('MONTANT REÇU'), MARGIN_X + 14, y + 14, { characterSpacing: 1.2 });
     doc
       .fillColor(COLORS.white)
       .font('Helvetica-Bold')
       .fontSize(24)
       .text(`${formatMontant(Number(paiement.montant))} ${devise}`, MARGIN_X + 14, y + 28, { lineBreak: false });
-    const modeLigne = [formatMethod(paiement.method), paiement.reference ? `Réf. ${paiement.reference}` : null]
+    const modeLigne = [formatMethod(paiement.method), paiement.reference ? tr('Réf. {0}', paiement.reference) : null]
       .filter(Boolean)
       .join('  ·  ');
     doc
@@ -132,7 +138,7 @@ export function generatePaymentReceiptPdf({
       .text(modeLigne, MARGIN_X + 14, y + 20, { width: contentWidth - 28, align: 'right' });
     if (devise !== 'GNF') {
       doc.text(
-        `Soit ${formatMontant(montantGnf)} GNF (taux ${formatMontant(Number(paiement.tauxVersGnf))})`,
+        tr('Soit {0} GNF (taux {1})', formatMontant(montantGnf), formatMontant(Number(paiement.tauxVersGnf))),
         MARGIN_X + 14,
         y + 34,
         { width: contentWidth - 28, align: 'right' },
@@ -146,7 +152,7 @@ export function generatePaymentReceiptPdf({
     y += blocH + 16;
 
     // ─── Situation de la facture au moment de ce paiement ───────────────────
-    label(doc, `Facture ${facture.factureNumber}`, MARGIN_X, y);
+    label(doc, tr('Facture {0}', facture.factureNumber), MARGIN_X, y);
     y += 14;
     const ligne = (k: string, v: string, color = COLORS.text, bold = false) => {
       doc.fillColor(COLORS.muted).font('Helvetica').fontSize(8.5).text(k, MARGIN_X, y);
@@ -156,16 +162,20 @@ export function generatePaymentReceiptPdf({
         .text(v, MARGIN_X, y, { width: contentWidth, align: 'right' });
       y += 15;
     };
-    ligne('Montant de la facture', `${formatMontant(totalFacture)} GNF`);
-    ligne('Déjà réglé avant ce paiement', `${formatMontant(avant)} GNF`);
-    ligne('Ce paiement', `+ ${formatMontant(montantGnf)} GNF`, COLORS.green, true);
+    ligne(tr('Montant de la facture'), `${formatMontant(totalFacture)} GNF`);
+    ligne(tr('Déjà réglé avant ce paiement'), `${formatMontant(avant)} GNF`);
+    ligne(tr('Ce paiement'), `+ ${formatMontant(montantGnf)} GNF`, COLORS.green, true);
     doc.rect(MARGIN_X, y + 1, contentWidth, 0.6).fill(COLORS.border);
     y += 9;
-    doc.fillColor(COLORS.text).font('Helvetica-Bold').fontSize(9.5).text('Reste à payer', MARGIN_X, y + 4);
+    doc
+      .fillColor(COLORS.text)
+      .font('Helvetica-Bold')
+      .fontSize(9.5)
+      .text(tr('Reste à payer'), MARGIN_X, y + 4);
     if (resteApres > 0) {
       drawPill(doc, MARGIN_X + contentWidth, y, `${formatMontant(resteApres)} GNF`, COLORS.red, COLORS.redSoft, true);
     } else {
-      drawPill(doc, MARGIN_X + contentWidth, y, 'FACTURE SOLDÉE', COLORS.green, COLORS.greenSoft, true);
+      drawPill(doc, MARGIN_X + contentWidth, y, tr('FACTURE SOLDÉE'), COLORS.green, COLORS.greenSoft, true);
     }
     y += 32;
 
@@ -175,7 +185,7 @@ export function generatePaymentReceiptPdf({
     const blocBasH = 82;
     const footerTop = doc.page.height - 56;
     if (colis.length > 0) {
-      label(doc, `Colis concernés (${colis.length})`, MARGIN_X, y);
+      label(doc, tr('Colis concernés ({0})', colis.length), MARGIN_X, y);
       y += 14;
       const place = Math.floor((footerTop - blocBasH - 12 - y - 12) / 13);
       const visibles = colis.length <= place ? colis.length : Math.max(1, Math.min(MAX_COLIS, place - 1));
@@ -184,7 +194,11 @@ export function generatePaymentReceiptPdf({
         doc
           .fillColor(COLORS.muted)
           .font('Helvetica')
-          .text(c.description || '-', MARGIN_X + 102, y, { width: contentWidth - 102 - 92, height: 10, ellipsis: true });
+          .text(c.description || '-', MARGIN_X + 102, y, {
+            width: contentWidth - 102 - 92,
+            height: 10,
+            ellipsis: true,
+          });
         doc
           .fillColor(COLORS.text)
           .text(`${formatMontant(Number(c.montantEstime))} GNF`, MARGIN_X, y, { width: contentWidth, align: 'right' });
@@ -195,14 +209,18 @@ export function generatePaymentReceiptPdf({
           .fillColor(COLORS.faint)
           .font('Helvetica-Oblique')
           .fontSize(7.5)
-          .text(`+ ${colis.length - visibles} autre(s) colis, détaillés sur la facture ${facture.factureNumber}`, MARGIN_X, y);
+          .text(
+            tr('+ {0} autre(s) colis, détaillés sur la facture {1}', colis.length - visibles, facture.factureNumber),
+            MARGIN_X,
+            y,
+          );
         y += 12;
       }
     }
 
     // ─── Encaissé par + QR code (bas de page) ───────────────────────────────
     const blockY = Math.max(y + 12, footerTop - blocBasH);
-    label(doc, 'Encaissé par', MARGIN_X, blockY);
+    label(doc, tr('Encaissé par'), MARGIN_X, blockY);
     doc
       .fillColor(COLORS.text)
       .font('Helvetica-Bold')
@@ -213,7 +231,7 @@ export function generatePaymentReceiptPdf({
       .font('Helvetica')
       .fontSize(8)
       .text(
-        agent?.phoneNumber ? `Tél. / WhatsApp : ${agent.phoneNumber}` : `WhatsApp : ${COMPANY.whatsapp}`,
+        agent?.phoneNumber ? tr('Tél. / WhatsApp : {0}', agent.phoneNumber) : `WhatsApp : ${COMPANY.whatsapp}`,
         MARGIN_X,
         blockY + 27,
       );
@@ -221,14 +239,16 @@ export function generatePaymentReceiptPdf({
       .fillColor(COLORS.faint)
       .font('Helvetica-Oblique')
       .fontSize(7.5)
-      .text('Merci de votre confiance. Ce reçu fait foi de paiement.', MARGIN_X, blockY + 44, { width: contentWidth - 90 });
+      .text(tr('Merci de votre confiance. Ce reçu fait foi de paiement.'), MARGIN_X, blockY + 44, {
+        width: contentWidth - 90,
+      });
     if (documentUrl) {
       drawQr(doc, documentUrl, MARGIN_X + contentWidth - 60, blockY, 60);
       doc
         .fillColor(COLORS.faint)
         .font('Helvetica')
         .fontSize(6)
-        .text('Reçu en ligne', MARGIN_X + contentWidth - 66, blockY + 66, { width: 72, align: 'center' });
+        .text(tr('Reçu en ligne'), MARGIN_X + contentWidth - 66, blockY + 66, { width: 72, align: 'center' });
     }
 
     drawFooters(doc, MARGIN_X, [
@@ -240,5 +260,9 @@ export function generatePaymentReceiptPdf({
 }
 
 function label(doc: PDFKit.PDFDocument, text: string, x: number, y: number) {
-  doc.fillColor(COLORS.muted).font('Helvetica-Bold').fontSize(7).text(text.toUpperCase(), x, y, { characterSpacing: 1 });
+  doc
+    .fillColor(COLORS.muted)
+    .font('Helvetica-Bold')
+    .fontSize(7)
+    .text(text.toUpperCase(), x, y, { characterSpacing: 1 });
 }

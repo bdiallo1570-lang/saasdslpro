@@ -47,6 +47,9 @@ export async function getLotById(id: string) {
         include: {
           client: true,
           facture: { include: { paiements: { where: { deletedAt: null } } } },
+          // Statut de paiement des colis réglés par les documents du corridor (maritime compris)
+          corridorFacture: { select: { status: true, totalTtc: true, paiements: { select: { montant: true } } } },
+          acomptesCorridor: { where: { factureId: null }, select: { montant: true } },
         },
       },
     },
@@ -64,11 +67,33 @@ export async function assignColisToLot(lotId: string, colisIds: string[]) {
   if (!lot) throw new LotError('Lot introuvable.', 404);
 
   await prisma.$transaction(async (tx) => {
+    // Un colis déjà parti, arrivé ou livré ne revient pas à « assigné »
+    const partis = await tx.colis.findMany({
+      where: { id: { in: colisIds }, status: { notIn: ['ENREGISTRE', 'ASSIGNE_LOT'] } },
+      select: { trackingId: true },
+    });
+    if (partis.length) {
+      throw new LotError(
+        `Déjà parti ou arrivé, impossible de changer de lot : ${partis.map((c) => c.trackingId).join(', ')}.`,
+        409,
+      );
+    }
     // Un colis ne rejoint qu'un lot de sa voie (pas de colis aérien dans un conteneur)
     const assignes = await tx.colis.updateMany({
       where: { id: { in: colisIds }, deletedAt: null, transport: lot.transport },
       data: { lotId, status: 'ASSIGNE_LOT' },
     });
+    // Colis payé d'avance : sa facture, émise avant la mise en lot, compte dans les chiffres du lot
+    const factures = await tx.colis.findMany({
+      where: { id: { in: colisIds }, corridorFactureId: { not: null } },
+      select: { corridorFactureId: true },
+    });
+    if (factures.length) {
+      await tx.corridorFacture.updateMany({
+        where: { id: { in: factures.map((c) => c.corridorFactureId!) } },
+        data: { lotId },
+      });
+    }
     if (assignes.count !== colisIds.length) {
       throw new LotError(
         lot.transport === 'MARITIME'
@@ -80,8 +105,8 @@ export async function assignColisToLot(lotId: string, colisIds: string[]) {
     // Fige le taux de change du lot à la première assignation d'un colis en devise étrangère
     // (règle Phase 3 : facturation GNF au taux du lot, jamais le taux global du jour). Ne
     // s'applique qu'une seule fois par lot — les assignations suivantes ne recalculent rien.
-    // Guinée seulement : les autres corridors facturent dans leur propre devise.
-    if (lot.corridor === 'GN' && !lot.tauxVersGnfFige) {
+    // Aérien de la Guinée seulement : les autres corridors et les conteneurs facturent dans leur devise.
+    if (lot.corridor === 'GN' && lot.transport === 'AERIEN' && !lot.tauxVersGnfFige) {
       const colisAssignes = await tx.colis.findMany({
         where: { id: { in: colisIds }, deletedAt: null },
         select: { currency: true },
@@ -99,6 +124,10 @@ export async function assignColisToLot(lotId: string, colisIds: string[]) {
 
   return getLotById(lotId);
 }
+
+// Saisir ou corriger un départ fait partir le lot, mais ne ramène jamais en arrière un lot déjà arrivé
+const statutApresDepart = (actuel: LotStatus): LotStatus =>
+  actuel === 'EN_RECEPTION' || actuel === 'FERME' ? 'ENVOLE' : actuel;
 
 // Saisie de la date d'embarquement + calcul automatique de l'ETA Conakry.
 export async function setLotFlightInfo(
@@ -121,7 +150,7 @@ export async function setLotFlightInfo(
       flightNumber,
       departureDate,
       estimatedArrival,
-      status: 'ENVOLE',
+      status: statutApresDepart(lot.status),
     },
   });
 }
@@ -145,7 +174,7 @@ export async function setEmbarquementMaritime(
       numeroBl: input.numeroBl || null,
       departureDate: input.departureDate,
       estimatedArrival,
-      status: 'ENVOLE',
+      status: statutApresDepart(lot.status),
     },
   });
 }
@@ -184,13 +213,13 @@ export async function updateLotStatus(lotId: string, status: LotStatus, userId?:
     // facture automatique ni message « arrivé à Madina » (circuit propre à l'entrepôt de Madina)
     // Conteneurs (voie maritime, Guinée comprise) : même circuit, facture maritime du corridor
     if (lot.corridor !== 'GN' || lot.transport === 'MARITIME') {
-      // Facture par client à l'arrivée (une erreur, ex. Réglages incomplets, ne bloque pas le lot)
-      if (userId) {
-        await facturerArriveeLot(lotId, lot.corridor, userId, lot.transport).catch((err) =>
-          console.error('Échec facturation à l’arrivée du lot', lot.lotNumber, err),
-        );
-      }
-      return updatedLot;
+      // Factures à l'arrivée : une erreur (ex. Réglages incomplets) ne bloque pas le lot, mais elle est
+      // affichée à l'équipe, sinon les colis concernés resteraient bloqués à la sortie sans explication
+      if (!userId) return updatedLot;
+      const { erreurs } = await facturerArriveeLot(lotId, [...arrivants], userId);
+      return erreurs.length
+        ? { ...updatedLot, avertissement: `Factures non créées — ${erreurs.join(' ; ')}` }
+        : updatedLot;
     }
 
     const colisDuLot = await prisma.colis.findMany({

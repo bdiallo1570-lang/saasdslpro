@@ -1,3 +1,4 @@
+import { tr, trx } from '@/lib/i18n';
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Download, Eye } from 'lucide-react';
 import { Button, Input, Modal, Select, Textarea, notify } from '@/ui';
@@ -60,9 +61,9 @@ export function EncaissementModal({ corridor, facture, onClose, onSaved }: Modal
 
   async function valider() {
     const m = nombre(valeur);
-    if (!(m > 0)) return setErreur('Le montant doit être supérieur à 0.');
+    if (!(m > 0)) return setErreur(tr('Le montant doit être supérieur à 0.'));
     if (m > facture!.reste + 0.001) {
-      return setErreur(`Pas plus que le reste à payer (${montant(facture!.reste, facture!.devise)}).`);
+      return setErreur(tr('Pas plus que le reste à payer ({0}).', montant(facture!.reste, facture!.devise)));
     }
     setSaving(true);
     try {
@@ -106,31 +107,35 @@ export function EncaissementModal({ corridor, facture, onClose, onSaved }: Modal
   if (recu) {
     const reste = Math.max(0, Math.round((facture.reste - recu.montant) * 100) / 100);
     return (
-      <Modal open onClose={onSaved} title="Paiement enregistré">
+      <Modal open onClose={onSaved} title={tr('Paiement enregistré')}>
         <div className="space-y-5 text-center">
           <CheckCircle2 size={40} className="mx-auto text-emerald-500" />
           <div>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Reçu</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{tr('Reçu')}</p>
             <p className="text-xl font-semibold text-night-900 dark:text-white">{recu.numero}</p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-night-900 dark:text-white">
               {montant(recu.montant, recu.devise)}
             </p>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              {facture.client.nom} · facture {facture.numero} ·{' '}
-              {reste > 0 ? `reste ${montant(reste, recu.devise)}` : 'facture soldée'}
+              {trx(
+                '{0} · facture {1} · {2}',
+                facture.client.nom,
+                facture.numero,
+                reste > 0 ? tr('reste {0}', montant(reste, recu.devise)) : tr('facture soldée'),
+              )}
             </p>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Button variant="secondary" onClick={voirRecu}>
-              <Eye size={15} className="mr-1.5" /> Voir le reçu
+              <Eye size={15} className="mr-1.5" /> {tr('Voir le reçu')}
             </Button>
             <Button variant="secondary" loading={telechargement} onClick={telechargerRecu}>
-              <Download size={15} className="mr-1.5" /> Télécharger le reçu
+              <Download size={15} className="mr-1.5" /> {tr('Télécharger le reçu')}
             </Button>
           </div>
           <div className="flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:items-center">
-            <SendToClientButton type="crecu" corridor={corridor} id={recu.id} label="Envoyer le reçu au client" />
-            <Button onClick={onSaved}>Terminer</Button>
+            <SendToClientButton type="crecu" corridor={corridor} id={recu.id} label={tr('Envoyer le reçu au client')} />
+            <Button onClick={onSaved}>{tr('Terminer')}</Button>
           </div>
         </div>
       </Modal>
@@ -138,19 +143,19 @@ export function EncaissementModal({ corridor, facture, onClose, onSaved }: Modal
   }
 
   return (
-    <Modal open onClose={onClose} title={`Encaisser ${facture.numero}`}>
+    <Modal open onClose={onClose} title={tr('Encaisser {0}', facture.numero)}>
       <div className="space-y-4">
         <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-night-800">
           <p className="text-slate-600 dark:text-slate-300">
-            {facture.client.nom} · total {montant(facture.totalTtc, facture.devise)}
+            {trx('{0} · total {1}', facture.client.nom, montant(facture.totalTtc, facture.devise))}
           </p>
           <p className="mt-0.5 font-semibold text-night-900 dark:text-white">
-            Reste à payer : {montant(facture.reste, facture.devise)}
+            {trx('Reste à payer : {0}', montant(facture.reste, facture.devise))}
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input
-            label={`Montant reçu (${facture.devise})`}
+            label={tr('Montant reçu ({0})', facture.devise)}
             inputMode="decimal"
             value={valeur}
             error={erreur}
@@ -159,7 +164,11 @@ export function EncaissementModal({ corridor, facture, onClose, onSaved }: Modal
               setErreur(undefined);
             }}
           />
-          <Select label="Moyen de paiement" value={methode} onChange={(e) => setMethode(e.target.value as Methode)}>
+          <Select
+            label={tr('Moyen de paiement')}
+            value={methode}
+            onChange={(e) => setMethode(e.target.value as Methode)}
+          >
             {(Object.keys(METHODE_LABELS) as Methode[]).map((k) => (
               <option key={k} value={k}>
                 {METHODE_LABELS[k]}
@@ -167,13 +176,13 @@ export function EncaissementModal({ corridor, facture, onClose, onSaved }: Modal
             ))}
           </Select>
           <Input
-            label="Référence (facultatif)"
-            placeholder="N° de virement, de chèque…"
+            label={tr('Référence (facultatif)')}
+            placeholder={tr('N° de virement, de chèque…')}
             value={reference}
             onChange={(e) => setReference(e.target.value)}
           />
           <Input
-            label="Date du paiement"
+            label={tr('Date du paiement')}
             type="date"
             value={date}
             max={aujourdhui()}
@@ -181,17 +190,17 @@ export function EncaissementModal({ corridor, facture, onClose, onSaved }: Modal
           />
         </div>
         <Textarea
-          label="Commentaire (facultatif, imprimé sur le reçu)"
+          label={tr('Commentaire (facultatif, imprimé sur le reçu)')}
           rows={2}
           value={commentaire}
           onChange={(e) => setCommentaire(e.target.value)}
         />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Annuler
+            {tr('Annuler')}
           </Button>
           <Button loading={saving} onClick={valider}>
-            Enregistrer le paiement
+            {tr('Enregistrer le paiement')}
           </Button>
         </div>
       </div>
@@ -213,11 +222,11 @@ export function AnnulationModal({ corridor, facture, onClose, onSaved }: ModalFa
   if (!facture) return null;
 
   async function valider() {
-    if (motif.trim().length < 5) return setErreur('Indiquez le motif de l’annulation (5 caractères au moins).');
+    if (motif.trim().length < 5) return setErreur(tr('Indiquez le motif de l’annulation (5 caractères au moins).'));
     setSaving(true);
     try {
       await annulerFacture(corridor, facture!.id, motif.trim());
-      notify.success(`Facture ${facture!.numero} annulée.`);
+      notify.success(tr('Facture {0} annulée.', facture!.numero));
       onSaved();
     } catch (err) {
       notify.error(extractErrorMessage(err));
@@ -227,14 +236,15 @@ export function AnnulationModal({ corridor, facture, onClose, onSaved }: ModalFa
   }
 
   return (
-    <Modal open onClose={onClose} title={`Annuler ${facture.numero}`}>
+    <Modal open onClose={onClose} title={tr('Annuler {0}', facture.numero)}>
       <div className="space-y-4">
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          La facture reste dans l’historique avec la mention « Annulée » et son numéro n’est jamais réutilisé. Si elle
-          venait d’un devis, ce devis pourra être facturé à nouveau.
+          {tr(
+            'La facture reste dans l’historique avec la mention « Annulée » et son numéro n’est jamais réutilisé. Si elle venait d’un devis, ce devis pourra être facturé à nouveau.',
+          )}
         </p>
         <Textarea
-          label="Motif de l’annulation"
+          label={tr('Motif de l’annulation')}
           rows={3}
           value={motif}
           error={erreur}
@@ -245,10 +255,10 @@ export function AnnulationModal({ corridor, facture, onClose, onSaved }: ModalFa
         />
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Retour
+            {tr('Retour')}
           </Button>
           <Button variant="danger" loading={saving} onClick={valider}>
-            Annuler la facture
+            {tr('Annuler la facture')}
           </Button>
         </div>
       </div>

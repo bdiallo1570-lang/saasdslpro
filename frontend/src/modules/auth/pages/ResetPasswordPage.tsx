@@ -1,3 +1,5 @@
+import { BoutonLangue } from '@/components/BoutonLangue';
+import { tr } from '@/lib/i18n';
 import { useState, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -14,8 +16,8 @@ const schemaConfirmation = z.object({ otpCode: codeOtp, newPassword: motDePasseS
 
 export default function ResetPasswordPage() {
   usePageMeta({
-    titre: 'Mot de passe oublié',
-    description: 'Recevez un code pour choisir un nouveau mot de passe pour votre espace DSL Air Cargo.',
+    titre: tr('Mot de passe oublié'),
+    description: tr('Recevez un code pour choisir un nouveau mot de passe pour votre espace DSL Air Cargo.'),
     indexable: false,
   });
   const navigate = useNavigate();
@@ -54,7 +56,7 @@ export default function ResetPasswordPage() {
     setLoading(true);
     try {
       await apiClient.post('/auth/password/reset-confirm', { identifier, otpCode, newPassword });
-      notify.success('Mot de passe réinitialisé — vous pouvez vous connecter.');
+      notify.success(tr('Mot de passe réinitialisé — vous pouvez vous connecter.'));
       navigate('/connexion');
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -66,6 +68,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-night-900 flex items-center justify-center px-4 relative overflow-hidden">
       <div className="pointer-events-none absolute -top-40 -left-40 h-96 w-96 rounded-full bg-sky-500/15 blur-3xl" />
+      <BoutonLangue sombre className="absolute right-4 top-4 z-10" />
 
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
@@ -73,13 +76,11 @@ export default function ResetPasswordPage() {
         transition={{ duration: 0.35, ease: 'easeOut' }}
         className="relative w-full max-w-md bg-night-800/80 backdrop-blur-xl rounded-2xl shadow-2xl border border-night-600 p-8"
       >
-        <h1 className="text-xl font-semibold text-white text-center mb-1">
-          Réinitialiser le mot de passe
-        </h1>
+        <h1 className="text-xl font-semibold text-white text-center mb-1">{tr('Réinitialiser le mot de passe')}</h1>
         <p className="text-sm text-slate-400 text-center mb-6">
           {step === 'demande'
-            ? "Recevez un code par WhatsApp au numéro du compte et par e-mail à l'adresse du compte."
-            : 'Saisissez le code reçu et votre nouveau mot de passe.'}
+            ? tr("Recevez un code par WhatsApp au numéro du compte et par e-mail à l'adresse du compte.")
+            : tr('Saisissez le code reçu et votre nouveau mot de passe.')}
         </p>
 
         <AnimatePresence>
@@ -118,7 +119,7 @@ export default function ResetPasswordPage() {
             >
               <ChampPiege value={piege} onChange={setPiege} />
               <Input
-                label="Téléphone ou email"
+                label={tr('Téléphone ou email')}
                 type="text"
                 required
                 value={identifier}
@@ -127,11 +128,11 @@ export default function ResetPasswordPage() {
                   setIdentifier(e.target.value);
                   vDemande.effacer('identifier');
                 }}
-                placeholder="+224 6XX XX XX XX ou email"
+                placeholder={tr('+224 6XX XX XX XX ou email')}
                 className="dark:bg-night-700 dark:border-night-600"
               />
               <Button type="submit" loading={loading} fullWidth size="lg">
-                Envoyer le code
+                {tr('Envoyer le code')}
               </Button>
             </motion.form>
           ) : (
@@ -145,7 +146,7 @@ export default function ResetPasswordPage() {
               className="space-y-4"
             >
               <Input
-                label="Code reçu (6 chiffres)"
+                label={tr('Code reçu (6 chiffres)')}
                 type="text"
                 inputMode="numeric"
                 maxLength={6}
@@ -160,22 +161,22 @@ export default function ResetPasswordPage() {
                 className="text-center tracking-widest dark:bg-night-700 dark:border-night-600"
               />
               <Input
-                label="Nouveau mot de passe"
+                label={tr('Nouveau mot de passe')}
                 type="password"
                 required
                 minLength={10}
                 value={newPassword}
                 error={vConfirmation.erreurs.newPassword}
-                hint="Au moins 10 caractères, dont une lettre et un chiffre."
+                hint={tr('Au moins 10 caractères, dont une lettre et un chiffre.')}
                 onChange={(e) => {
                   setNewPassword(e.target.value);
                   vConfirmation.effacer('newPassword');
                 }}
-                placeholder="10 caractères, une lettre et un chiffre"
+                placeholder={tr('10 caractères, une lettre et un chiffre')}
                 className="dark:bg-night-700 dark:border-night-600"
               />
               <Button type="submit" loading={loading} fullWidth size="lg">
-                Réinitialiser le mot de passe
+                {tr('Réinitialiser le mot de passe')}
               </Button>
             </motion.form>
           )}
@@ -183,7 +184,7 @@ export default function ResetPasswordPage() {
 
         <p className="mt-6 text-center text-xs text-slate-500">
           <Link to="/connexion" className="hover:underline">
-            ← Retour à la connexion
+            {tr('← Retour à la connexion')}
           </Link>
         </p>
       </motion.div>

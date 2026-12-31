@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import type { CorridorCode } from '@prisma/client';
 import { getProfil } from '@/modules/corridors/corridors.service';
 import { getSousTotauxParCategorie } from '../depenses/depenseLot.service';
+import { partDeFacture } from '@/modules/colis/colis.presenter';
 import { AppError } from '@/lib/errors';
 
 export class RentabiliteError extends AppError {}
@@ -11,11 +12,20 @@ export class RentabiliteError extends AppError {}
 export async function getRentabiliteLot(lotId: string) {
   const lot = await prisma.lot.findFirst({ where: { id: lotId, deletedAt: null } });
   if (!lot) throw new RentabiliteError('Lot introuvable.', 404);
-  if (lot.corridor !== 'GN') return rentabiliteCorridor(lot.id, lot.lotNumber, lot.corridor);
+  // Conteneur de la Guinée : facturé en USD par les documents du corridor, comme les autres destinations
+  if (lot.corridor !== 'GN' || lot.transport === 'MARITIME')
+    return rentabiliteCorridor(lot.id, lot.lotNumber, lot.corridor);
 
   const colisDuLot = await prisma.colis.findMany({
     where: { lotId, deletedAt: null },
-    include: { facture: { include: { paiements: { where: { deletedAt: null } } } } },
+    include: {
+      facture: {
+        include: {
+          paiements: { where: { deletedAt: null } },
+          colis: { where: { deletedAt: null }, select: { id: true, montantEstime: true } },
+        },
+      },
+    },
   });
 
   // CA facturé = somme des montants de facture (déjà en GNF si devise GNF, sinon convertis
@@ -25,9 +35,12 @@ export async function getRentabiliteLot(lotId: string) {
   for (const c of colisDuLot) {
     if (!c.facture) continue;
     const referenceTaux = c.facture.paiements[0] ? Number(c.facture.paiements[0].tauxVersGnf) : 1;
-    caFactureGnf +=
-      c.facture.currency === 'GNF' ? Number(c.facture.montantTotal) : Number(c.facture.montantTotal) * referenceTaux;
-    encaissementsGnf += c.facture.paiements.reduce((sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf), 0);
+    // Facture qui couvre plusieurs colis : chacun compte pour sa part, sinon elle serait comptée plusieurs fois
+    const part = partDeFacture(c, c.facture.colis);
+    const total = Number(c.facture.montantTotal) * (c.facture.currency === 'GNF' ? 1 : referenceTaux);
+    const paye = c.facture.paiements.reduce((sum, p) => sum + Number(p.montant) * Number(p.tauxVersGnf), 0);
+    caFactureGnf += total * part;
+    encaissementsGnf += paye * part;
   }
   const creancesEnCoursGnf = Math.max(0, caFactureGnf - encaissementsGnf);
 

@@ -1,3 +1,4 @@
+import { tr } from '@/lib/i18n';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, LayoutDashboard, LogIn, MessageCircle, Moon, Sun } from 'lucide-react';
@@ -11,7 +12,7 @@ import { WHATSAPP_LIEN } from '../legal/legalInfo';
 // croire au visiteur que son lien marchait. Exclue des moteurs de recherche : sur un site sans
 // rendu serveur, Vercel répond toujours « 200 », la balise noindex évite d'indexer ces pages.
 export default function NotFoundPage() {
-  usePageMeta({ titre: 'Page introuvable', indexable: false });
+  usePageMeta({ titre: tr('Page introuvable'), indexable: false });
   const { isDark, toggle } = useLandingTheme();
   const { pathname } = useLocation();
   const { user } = useAuth();
@@ -38,7 +39,7 @@ export default function NotFoundPage() {
           <button
             type="button"
             onClick={toggle}
-            aria-label={isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}
+            aria-label={isDark ? tr('Passer en mode clair') : tr('Passer en mode sombre')}
             className={`rounded-full border p-2 transition-colors ${t.bord} ${t.survol}`}
           >
             {isDark ? <Sun size={15} /> : <Moon size={15} />}
@@ -81,10 +82,12 @@ export default function NotFoundPage() {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="w-full"
         >
-          <p className={`font-label text-xs uppercase tracking-[0.3em] ${t.accent}`}>Erreur 404</p>
-          <h1 className={`mt-3 font-editorial text-5xl leading-tight sm:text-7xl ${t.titre}`}>Page introuvable</h1>
+          <p className={`font-label text-xs uppercase tracking-[0.3em] ${t.accent}`}>{tr('Erreur 404')}</p>
+          <h1 className={`mt-3 font-editorial text-5xl leading-tight sm:text-7xl ${t.titre}`}>
+            {tr('Page introuvable')}
+          </h1>
           <p className={`mx-auto mt-4 max-w-md text-base sm:text-lg ${t.doux}`}>
-            Ce colis-là n’est jamais arrivé : l’adresse demandée n’existe pas, ou plus.
+            {tr('Ce colis-là n’est jamais arrivé : l’adresse demandée n’existe pas, ou plus.')}
           </p>
           <p
             className={`mx-auto mt-3 max-w-xs truncate rounded-lg border px-3 py-1.5 font-label text-xs sm:max-w-md ${t.bord} ${t.doux}`}
@@ -98,26 +101,26 @@ export default function NotFoundPage() {
               to="/"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-cargo-500 px-6 py-3 text-sm font-semibold text-ink-950 transition-colors hover:bg-cargo-400"
             >
-              <ArrowLeft size={16} /> Retour à l’accueil
+              <ArrowLeft size={16} /> {tr('Retour à l’accueil')}
             </Link>
             <Link
               to={espace ?? '/connexion'}
               className={`inline-flex items-center justify-center gap-2 rounded-full border px-6 py-3 text-sm font-semibold transition-colors ${t.bord} ${t.survol} ${t.titre}`}
             >
               {espace ? <LayoutDashboard size={16} /> : <LogIn size={16} />}
-              {espace ? 'Mon espace' : 'Se connecter'}
+              {espace ? tr('Mon espace') : tr('Se connecter')}
             </Link>
           </div>
 
           <p className={`mt-8 text-sm ${t.doux}`}>
-            Un lien reçu de notre part ne fonctionne pas ?{' '}
+            {tr('Un lien reçu de notre part ne fonctionne pas ?')}{' '}
             <a
               href={WHATSAPP_LIEN}
               target="_blank"
               rel="noopener noreferrer"
               className={`inline-flex items-center gap-1 py-1 font-medium underline-offset-2 hover:underline ${t.accent}`}
             >
-              <MessageCircle size={14} /> Écrivez-nous sur WhatsApp
+              <MessageCircle size={14} /> {tr('Écrivez-nous sur WhatsApp')}
             </a>
           </p>
         </motion.div>

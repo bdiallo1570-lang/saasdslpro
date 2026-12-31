@@ -1,11 +1,7 @@
+import { tr } from '@/lib/langue';
 import { prisma } from '@/lib/prisma';
 import { hashPassword, verifyPassword } from '@/lib/password';
-import {
-  signAccessToken,
-  generateRefreshToken,
-  hashToken,
-  generateOtpCode,
-} from '@/lib/jwt';
+import { signAccessToken, generateRefreshToken, hashToken, generateOtpCode } from '@/lib/jwt';
 import { env } from '@/config/env';
 import { ROLE_DASHBOARD_ROUTE, RoleName } from '@/config/roles';
 import { corridorsAutorises } from '@/lib/corridorAcces';
@@ -34,7 +30,10 @@ function findUserByIdentifier(identifier: string) {
   return prisma.user.findFirst({
     where: {
       deletedAt: null,
-      ...(isEmail ? { email: identifier.trim() } : { phoneNumber: { in: phones } }),
+      // Un téléphone met souvent une majuscule au début de l'e-mail
+      ...(isEmail
+        ? { email: { equals: identifier.trim(), mode: 'insensitive' as const } }
+        : { phoneNumber: { in: phones } }),
     },
     include: { role: true },
   });
@@ -98,8 +97,8 @@ export async function requestOtp(identifier: string) {
   });
 
   const message =
-    `Votre code de connexion DSL Air Cargo : ${otpCode} ` +
-    `(valable ${env.OTP_EXPIRES_IN_MINUTES} min). Ne le partagez avec personne.`;
+    `${tr('Votre code de connexion DSL Air Cargo : {0}', otpCode)} ` +
+    tr('(valable {0} min). Ne le partagez avec personne.', env.OTP_EXPIRES_IN_MINUTES);
   const hasRealProvider = !!(env.GREEN_API_INSTANCE_ID && env.GREEN_API_TOKEN);
   // Deux canaux, chacun s'il est disponible : WhatsApp au numéro du compte, e-mail à son adresse.
   // Envoyés en arrière-plan : la réponse ne dépend pas d'eux (elle est la même que le compte existe
@@ -171,15 +170,17 @@ export async function refreshAccessToken(refreshToken: string) {
     include: { user: { include: { role: true } } },
   });
 
-  if (!stored || stored.revokedAt || stored.expiresAt < new Date() || !stored.user.isActive) {
+  if (!stored || stored.revokedAt || stored.expiresAt < new Date() || !stored.user.isActive || stored.user.deletedAt) {
     throw new AuthError('Jeton de rafraîchissement invalide.');
   }
 
   // Rotation : on révoque l'ancien jeton et on en émet un nouveau.
-  await prisma.refreshToken.update({
-    where: { id: stored.id },
+  // Conditionnelle : deux demandes simultanées avec le même jeton n'ouvrent pas deux sessions.
+  const { count } = await prisma.refreshToken.updateMany({
+    where: { id: stored.id, revokedAt: null },
     data: { revokedAt: new Date() },
   });
+  if (count === 0) throw new AuthError('Jeton de rafraîchissement invalide.');
 
   const tokens = await issueTokenPair(stored.user.id, stored.user.role.roleName, stored.user.location);
 

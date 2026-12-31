@@ -12,6 +12,7 @@ export interface Alerte {
   clientId?: string;
   clientNom?: string;
   clientTelephone?: string;
+  clientLangue?: string;
   createdAt: string;
 }
 
